@@ -1,3 +1,218 @@
+2026-11-28 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* src/mcs51/gen.c,
+	  support/regression/tests/bug-4158.c:
+	  Fix bug #4158, patch from https://github.com/mdmower/sdcc-triage/blob/main/patches/bugs-4158.patch.
+
+2026-11-28 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* src/SDCCast.c,
+	  support/valdiag/tests/bug-2639.c:
+	  Fix bug #2639, patch from https://github.com/mdmower/sdcc-triage/blob/main/patches/bugs-2639.patch.
+	* src/SDCC.y,
+	  support/valdiag/tests/bug-2893.c:
+	  Fix bug #2893, patch from https://github.com/mdmower/sdcc-triage/blob/main/patches/bugs-2893.patch.
+	* support/regression/tests/bug-3873.c:
+	  Enable no-longer-failing test (was bug #3875).
+	* src/mcs51/gen.c,
+	  support/regression/tests/funcptrcmp.c.in:
+	  Fix bug #3903, patch from https://github.com/mdmower/sdcc-triage/blob/main/patches/bugs-3903.patch.
+
+2026-11-28 Gabriele Gorla <gorlik@yahoo.com>
+
+	* support/regression/MakeList,
+	  support/regression/tests/sieve.c:
+	  Enable sieve for mcs51, ds390, stm8, sm83 and f8.
+	* src/pic16/glue.c,
+	  support/regression/tests/bitfields-bits1.c.in,
+	  support/regression/tests/bitfields-checks.c.in,
+	  support/regression/tests/bitfields-dead-loop.c.in,
+	  support/regression/tests/bitfields-nibbles.c.in:
+	  Fix bug #4275.
+
+2026-11-28 Christopher Bazley <chris.bazley.wg14@gmail.com>
+
+	* src/SDCCgenconstprop.cc (recompute_node): After checking *pp1
+	  for null, retain the non-null inference across a store of a
+	  known non-null pointer through *pp2 (bug #3957). Discard the
+	  inference if the store writes a possibly null pointer or a
+	  non-pointer value.
+	* support/valdiag/tests/bug-3957.c: Check that a known non-null
+	  pointer store through a possible alias does not trigger
+	  warning 355 at the subsequent dereference. Check that
+	  potentially invalidating stores still lead to the warning.
+
+2026-11-27 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* src/z80/peeph.def:
+	  Optimise some 32-bit loads.
+	* support/regression/ports/ucr800/spec.mk,
+	  support/regression/ports/ucz180/spec.mk,
+	  support/regression/ports/ucz80/spec.mk,
+	  support/regression/ports/ucz80n/spec.mk:
+	  Move data segment to get more code memory at the expense of data memory in regression tests.
+	* support/regression/tests/feature-request-1043.c:
+	  Partially disable a test for pdk15, which has not enough code memory.
+
+2026-11-27 Gabriele Gorla <gorlik@yahoo.com>
+
+	* configure,
+	  configure.ac,
+	  device/lib/pic14/enhanced/Makefile.in,
+	  device/lib/pic14/regular/Makefile.in,
+	  device/lib/pic16/Makefile.in:
+	  Detect location of gputils instead of hardcoded /usr/bin.
+	* device/lib/pic14/Makefile:
+	  Add cleaning of pic14 library.
+	* configure,
+	  configure.ac:
+	  Generate DS390/DS400 makefiles only when necessary. 
+	* support/regression/ports/pic16/spec.mk:
+	  Use pic18f4620 for the regression (more memory).
+	* src/pic16/gen.c:
+	  Fix PIC16 cast to bool.
+	* support/regression/tests/bitfields-checks.c.in:
+	  Fix the test for mcs51, ds390 and pdk.
+	* support/regression/tests/bug-2304.c:
+	  Fix the test for PIC14 and PIC16.
+	* support/regression/tests/bitfields-bits1.c.in,
+	  support/regression/tests/bitfields-checks.c.in,
+	  support/regression/tests/bitfields-dead-loop.c.in,
+	  support/regression/tests/bitfields-nibbles.c.in:
+	  Enable tests for mcs51, ds390 and pdk. Fix bug #3211
+
+2026-11-27 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* src/z80/peeph.def:
+	  Optimistion for mask following right shift.
+
+2026-11-27 Christopher Bazley <chris.bazley.wg14@gmail.com>
+
+	* src/SDCCast.c (checkNullIval): Resolve and decorate a copy of
+	  the pointer initialiser for the early null conversion check.
+	  Decorating the original call before inline expansion left it
+	  marked as decorated after the inliner rewrote it. The later
+	  decoration pass then skipped the rewritten subtree, leaving
+	  an argument without type information when generating iCode.
+	  Propagate the checked flag back to the original expression
+	  when the early check has already issued a diagnostic.
+	* support/valdiag/tests/null-to-nonoptional.c: Compile a pointer
+	  initialiser that calls an inline function with warning 378
+	  enabled. Expect no diagnostic.
+
+2026-11-27 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* device/lib/ports.mk,
+	  device/lib/Makefile.in,
+	  device/lib/stm8-medium,
+	  device/lib/r?k-small,
+	  device/lib/r?ka-small,
+	  configure.ac,
+	  configure.in,
+	  src/stm8/main.c,
+	  src/z80/main.c,
+	  support/scripts/sdcc.nsi,
+	  support/regression/ports/stm8/spec.mk,
+	  support/regression/ports/ucr?k/spec.mk,
+	  support/regression/ports/ucr?ka/spec.mk,
+	  .version:
+	  Make default model explicit in library paths for stm8 and rab.
+	* src/pdk/gen.c:
+	  Fix pdk codegen for unused result on read from pointer to volatile.
+
+2026-11-27 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* device/lib/common_files.mk,
+	  src/SDCCsymt.c,
+	  device/lib/__s*longlong.c,
+	  device/lib/stm8/Makefile.in,
+	  device/lib/stm8-large/Makefile.in:
+	  Move long long shift support functions into implementation namespace.
+	* device/lib/rab-common,
+	  device/lib/ez80/Makefile.in,
+	  device/lib/r?k/Makefile.in,
+	  device/lib/r?k/crt0.s,
+	  device/lib/r?ka/Makefile.in,
+	  device/lib/tlcs90/Makefile.in:
+	  Rename rabbit-common to rab-common, since rab is what we use for Rabbits in all other filenames.
+
+2026-11-26 Gabriele Gorla <gorlik@yahoo.com>
+
+	* device/include/pic16/string.h,
+	  device/include/string.h,
+	  device/lib/__ltoa.c,
+	  device/lib/__memcpy.c,
+	  device/lib/_modslong.c,
+	  device/lib/_moduchar.c,
+	  device/lib/_modulong.c,
+	  device/lib/_mullong.c,
+	  device/lib/memcmp.c,
+	  device/lib/pic16/Makefile.in,
+	  device/lib/pic16/ltoa.c:
+	  Preparing for bug #1698 fix.
+	* device/lib/pic16/crt0iz.c,
+	  device/non-free/lib/pic14/Makefile.common.in,
+	  device/non-free/lib/pic16/Makefile.common,
+	  device/non-free/lib/pic16/Makefile.in,
+	  device/non-free/lib/pic16/libdev/Makefile.in:
+	  Fix several warnings in pic library build.
+	* support/regression/ports/uc6502/spec.mk:
+	  Remove unused variable.
+
+2026-11-26 Christopher Bazley <chris.bazley.wg14@gmail.com>
+
+	* src/SDCCgenconstprop.cc (recompute_node): Propagate non-nullness
+	  when a pointer compares equal to a known non-null pointer
+	  (bug #4271).
+	* support/valdiag/tests/bug-4271.c: Test warning 355 after pointer
+	  comparisons on equal, unequal and merged paths, including
+	  short-circuit conditions.
+
+2026-11-26 Christopher Bazley <chris.bazley.wg14@gmail.com>
+
+	* src/SDCCerr.h, src/SDCCerr.c: Add disabled-by-default warning
+	  W_NULL_TO_NONOPTIONAL (378), and query its enablement state.
+	* src/SDCCast.h, src/SDCCast.c: Diagnose implicit conversions of explicit
+	  null pointer constants in arguments, assignments and returns. Check
+	  conditional null arms against the destination, retaining source arms
+	  through folding. Preserve explicit pointer-cast provenance.
+	* src/SDCCsymt.h, src/SDCCsymt.c, src/SDCCval.c, src/SDCCglue.c:
+	  Check supplied pointer initialisers while processing declarations,
+	  including --syntax-only. Preserve suppression through later emission
+	  and redeclarations. Distinguish empty initialisers and generated zeros
+	  from explicit null constants when copying and lowering initialisers.
+	* doc/sdccman.lyx: Add a null-pointer diagnostics subsection under
+	  _Optional, documenting warning 378 and how to enable it.
+	* support/valdiag/tests/null-to-nonoptional.c: Cover explicit null constants,
+	  object and function pointers, conversion contexts, nested qualifiers,
+	  conditionals, generic selections, casts, comparisons and warning controls.
+
+2026-11-26 Christopher Bazley <chris.bazley.wg14@gmail.com>
+
+	* src/SDCC.y: Make for declarations visible while parsing the
+	  condition and iteration expression (bug #4150).
+	* support/regression/tests/bug-4150.c: Test type queries in the
+	  loop header, with and without inlining, and outer-name shadowing.
+	* support/valdiag/tests/bug-4150.c: Check scope after the loop.
+
+2026-11-26 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* src/z80/main.c:
+	  Lift 256-entry jump table limit for z80.
+
+2026-11-26 Christopher Bazley <chris.bazley.wg14@gmail.com>
+
+	* src/SDCCast.c (decorateType): Diagnose subscripting incomplete
+	types and void pointers (bug #4086)
+
+2026-11-25 Lishin <lishin1008@gmail.com>
+
+	* src/ds390/gen.c (stackAdjust, emitPassStructReturnPointer,
+	  emitStructReturnFromDptr, genStructReturn): Improve struct return
+	  copying and stack address calculation.
+	* support/regression/tests/ds390-structreturn-static.c:
+	  Test a 300-byte struct return.
+
 2026-11-25 Gabriele Gorla <gorlik@yahoo.com>
 
 	* support/regression/MakeList,
@@ -15,6 +230,24 @@
 	  device/non-free/lib/pic16/libdev/Makefile.in,
 	  src/SDCCutil.c:
 	  Fix bug #4112
+	* device/include/pic16/string.h,
+	  device/include/string.h,
+	  device/lib/_divschar.c,
+	  device/lib/_divsint.c,
+	  device/lib/_modschar.c,
+	  device/lib/_modsint.c,
+	  device/lib/_moduint.c,
+	  device/lib/_mulint.c,
+	  device/lib/pic16/_divsint.c,
+	  device/lib/pic16/_modsint.c,
+	  device/lib/pic16/strpbrk.c,
+	  device/lib/strcat.c,
+	  device/lib/strchr.c,
+	  device/lib/strcmp.c,
+	  device/lib/strncmp.c,
+	  device/lib/strncpy.c,
+	  device/lib/strtok.c:
+	  Make PIC16 use the common implementation for several libsdcc and libc functions.
 
 2026-11-25 Christopher Bazley <chris.bazley.wg14@gmail.com>
 
