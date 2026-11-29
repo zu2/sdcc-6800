@@ -7046,8 +7046,9 @@ genLeftShift (iCode *ic)
   unsigned long count = AOP_TYPE (right) == AOP_LIT ? ulFromVal (AOP (right)->aopu.aop_lit) : 16;
   if (topbytemask == 0xff && genInPlaceByteShift (result, left, count, false, false))
     goto release;
-  if (count < 8 && (IS_AOP_A (AOP (left)) || IS_AOP_B (AOP (left))) &&
-      (IS_AOP_A (AOP (result)) || IS_AOP_B (AOP (result))))
+  if (count < 8 && (IS_AOP_A (AOP (result)) || IS_AOP_B (AOP (result))) &&
+      (IS_AOP_A (AOP (left)) || IS_AOP_B (AOP (left)) ||
+       (AOP_SIZE (left) == 1 && (AOP_TYPE (left) == AOP_DIR || AOP_TYPE (left) == AOP_EXT))))
     {
       genlshOne (result, left, count);
       goto release;
@@ -7497,8 +7498,9 @@ genRightShift (iCode *ic)
   unsigned long count = AOP_TYPE (right) == AOP_LIT ? ulFromVal (AOP (right)->aopu.aop_lit) : 16;
   if (genInPlaceByteShift (result, left, count, true, sign))
     goto release;
-  if (count < 8 && (IS_AOP_A (AOP (left)) || IS_AOP_B (AOP (left))) &&
-      (IS_AOP_A (AOP (result)) || IS_AOP_B (AOP (result))))
+  if (count < 8 && (IS_AOP_A (AOP (result)) || IS_AOP_B (AOP (result))) &&
+      (IS_AOP_A (AOP (left)) || IS_AOP_B (AOP (left)) ||
+       (AOP_SIZE (left) == 1 && (AOP_TYPE (left) == AOP_DIR || AOP_TYPE (left) == AOP_EXT))))
     {
       genrshOne (result, left, count, sign);
       goto release;
