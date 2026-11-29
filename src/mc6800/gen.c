@@ -7018,6 +7018,13 @@ genLeftShift (iCode *ic)
   aopOp (left, ic, false);
 
   unsigned long count = AOP_TYPE (right) == AOP_LIT ? ulFromVal (AOP (right)->aopu.aop_lit) : 16;
+  if (count == 1 && AOP_SIZE (result) == 1 && topbytemask == 0xff &&
+      (AOP_TYPE (result) == AOP_DIR || AOP_TYPE (result) == AOP_EXT) &&
+      sameRegs (AOP (left), AOP (result)))
+    {
+      rmwWithAop ("asl", AOP (result), 0);
+      goto release;
+    }
   if (count < 8 && (IS_AOP_A (AOP (left)) || IS_AOP_B (AOP (left))) &&
       (IS_AOP_A (AOP (result)) || IS_AOP_B (AOP (result))))
     {
@@ -7467,6 +7474,13 @@ genRightShift (iCode *ic)
   aopOp (left, ic, false);
 
   unsigned long count = AOP_TYPE (right) == AOP_LIT ? ulFromVal (AOP (right)->aopu.aop_lit) : 16;
+  if (count == 1 && AOP_SIZE (result) == 1 &&
+      (AOP_TYPE (result) == AOP_DIR || AOP_TYPE (result) == AOP_EXT) &&
+      sameRegs (AOP (left), AOP (result)))
+    {
+      rmwWithAop (sign ? "asr" : "lsr", AOP (result), 0);
+      goto release;
+    }
   if (count < 8 && (IS_AOP_A (AOP (left)) || IS_AOP_B (AOP (left))) &&
       (IS_AOP_A (AOP (result)) || IS_AOP_B (AOP (result))))
     {
