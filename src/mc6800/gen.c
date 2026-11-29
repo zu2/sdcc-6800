@@ -6719,6 +6719,32 @@ genlshOne (operand * result, operand * left, int shCount)
   pullOrFreeReg (reg, needpull);
 }
 
+static void genrshOne (operand *, operand *, int, int);
+
+/* Shift a byte at a fixed address and write it back to the same byte. */
+static bool
+genInPlaceByteShift (operand *result, operand *left, unsigned long count, bool right, bool sign)
+{
+  if (count < 1 || count > 3 || AOP_SIZE (result) != 1 ||
+      (AOP_TYPE (result) != AOP_DIR && AOP_TYPE (result) != AOP_EXT) ||
+      !sameRegs (AOP (left), AOP (result)))
+    return false;
+
+  /* An accumulator wins at two shifts for direct data, three for extended. */
+  if (count >= (AOP_TYPE (result) == AOP_DIR ? 2 : 3) &&
+      (mc6800_reg_a->isFree || mc6800_reg_b->isFree))
+    {
+      if (right)
+        genrshOne (result, left, count, sign);
+      else
+        genlshOne (result, left, count);
+    }
+  else
+    for (unsigned int i = 0; i < count; i++)
+      rmwWithAop (right ? (sign ? "asr" : "lsr") : "asl", AOP (result), 0);
+  return true;
+}
+
 /*-----------------------------------------------------------------*/
 /* genlshTwo - left shift two bytes by known amount != 0           */
 /*-----------------------------------------------------------------*/
@@ -7018,13 +7044,8 @@ genLeftShift (iCode *ic)
   aopOp (left, ic, false);
 
   unsigned long count = AOP_TYPE (right) == AOP_LIT ? ulFromVal (AOP (right)->aopu.aop_lit) : 16;
-  if (count == 1 && AOP_SIZE (result) == 1 && topbytemask == 0xff &&
-      (AOP_TYPE (result) == AOP_DIR || AOP_TYPE (result) == AOP_EXT) &&
-      sameRegs (AOP (left), AOP (result)))
-    {
-      rmwWithAop ("asl", AOP (result), 0);
-      goto release;
-    }
+  if (topbytemask == 0xff && genInPlaceByteShift (result, left, count, false, false))
+    goto release;
   if (count < 8 && (IS_AOP_A (AOP (left)) || IS_AOP_B (AOP (left))) &&
       (IS_AOP_A (AOP (result)) || IS_AOP_B (AOP (result))))
     {
@@ -7474,13 +7495,8 @@ genRightShift (iCode *ic)
   aopOp (left, ic, false);
 
   unsigned long count = AOP_TYPE (right) == AOP_LIT ? ulFromVal (AOP (right)->aopu.aop_lit) : 16;
-  if (count == 1 && AOP_SIZE (result) == 1 &&
-      (AOP_TYPE (result) == AOP_DIR || AOP_TYPE (result) == AOP_EXT) &&
-      sameRegs (AOP (left), AOP (result)))
-    {
-      rmwWithAop (sign ? "asr" : "lsr", AOP (result), 0);
-      goto release;
-    }
+  if (genInPlaceByteShift (result, left, count, true, sign))
+    goto release;
   if (count < 8 && (IS_AOP_A (AOP (left)) || IS_AOP_B (AOP (left))) &&
       (IS_AOP_A (AOP (result)) || IS_AOP_B (AOP (result))))
     {
