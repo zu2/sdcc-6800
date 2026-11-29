@@ -28,10 +28,19 @@
 
 #include <stdatomic.h>
 
-_Bool atomic_flag_test_and_set(volatile atomic_flag *object)
+_Bool atomic_flag_test_and_set(volatile atomic_flag *object) __naked
 {
-  unsigned char t;
-  t=object->flag;
-  object->flag=0;
-  return t^0x01;
+  object;
+  __asm
+    pshb
+    psha
+    tsx
+    ldx 0,x
+    ins
+    ins
+    ldab #1
+    lsr 0,x
+    sbcb #0
+    rts
+  __endasm;
 }
