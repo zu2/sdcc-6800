@@ -7262,8 +7262,32 @@ genrshTwo (operand * result, operand * left, int shCount, int sign)
     {
       needpulla = pushRegIfSurv (mc6800_reg_a);
       loadRegFromAop (mc6800_reg_a, AOP (left), 1);
-      AccRsh (mc6800_reg_a, shCount - 8, sign);
-      storeRegToFullAop (mc6800_reg_a, AOP (result), sign);
+      if (sign && shCount >= 11 && IS_AOP_D (AOP (result)))
+        {
+          if (shCount >= 14)
+            {
+              emitOp ("clrb", MODE_INH, "");
+              emitOp ("asla", MODE_INH, "");
+              emitOp ("sbcb", MODE_IMM, "#0");
+              if (shCount == 14)
+                emitOp ("asla", MODE_INH, "");
+              emitOp ("tba", MODE_INH, "");
+              if (shCount == 14)
+                emitOp ("rolb", MODE_INH, "");
+            }
+          else
+            {
+              AccSRsh (mc6800_reg_a, shCount - 8);
+              emitOp ("tab", MODE_INH, "");
+              AccSRsh (mc6800_reg_a, 15 - shCount);
+            }
+          mc6800_dirtyReg (mc6800_reg_d, false);
+        }
+      else
+        {
+          AccRsh (mc6800_reg_a, shCount - 8, sign);
+          storeRegToFullAop (mc6800_reg_a, AOP (result), sign);
+        }
       pullOrFreeReg (mc6800_reg_a, needpulla);
     }
   else
@@ -7440,6 +7464,17 @@ genRightShift (iCode *ic)
   aopOp (right, ic, false);
   aopOp (result, ic, false);
   aopOp (left, ic, false);
+
+  unsigned long count = AOP_TYPE (right) == AOP_LIT ? ulFromVal (AOP (right)->aopu.aop_lit) : 16;
+  if (IS_AOP_D (AOP (left)) && IS_AOP_D (AOP (result)) &&
+      (count <= 4 || (count >= 8 && count < 16)))
+    {
+      genrshTwo (result, left, count, sign);
+      freeAsmop (left, NULL, ic, true);
+      freeAsmop (result, NULL, ic, true);
+      freeAsmop (right, NULL, ic, true);
+      return;
+    }
 
   if (IS_AOP_X (AOP (result)))
     {
