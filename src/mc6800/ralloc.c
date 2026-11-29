@@ -601,9 +601,6 @@ removePointerCopy (iCode * dic, operand * pointer, operand * nonOffsetOp, eBBloc
 
       if (bitVectBitValue (OP_USES (pointer), w->key))
         {
-          if (POINTER_SET (w) && IC_RIGHT (w) && IS_SYMOP (IC_RIGHT (w)) &&
-              OP_SYMBOL (IC_RIGHT (w))->key == OP_SYMBOL (pointer)->key)
-            return false;
           found++;
           last = w;
         }
@@ -711,6 +708,8 @@ packPointerOp (iCode * ic, eBBlock * ebp)
             }
           else if (POINTER_SET (uic))
             {
+              if (!isOperandEqual (IC_RESULT (uic), pointer) || isOperandEqual (IC_RIGHT (uic), pointer))
+                return;
               if (IC_LEFT (uic) && IS_OP_LITERAL (IC_LEFT (uic)) && operandLitValue (IC_LEFT (uic)) != 0)
                 return;
               if (IC_LEFT (uic) && IS_SYMOP (IC_LEFT (uic)))
