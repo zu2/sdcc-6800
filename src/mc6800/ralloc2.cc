@@ -197,6 +197,11 @@ static float instruction_cost(const assignment &a, unsigned short int i, const G
   if((ic->op == CALL || ic->op == PCALL) && (survives_in(ic, X_IDX) || survives_in(ic, TEMP0_IDX) || survives_in(ic, TEMP1_IDX)))
     return(std::numeric_limits<float>::infinity());
 
+  if (ic->op == CALL && IS_SYMOP (IC_LEFT (ic)) &&
+      !strcmp (OP_SYMBOL (IC_LEFT (ic))->name, "__setjmp") &&
+      (survives_in (ic, A_IDX) || survives_in (ic, B_IDX)))
+    return std::numeric_limits<float>::infinity();
+
   if(ic->op == RECEIVE && ic->next && ic->next->op == RECEIVE && operand_reg(IC_RESULT(ic), a, i, G) == A_IDX)
     return(std::numeric_limits<float>::infinity());
 
