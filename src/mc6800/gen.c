@@ -7018,6 +7018,12 @@ genLeftShift (iCode *ic)
   aopOp (left, ic, false);
 
   unsigned long count = AOP_TYPE (right) == AOP_LIT ? ulFromVal (AOP (right)->aopu.aop_lit) : 16;
+  if (count < 8 && (IS_AOP_A (AOP (left)) || IS_AOP_B (AOP (left))) &&
+      (IS_AOP_A (AOP (result)) || IS_AOP_B (AOP (result))))
+    {
+      genlshOne (result, left, count);
+      goto release;
+    }
   if (IS_AOP_D (AOP (left)) && IS_AOP_D (AOP (result)) && topbytemask == 0xff &&
       (count <= 4 || (count >= 8 && count < 16)))
     {
@@ -7030,19 +7036,13 @@ genLeftShift (iCode *ic)
             emitOp ("rola", MODE_INH, "");
           }
       mc6800_dirtyReg (mc6800_reg_d, false);
-      freeAsmop (left, NULL, ic, true);
-      freeAsmop (result, NULL, ic, true);
-      freeAsmop (right, NULL, ic, true);
-      return;
+      goto release;
     }
 
   if (IS_AOP_X (AOP (result)))
     {
       UNIMPLEMENTED;
-      freeAsmop (left, NULL, ic, true);
-      freeAsmop (result, NULL, ic, true);
-      freeAsmop (right, NULL, ic, true);
-      return;
+      goto release;
     }
 
   size = AOP_SIZE (result);
@@ -7219,6 +7219,7 @@ genLeftShift (iCode *ic)
     mc6800_freeReg (countreg);
   pullAccs (pushedaccs);
 
+release:
   freeAsmop (left, NULL, ic, true);
   freeAsmop (result, NULL, ic, true);
   freeAsmop (right, NULL, ic, true);
@@ -7466,23 +7467,23 @@ genRightShift (iCode *ic)
   aopOp (left, ic, false);
 
   unsigned long count = AOP_TYPE (right) == AOP_LIT ? ulFromVal (AOP (right)->aopu.aop_lit) : 16;
+  if (count < 8 && (IS_AOP_A (AOP (left)) || IS_AOP_B (AOP (left))) &&
+      (IS_AOP_A (AOP (result)) || IS_AOP_B (AOP (result))))
+    {
+      genrshOne (result, left, count, sign);
+      goto release;
+    }
   if (IS_AOP_D (AOP (left)) && IS_AOP_D (AOP (result)) &&
       (count <= 4 || (count >= 8 && count < 16)))
     {
       genrshTwo (result, left, count, sign);
-      freeAsmop (left, NULL, ic, true);
-      freeAsmop (result, NULL, ic, true);
-      freeAsmop (right, NULL, ic, true);
-      return;
+      goto release;
     }
 
   if (IS_AOP_X (AOP (result)))
     {
       UNIMPLEMENTED;
-      freeAsmop (left, NULL, ic, true);
-      freeAsmop (result, NULL, ic, true);
-      freeAsmop (right, NULL, ic, true);
-      return;
+      goto release;
     }
 
   size = AOP_SIZE (result);
@@ -7642,6 +7643,7 @@ genRightShift (iCode *ic)
     mc6800_freeReg (countreg);
   pullAccs (pushedaccs);
 
+release:
   freeAsmop (left, NULL, ic, true);
   freeAsmop (result, NULL, ic, true);
   freeAsmop (right, NULL, ic, true);
