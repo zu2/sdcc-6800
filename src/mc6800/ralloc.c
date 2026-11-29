@@ -588,6 +588,7 @@ removePointerCopy (iCode * dic, operand * pointer, operand * nonOffsetOp, eBBloc
 
   if (!IS_ITEMP (nonOffsetOp) || !IS_PTR (operandType (nonOffsetOp)) ||
       IS_BITVAR (operandType (pointer)->next) ||
+      IS_VOLATILE (operandType (nonOffsetOp)->next) != IS_VOLATILE (operandType (pointer)->next) ||
       DCL_TYPE (operandType (nonOffsetOp)) != DCL_TYPE (operandType (pointer)))
     return false;
 
