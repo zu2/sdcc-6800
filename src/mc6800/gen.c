@@ -9051,6 +9051,8 @@ genJumpTab (iCode * ic)
 
   aopOp (IC_JTCOND (ic), ic, false);
 
+  setupXForAop (AOP (IC_JTCOND (ic)));
+
   reg = (IS_AOP_A (AOP (IC_JTCOND (ic))) || IS_AOP_B (AOP (IC_JTCOND (ic)))) ?
     AOP (IC_JTCOND (ic))->aopu.aop_reg[0] : chooseAcc (ic, MC6800MASK_D);
   if (elementsInSet (IC_JTLABELS (ic)) <= 4 && regDead (reg->rIdx, ic))
