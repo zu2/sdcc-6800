@@ -7017,15 +7017,18 @@ genLeftShift (iCode *ic)
   aopOp (result, ic, false);
   aopOp (left, ic, false);
 
-  if (AOP_TYPE (right) == AOP_LIT && IS_AOP_D (AOP (left)) && IS_AOP_D (AOP (result)) &&
-      ulFromVal (AOP (right)->aopu.aop_lit) <= 4 && topbytemask == 0xff)
+  unsigned long count = AOP_TYPE (right) == AOP_LIT ? ulFromVal (AOP (right)->aopu.aop_lit) : 16;
+  if (IS_AOP_D (AOP (left)) && IS_AOP_D (AOP (result)) && topbytemask == 0xff &&
+      (count <= 4 || (count >= 8 && count < 16)))
     {
-      unsigned long count = ulFromVal (AOP (right)->aopu.aop_lit);
-      while (count--)
-        {
-          emitOp ("aslb", MODE_INH, "");
-          emitOp ("rola", MODE_INH, "");
-        }
+      if (count >= 8)
+        genlshTwo (result, left, count);
+      else
+        while (count--)
+          {
+            emitOp ("aslb", MODE_INH, "");
+            emitOp ("rola", MODE_INH, "");
+          }
       mc6800_dirtyReg (mc6800_reg_d, false);
       freeAsmop (left, NULL, ic, true);
       freeAsmop (result, NULL, ic, true);
