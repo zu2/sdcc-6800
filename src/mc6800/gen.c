@@ -7890,12 +7890,12 @@ finish:
 /* Set up X immediately before a byte load/store through X. The transfer
    sets N/Z/V itself, so it does not need the flags from a pointer reload. */
 static void
-setupXForByteTransfer (asmop *derefaop, asmop *reg)
+setupXForByteTransfer (asmop *derefaop, unsigned regmask)
 {
   operand *op = derefaop->op;
   symbol *ptr = NULL;
 
-  if (!regalloc_dry_run && (IS_AOP_A (reg) || IS_AOP_B (reg))
+  if (!regalloc_dry_run && (regmask == MC6800MASK_A || regmask == MC6800MASK_B)
       && derefaop->type == AOP_XPTR && IS_ITEMP (op)
       && !isOperandVolatile (op, false) && !IS_VOLATILE (operandType (op)->next))
     {
@@ -7922,7 +7922,7 @@ genDataPointerGet1 (asmop *result, asmop *derefaop, const iCode *ic)
 
   if (result->type == AOP_REG)
     {
-      setupXForByteTransfer (derefaop, result);
+      setupXForByteTransfer (derefaop, result->regmask);
       loadRegFromAop (result->aopu.aop_reg[0], derefaop, 0);
       return;
     }
@@ -7930,7 +7930,10 @@ genDataPointerGet1 (asmop *result, asmop *derefaop, const iCode *ic)
   acc = chooseAcc (ic, MC6800MASK_D);
   pushedaccs = pushLiveAccs (ic, acc->mask);
   setupXBases (&xbases, derefaop, NULL, result);
-  switchXToAop (&xbases, derefaop);
+  if (derefaop->type == AOP_XPTR && !xbases.xptrtmp)
+    setupXForByteTransfer (derefaop, acc->mask);
+  else
+    switchXToAop (&xbases, derefaop);
   loadRegFromAop (acc, derefaop, 0);
   switchXToAop (&xbases, result);
   storeRegToAop (acc, result, 0);
@@ -8373,7 +8376,7 @@ genDataPointerSet1 (asmop *derefaop, asmop *right, const iCode *ic)
 
   if (right->type == AOP_REG)
     {
-      setupXForByteTransfer (derefaop, right);
+      setupXForByteTransfer (derefaop, right->regmask);
       storeRegToAop (right->aopu.aop_reg[0], derefaop, 0);
       return;
     }
