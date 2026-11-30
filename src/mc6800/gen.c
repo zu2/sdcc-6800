@@ -53,8 +53,18 @@ static struct
   int stackPushes;
   int param_offset;
   int tempOfs;
+  symbol *xPointer;
 }
 _G;
+
+/* An incoming edge can carry a different X, even at a label internal to
+   one iCode. Route all label emission in this file through this wrapper. */
+static void
+mc6800_emitLabel (const symbol *label)
+{
+  _G.xPointer = NULL;
+  emitLabel (label);
+}
 
 static asmop *mc6800_aop_pass[2];
 static asmop *mc6800_aop_ret[8];
@@ -156,6 +166,16 @@ codeCost (unsigned int bytes, float cycles, const iCode *ic)
 #define UNIMPLEMENTED do {if (!regalloc_dry_run) fatal (1, E_INTERNAL_ERROR, __FILE__, __LINE__, "Unimplemented"); regalloc_dry_run_cost += 1000; regalloc_dry_run_cost_cycles += 1000;} while(0)
 
 static void
+accountOpcode (const mc6800opcodedata *opcode, int mode)
+{
+  if (opcode->type != OP_NORMAL || (opcode->change & M_X))
+    _G.xPointer = NULL;
+
+  regalloc_dry_run_cost += opcode->mode[mode].bytes;
+  regalloc_dry_run_cost_cycles += opcode->mode[mode].cycles;
+}
+
+static void
 va_emitOp (const char *inst, int mode, const char *fmt, va_list ap)
 {
   const mc6800opcodedata *opcode = mc6800_getOpcodeData (inst);
@@ -169,8 +189,7 @@ va_emitOp (const char *inst, int mode, const char *fmt, va_list ap)
       || !opcode->mode[mode].bytes)
     fatal (1, E_INTERNAL_ERROR, __FILE__, __LINE__, "unknown opcode or invalid addressing mode");
 
-  regalloc_dry_run_cost += opcode->mode[mode].bytes;
-  regalloc_dry_run_cost_cycles += opcode->mode[mode].cycles;
+  accountOpcode (opcode, mode);
 
   va_emitcode (inst, fmt, ap);
 }
@@ -229,8 +248,7 @@ emitOp_o (const char *inst, asmop *aop, int loffset)
       || !strcmp (inst, "sts"))
     fatal (1, E_INTERNAL_ERROR, __FILE__, __LINE__, "unknown opcode or invalid operand");
 
-  regalloc_dry_run_cost += opcode->mode[mode].bytes;
-  regalloc_dry_run_cost_cycles += opcode->mode[mode].cycles;
+  accountOpcode (opcode, mode);
 
   if (regalloc_dry_run)
     return;
@@ -267,8 +285,7 @@ emitOpw_o (const char *inst, asmop *aop, int loffset)
           && strcmp (inst, "sts")))
     fatal (1, E_INTERNAL_ERROR, __FILE__, __LINE__, "unknown opcode or invalid operand");
 
-  regalloc_dry_run_cost += opcode->mode[mode].bytes;
-  regalloc_dry_run_cost_cycles += opcode->mode[mode].cycles;
+  accountOpcode (opcode, mode);
 
   if (regalloc_dry_run)
     return;
@@ -286,6 +303,7 @@ emitBranch (char *branchop, symbol * tlbl)
   const mc6800opcodedata *opcode = mc6800_getOpcodeData (branchop);
   int mode = strcmp (branchop, "jmp") ? MODE_REL : MODE_EXT;
 
+  _G.xPointer = NULL;
   if (!regalloc_dry_run)
     emitcode (branchop, "%05d$", labelKey2num (tlbl->key));
   regalloc_dry_run_cost += opcode ? opcode->mode[mode].bytes : 3;
@@ -3062,6 +3080,7 @@ genFunction (iCode * ic)
   emitcode (";", mc6800_assignment_optimal ? "Register assignment is optimal." : "Register assignment might be sub-optimal.");
   emitcode (";", "Stack space usage: %d bytes.", sym->stack);
 
+  _G.xPointer = NULL;
   emitcode ("", "%s:", sym->rname);
   genLine.lineCurr->isLabel = 1;
   ftype = operandType (IC_LEFT (ic));
@@ -3083,7 +3102,7 @@ genFunction (iCode * ic)
       symbol *tlbl = newiTempLabel (NULL);
 
       emitOp ("ldx", MODE_IMM, "#___SDCC_mc6800_ret0");
-      emitLabel (tlbl);
+      mc6800_emitLabel (tlbl);
       emitOp ("ldaa", MODE_IDX, "0,x");
       emitOp ("psha", MODE_INH, "");
       emitOp ("inx", MODE_INH, "");
@@ -3271,7 +3290,7 @@ genEndFunction (iCode * ic)
       symbol *tlbl = newiTempLabel (NULL);
 
       emitOp ("ldx", MODE_IMM, "#___SDCC_mc6800_regs_end");
-      emitLabel (tlbl);
+      mc6800_emitLabel (tlbl);
       emitOp ("dex", MODE_INH, "");
       emitOp ("pula", MODE_INH, "");
       emitOp ("staa", MODE_IDX, "0,x");
@@ -3392,7 +3411,7 @@ genLabel (iCode * ic)
   if (options.debug && !regalloc_dry_run)
     debugFile->writeLabel (IC_LABEL (ic), ic);
 
-  emitLabel (IC_LABEL (ic));
+  mc6800_emitLabel (IC_LABEL (ic));
 
 }
 
@@ -3511,7 +3530,7 @@ genPlusIncr2 (iCode * ic)
   rmwWithAop ("inc", result, 1);
   regalloc_dry_run_cost_cycles = cycles;
   if (!regalloc_dry_run)
-    emitLabel (tlbl);
+    mc6800_emitLabel (tlbl);
   pullAccs (pushedaccs);
 
 release:
@@ -3575,7 +3594,7 @@ genPlusIncrMANY (iCode * ic)
     }
   regalloc_dry_run_cost_cycles = cycles;
   if (!regalloc_dry_run)
-    emitLabel (tlbl);
+    mc6800_emitLabel (tlbl);
   pullAccs (pushedaccs);
 
   freeAsmop (IC_RESULT (ic), NULL, ic, true);
@@ -3963,7 +3982,7 @@ genMinusDec2 (iCode * ic)
       rmwWithAop ("dec", result, 1);
       regalloc_dry_run_cost_cycles = cycles;
       if (!regalloc_dry_run)
-        emitLabel (tlbl);
+        mc6800_emitLabel (tlbl);
       rmwWithAop ("dec", result, 0);
       goto release;
     }
@@ -3979,7 +3998,7 @@ genMinusDec2 (iCode * ic)
   rmwWithAop ("dec", result, 1);
   regalloc_dry_run_cost_cycles = cycles;
   if (!regalloc_dry_run)
-    emitLabel (tlbl);
+    mc6800_emitLabel (tlbl);
   pullAccs (pushedaccs);
 
 release:
@@ -4038,12 +4057,12 @@ genMinusDecMANY (iCode * ic)
   for (offset = size - 2; offset > 0; offset--)
     {
       if (!regalloc_dry_run)
-        emitLabel (tlbl[offset]);
+        mc6800_emitLabel (tlbl[offset]);
       rmwWithAop ("dec", result, offset);
     }
   regalloc_dry_run_cost_cycles = cycles;
   if (!regalloc_dry_run)
-    emitLabel (tlbl[0]);
+    mc6800_emitLabel (tlbl[0]);
   if (icount == 1)
     rmwWithAop ("dec", result, 0);
   pullAccs (pushedaccs);
@@ -4464,7 +4483,7 @@ genIfxJump (iCode * ic, char *jval)
   emitBranch (inst, tlbl);
   emitBranch ("jmp", jlbl);
   if (!regalloc_dry_run)
-    emitLabel (tlbl);
+    mc6800_emitLabel (tlbl);
 
   /* mark the icode as generated */
   ic->generated = 1;
@@ -4652,7 +4671,7 @@ genCmp1 (iCode * ic, iCode * ifx, int opcode, int sign)
       emitBranch (branchInstCmp (opcode, sign), tlbl);
       emitBranch ("jmp", IC_TRUE (ifx) ? IC_TRUE (ifx) : IC_FALSE (ifx));
       if (!regalloc_dry_run)
-        emitLabel (tlbl);
+        mc6800_emitLabel (tlbl);
 
       ifx->generated = 1;
     }
@@ -4678,11 +4697,11 @@ genCmp1 (iCode * ic, iCode * ifx, int opcode, int sign)
           loadRegFromConst (reg, 0);
           emitBranch ("bra", tlbl2);
           if (!regalloc_dry_run)
-            emitLabel (tlbl1);
+            mc6800_emitLabel (tlbl1);
           mc6800_dirtyReg (reg, false);
           loadRegFromConst (reg, 1);
           if (!regalloc_dry_run)
-            emitLabel (tlbl2);
+            mc6800_emitLabel (tlbl2);
         }
       mc6800_dirtyReg (reg, false);
       setupXForAop (AOP (IC_RESULT (ic)));
@@ -4762,7 +4781,7 @@ genCmp2 (iCode * ic, iCode * ifx, int opcode, int sign)
           emitOp ("subb", MODE_IMM, "#%d", delta & 0xff);
           emitOp ("sbca", MODE_IMM, "#%d", (delta >> 8) & 0xff);
           if (tlbl)
-            emitLabel (tlbl);
+            mc6800_emitLabel (tlbl);
           freeTemp (tmp);
         }
       else
@@ -4785,7 +4804,7 @@ genCmp2 (iCode * ic, iCode * ifx, int opcode, int sign)
           emitBranch (branchInstCmp (opcode, sign), tlbl);
           emitBranch ("jmp", IC_TRUE (ifx) ? IC_TRUE (ifx) : IC_FALSE (ifx));
           if (!regalloc_dry_run)
-            emitLabel (tlbl);
+            mc6800_emitLabel (tlbl);
           ifx->generated = 1;
         }
       else
@@ -4797,11 +4816,11 @@ genCmp2 (iCode * ic, iCode * ifx, int opcode, int sign)
           loadRegFromConst (mc6800_reg_b, 0);
           emitBranch ("bra", tlbl2);
           if (!regalloc_dry_run)
-            emitLabel (tlbl1);
+            mc6800_emitLabel (tlbl1);
           mc6800_dirtyReg (mc6800_reg_b, false);
           loadRegFromConst (mc6800_reg_b, 1);
           if (!regalloc_dry_run)
-            emitLabel (tlbl2);
+            mc6800_emitLabel (tlbl2);
           mc6800_dirtyReg (mc6800_reg_b, false);
           setupXForAop (AOP (IC_RESULT (ic)));
           storeRegToFullAop (mc6800_reg_b, AOP (IC_RESULT (ic)), false);
@@ -4869,7 +4888,7 @@ genCmp2 (iCode * ic, iCode * ifx, int opcode, int sign)
           emitOp ("subb", MODE_IMM, "#%d", delta & 0xff);
           emitOp ("sbca", MODE_IMM, "#%d", (delta >> 8) & 0xff);
           if (tlbl)
-            emitLabel (tlbl);
+            mc6800_emitLabel (tlbl);
           freeTemp (tmp);
         }
       else
@@ -4899,13 +4918,13 @@ genCmp2 (iCode * ic, iCode * ifx, int opcode, int sign)
           emitOp ("tstb", MODE_INH, "");
           emitBranch ((opcode == '>') ? "bne" : "beq", tlbl);
           if (!regalloc_dry_run)
-            emitLabel (tlbl2);
+            mc6800_emitLabel (tlbl2);
         }
       else
         emitBranch (branchInstCmp (opcode, sign), tlbl);
       emitBranch ("jmp", jlbl);
       if (!regalloc_dry_run)
-        emitLabel (tlbl);
+        mc6800_emitLabel (tlbl);
 
       ifx->generated = 1;
     }
@@ -4923,18 +4942,18 @@ genCmp2 (iCode * ic, iCode * ifx, int opcode, int sign)
           emitOp ("tstb", MODE_INH, "");
           emitBranch ((opcode == '>') ? "bne" : "beq", tlbl1);
           if (!regalloc_dry_run)
-            emitLabel (tlbl3);
+            mc6800_emitLabel (tlbl3);
         }
       else
         emitBranch (branchInstCmp (opcode, sign), tlbl1);
       loadRegFromConst (reg, 0);
       emitBranch ("bra", tlbl2);
       if (!regalloc_dry_run)
-        emitLabel (tlbl1);
+        mc6800_emitLabel (tlbl1);
       mc6800_dirtyReg (reg, false);
       loadRegFromConst (reg, 1);
       if (!regalloc_dry_run)
-        emitLabel (tlbl2);
+        mc6800_emitLabel (tlbl2);
       mc6800_dirtyReg (reg, false);
       setupXForAop (AOP (IC_RESULT (ic)));
       storeRegToFullAop (reg, AOP (IC_RESULT (ic)), false);
@@ -5030,7 +5049,7 @@ genCmpMANY (iCode * ic, iCode * ifx, int opcode, int sign)
       emitBranch (branchInstCmp (opcode, sign), tlbl);
       emitBranch ("jmp", IC_TRUE (ifx) ? IC_TRUE (ifx) : IC_FALSE (ifx));
       if (!regalloc_dry_run)
-        emitLabel (tlbl);
+        mc6800_emitLabel (tlbl);
 
       ifx->generated = 1;
     }
@@ -5044,11 +5063,11 @@ genCmpMANY (iCode * ic, iCode * ifx, int opcode, int sign)
       loadRegFromConst (reg, 0);
       emitBranch ("bra", tlbl2);
       if (!regalloc_dry_run)
-        emitLabel (tlbl1);
+        mc6800_emitLabel (tlbl1);
       mc6800_dirtyReg (reg, false);
       loadRegFromConst (reg, 1);
       if (!regalloc_dry_run)
-        emitLabel (tlbl2);
+        mc6800_emitLabel (tlbl2);
       mc6800_dirtyReg (reg, false);
       switchXToAop (&xbases, AOP (IC_RESULT (ic)));
       storeRegToFullAop (reg, AOP (IC_RESULT (ic)), false);
@@ -5237,7 +5256,7 @@ genCmpEQorNE (iCode * ic, iCode * ifx)
           emitBranch ("bne", tlbl);
           emitOp ("cmpa", MODE_IMM, "#%d", (delta >> 8) & 0xff);
           if (!regalloc_dry_run)
-            emitLabel (tlbl);
+            mc6800_emitLabel (tlbl);
           freeTempAop (tmpaop);
           pullAccs (pushedaccs);
         }
@@ -5290,7 +5309,7 @@ genCmpEQorNE (iCode * ic, iCode * ifx)
               setupXForAop (AOP (right));
               accopWithAop ("cmp", mc6800_reg_a, AOP (right), 1);
               if (!regalloc_dry_run)
-                emitLabel (tlbl);
+                mc6800_emitLabel (tlbl);
             }
           pullAccs (pushedaccs);
         }
@@ -5368,7 +5387,7 @@ genCmpEQorNE (iCode * ic, iCode * ifx)
       if (ifx && needpulla)
         {
           if (!regalloc_dry_run)
-            emitLabel (tlbl_pull);
+            mc6800_emitLabel (tlbl_pull);
           pullReg (mc6800_reg_a);
         }
     }
@@ -5385,10 +5404,10 @@ genCmpEQorNE (iCode * ic, iCode * ifx)
             tlbl_EQ = newiTempLabel (NULL);
           emitBranch ("beq", tlbl_EQ);
           if (tlbl_NE)
-            emitLabel (tlbl_NE);
+            mc6800_emitLabel (tlbl_NE);
           emitBranch ("jmp", jlbl);
           if (!regalloc_dry_run)
-            emitLabel (tlbl_EQ);
+            mc6800_emitLabel (tlbl_EQ);
         }
       else
         {
@@ -5397,7 +5416,7 @@ genCmpEQorNE (iCode * ic, iCode * ifx)
           emitBranch ("bne", tlbl_NE);
           emitBranch ("jmp", jlbl);
           if (!regalloc_dry_run)
-            emitLabel (tlbl_NE);
+            mc6800_emitLabel (tlbl_NE);
         }
 
       /* mark the icode as generated */
@@ -5415,12 +5434,12 @@ genCmpEQorNE (iCode * ic, iCode * ifx)
             tlbl_EQ = newiTempLabel (NULL);
           emitBranch ("beq", tlbl_EQ);
           if (tlbl_NE)
-            emitLabel (tlbl_NE);
+            mc6800_emitLabel (tlbl_NE);
           mc6800_dirtyReg (acc, false);
           loadRegFromConst (acc, 0);
           emitBranch ("bra", tlbl);
           if (!regalloc_dry_run)
-            emitLabel (tlbl_EQ);
+            mc6800_emitLabel (tlbl_EQ);
           mc6800_dirtyReg (acc, false);
           loadRegFromConst (acc, 1);
         }
@@ -5432,13 +5451,13 @@ genCmpEQorNE (iCode * ic, iCode * ifx)
           loadRegFromConst (acc, 0);
           emitBranch ("bra", tlbl);
           if (!regalloc_dry_run)
-            emitLabel (tlbl_NE);
+            mc6800_emitLabel (tlbl_NE);
           mc6800_dirtyReg (acc, false);
           loadRegFromConst (acc, 1);
         }
 
       if (!regalloc_dry_run)
-        emitLabel (tlbl);
+        mc6800_emitLabel (tlbl);
       mc6800_dirtyReg (acc, false);
       mc6800_reg_x->aop = NULL;
       switchXToAop (&xbases, AOP (result));
@@ -5623,7 +5642,7 @@ genAnd (iCode * ic, iCode * ifx)
       freeXBases (&xbases);
       if (tlbl)
         {
-          emitLabel (tlbl);
+          mc6800_emitLabel (tlbl);
           mc6800_dirtyReg (mc6800_reg_x, false);
         }
 
@@ -5804,7 +5823,7 @@ genOr (iCode * ic, iCode * ifx)
       freeXBases (&xbases);
       if (tlbl)
         {
-          emitLabel (tlbl);
+          mc6800_emitLabel (tlbl);
           mc6800_dirtyReg (mc6800_reg_x, false);
         }
 
@@ -5977,7 +5996,7 @@ genXor (iCode * ic, iCode * ifx)
                */
               freeXBases (&xbases);
               if (!regalloc_dry_run)
-                emitLabel (tlbl);
+                mc6800_emitLabel (tlbl);
               if (offset)
                 mc6800_dirtyReg (mc6800_reg_x, false);
               pullAccs (pushedaccs);
@@ -6133,6 +6152,7 @@ mc6800_genInline (iCode * ic)
   const char *expanded;
   bool inComment = false;
 
+  _G.xPointer = NULL;
   D (emitcode (";", "genInline"));
 
   genLine.lineElement.isInline += (!options.asmpeep);
@@ -6234,7 +6254,7 @@ genRRC (iCode * ic)
       emitBranch ("bcc", tlbl);
       emitOp ("oraa", MODE_IMM, "#0x80");
       if (!regalloc_dry_run)
-        emitLabel (tlbl);
+        mc6800_emitLabel (tlbl);
       mc6800_dirtyReg (mc6800_reg_d, false);
       switchXToAop (&xbases, AOP (result));
       storeRegToAop (mc6800_reg_d, AOP (result), 0);
@@ -6575,7 +6595,7 @@ AccRol (reg_info *reg, int shCount)
               emitBranch ("bcc", tlbl);
               emitOpWithAcc ("ora", reg, MODE_IMM, "#0x80");
               if (!regalloc_dry_run)
-                emitLabel (tlbl);
+                mc6800_emitLabel (tlbl);
             }
         }
     }
@@ -7182,7 +7202,7 @@ genLeftShift (iCode *ic)
   if (!skipzero)
     emitBranch ("beq", tlbl1);
   if (!regalloc_dry_run)
-    emitLabel (tlbl);
+    mc6800_emitLabel (tlbl);
   float loopStartCycles = regalloc_dry_run_cost_cycles;
   if (valueind && tmp)
     {
@@ -7210,7 +7230,7 @@ genLeftShift (iCode *ic)
     regalloc_dry_run_cost_cycles = loopStartCycles
       + (regalloc_dry_run_cost_cycles - loopStartCycles) * guessShiftCount (ic, right);
   if (!skipzero && !regalloc_dry_run)
-    emitLabel (tlbl1);
+    mc6800_emitLabel (tlbl1);
 
   if (countinx)
     mc6800_dirtyReg (mc6800_reg_x, true);
@@ -7622,7 +7642,7 @@ genRightShift (iCode *ic)
   if (!skipzero)
     emitBranch ("beq", tlbl1);
   if (!regalloc_dry_run)
-    emitLabel (tlbl);
+    mc6800_emitLabel (tlbl);
   float loopStartCycles = regalloc_dry_run_cost_cycles;
   if (valueind && tmp)
     {
@@ -7650,7 +7670,7 @@ genRightShift (iCode *ic)
     regalloc_dry_run_cost_cycles = loopStartCycles
       + (regalloc_dry_run_cost_cycles - loopStartCycles) * guessShiftCount (ic, right);
   if (!skipzero && !regalloc_dry_run)
-    emitLabel (tlbl1);
+    mc6800_emitLabel (tlbl1);
 
   if (countinx)
     mc6800_dirtyReg (mc6800_reg_x, true);
@@ -7786,7 +7806,7 @@ genUnpackBitsImmed (operand * left, operand *right, operand * result, iCode * ic
               emitBranch ("beq", tlbl);
               emitOpWithAcc ("ora", reg, MODE_IMM, "#0x%02x", (unsigned char) (0xff << blen));
               if (!regalloc_dry_run)
-                emitLabel (tlbl);
+                mc6800_emitLabel (tlbl);
             }
           switchXToAop (&xbases, AOP (result));
           storeRegToAop (reg, AOP (result), offset);
@@ -7841,7 +7861,7 @@ genUnpackBitsImmed (operand * left, operand *right, operand * result, iCode * ic
           emitBranch ("beq", tlbl);
           emitOpWithAcc ("ora", reg, MODE_IMM, "#0x%02x", (unsigned char) (0xff << rlen));
           if (!regalloc_dry_run)
-            emitLabel (tlbl);
+            mc6800_emitLabel (tlbl);
         }
       switchXToAop (&xbases, resultaop);
       storeRegToAop (reg, resultaop, offset);
@@ -7867,6 +7887,32 @@ finish:
 }
 
 
+/* Set up X immediately before a byte load/store through X. The transfer
+   sets N/Z/V itself, so it does not need the flags from a pointer reload. */
+static void
+setupXForByteTransfer (asmop *derefaop, asmop *reg)
+{
+  operand *op = derefaop->op;
+  symbol *ptr = NULL;
+
+  if (!regalloc_dry_run && (IS_AOP_A (reg) || IS_AOP_B (reg))
+      && derefaop->type == AOP_XPTR && IS_ITEMP (op)
+      && !isOperandVolatile (op, false) && !IS_VOLATILE (operandType (op)->next))
+    {
+      symbol *sym = OP_SYMBOL (op);
+      if (OP_DEFS (op) && bitVectnBitsOn (OP_DEFS (op)) == 1 && !sym->addrtaken
+          && !(sym->prereqv && sym->prereqv->addrtaken) && !(SPIL_LOC (op) && SPIL_LOC (op)->addrtaken))
+        ptr = sym;
+    }
+
+  if (ptr && ptr == _G.xPointer && mc6800_reg_x->isFree && !IS_AOP_XPTR_IN_X (derefaop))
+    mc6800_reg_x->aop = derefaop;
+
+  setupXForAop (derefaop);
+  if (ptr && mc6800_reg_x->aop == derefaop)
+    _G.xPointer = ptr;
+}
+
 static void
 genDataPointerGet1 (asmop *result, asmop *derefaop, const iCode *ic)
 {
@@ -7876,7 +7922,7 @@ genDataPointerGet1 (asmop *result, asmop *derefaop, const iCode *ic)
 
   if (result->type == AOP_REG)
     {
-      setupXForAop (derefaop);
+      setupXForByteTransfer (derefaop, result);
       loadRegFromAop (result->aopu.aop_reg[0], derefaop, 0);
       return;
     }
@@ -8327,7 +8373,7 @@ genDataPointerSet1 (asmop *derefaop, asmop *right, const iCode *ic)
 
   if (right->type == AOP_REG)
     {
-      setupXForAop (derefaop);
+      setupXForByteTransfer (derefaop, right);
       storeRegToAop (right->aopu.aop_reg[0], derefaop, 0);
       return;
     }
@@ -8683,7 +8729,7 @@ genIfx (iCode * ic)
           emitBranch ("bne", tlbl);
           emitOp ("tsta", MODE_INH, "");
           if (!regalloc_dry_run)
-            emitLabel (tlbl);
+            mc6800_emitLabel (tlbl);
         }
       else if (aop->type == AOP_REG)
         werror (E_INTERNAL_ERROR, __FILE__, __LINE__, "Bad rIdx in genIfx");
@@ -9149,7 +9195,7 @@ genJumpTab (iCode * ic)
           emitBranch ("bne", tlbl);
           emitBranch ("jmp", jtab);
           if (!regalloc_dry_run)
-            emitLabel (tlbl);
+            mc6800_emitLabel (tlbl);
         }
       return;
     }
@@ -9174,7 +9220,7 @@ genJumpTab (iCode * ic)
   emitOp ("jmp", MODE_IDX, "0,x");
 
   if (!regalloc_dry_run)
-    emitLabel (jtablbl);
+    mc6800_emitLabel (jtablbl);
   for (jtab = setFirstItem (IC_JTLABELS (ic)); jtab; jtab = setNextItem (IC_JTLABELS (ic)))
     {
       if (!regalloc_dry_run)
@@ -9196,7 +9242,7 @@ fixTopByte (reg_info *reg, sym_link *resulttype)
       emitOpWithAcc ("bit", reg, MODE_IMM, "#0x%02x", 1u << (topbits - 1));
       emitBranch ("beq", tlbl);
       emitOpWithAcc ("ora", reg, MODE_IMM, "#0x%02x", ~topbytemask & 0xff);
-      emitLabel (tlbl);
+      mc6800_emitLabel (tlbl);
     }
 }
 
@@ -10302,6 +10348,7 @@ genmc6800Code (iCode *lic)
   int cblock = 0;
 
   regalloc_dry_run = false;
+  _G.xPointer = NULL;
 
   mc6800_dirtyReg (mc6800_reg_a, false);
   mc6800_dirtyReg (mc6800_reg_b, false);
