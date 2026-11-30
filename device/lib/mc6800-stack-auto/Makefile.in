@@ -27,6 +27,7 @@ PORT_SDCC = $(filter-out _divmixchar _divschar _divuchar _modmixchar _modschar _
   _divmodlong \
   _mulschar \
   _muluchar \
+  _mulint2long \
   _ret
 
 PORT_FLOAT = $(COMMON_FLOAT)
@@ -57,3 +58,7 @@ PORT_LIBC = $(filter-out memchr memcmp memmove memset strcat strchr strcmp strcp
 PORT_LIBM = $(COMMON_LIBM)
 
 include $(srcdir)/../library_build.mk
+
+_mulint2long.rel: $(srcdir)/../mc6800/_mulint2long.s
+	{ printf 'MUL_STACK_AUTO = 1\n'; cat $<; } > _mulint2long.asm
+	$(AS) $(ASFLAGS) $@ _mulint2long.asm

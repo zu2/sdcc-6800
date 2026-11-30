@@ -27,6 +27,7 @@ PORT_SDCC = $(filter-out _divmixchar _divschar _divuchar _modmixchar _modschar _
   _divmodlong \
   _mulschar \
   _muluchar \
+  _mulint2long \
   _ret
 
 PORT_FLOAT = $(COMMON_FLOAT)

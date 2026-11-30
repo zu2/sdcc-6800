@@ -281,6 +281,8 @@ static OPTION _mc6800_options[] =
 static void
 _mc6800_finaliseOptions (void)
 {
+  port->support.has_mulint2long = options.stackAuto || !options.intlong_rent;
+
   if (options.noXinitOpt)
     port->genXINIT = 0;
 
