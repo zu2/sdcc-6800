@@ -4447,6 +4447,7 @@ genMod (iCode * ic)
 static void
 genIfxJump (iCode * ic, char *jval)
 {
+  symbol *xPointer = _G.xPointer;
   symbol *jlbl;
   symbol *tlbl = (regalloc_dry_run ? 0 : newiTempLabel (NULL));
   char *inst;
@@ -4483,7 +4484,11 @@ genIfxJump (iCode * ic, char *jval)
   emitBranch (inst, tlbl);
   emitBranch ("jmp", jlbl);
   if (!regalloc_dry_run)
-    mc6800_emitLabel (tlbl);
+    {
+      mc6800_emitLabel (tlbl);
+      /* tlbl, with X unchanged. */
+      _G.xPointer = xPointer;
+    }
 
   /* mark the icode as generated */
   ic->generated = 1;
