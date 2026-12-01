@@ -7078,6 +7078,15 @@ genLeftShift (iCode *ic)
       genlshOne (result, left, count);
       goto release;
     }
+  if (count >= 1 && count <= 4 && IS_AOP_D (AOP (left)) &&
+      AOP_SIZE (result) == 2 && topbytemask == 0xff &&
+      (AOP_TYPE (result) == AOP_DIR || AOP_TYPE (result) == AOP_EXT ||
+       AOP_TYPE (result) == AOP_SOF))
+    {
+      setupXForAop (AOP (result));
+      genlshTwo (result, left, count);
+      goto release;
+    }
   if (IS_AOP_D (AOP (left)) && IS_AOP_D (AOP (result)) && topbytemask == 0xff &&
       (count <= 4 || (count >= 8 && count < 16)))
     {
