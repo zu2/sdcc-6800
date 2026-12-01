@@ -341,11 +341,30 @@ static bool tree_dec_ralloc(T_t &T, G_t &G, const I_t &I)
   for(boost::tie(e, e_end) = boost::edges(I); e != e_end; ++e)
     add_edge(boost::source(*e, I), boost::target(*e, I), I2);
 
+  const auto root = find_root (T);
   assignment ac;
   assignment_optimal = true;
-  tree_dec_ralloc_nodes(T, find_root(T), G, I2, ac, &assignment_optimal);
+  tree_dec_ralloc_nodes (T, root, G, I2, ac, &assignment_optimal);
 
-  const assignment &winner = *(T[find_root(T)].assignments.begin());
+  assignment_list_t first_pass;
+  if (!assignment_optimal && !short_lived_temps.empty ())
+    {
+      // Try again without REGTEMPX when pruning may have lost a cheaper assignment.
+      first_pass.swap (T[root].assignments);
+      for (unsigned int node = 0; node < boost::num_vertices (T); ++node)
+        T[node].assignments.clear ();
+
+      std::set<int> eligible;
+      eligible.swap (short_lived_temps);
+      bool retry_optimal = true;
+      tree_dec_ralloc_nodes (T, root, G, I2, ac, &retry_optimal);
+      eligible.swap (short_lived_temps);
+
+      if (first_pass.front ().s <= T[root].assignments.front ().s)
+        first_pass.swap (T[root].assignments);
+    }
+
+  const assignment &winner = T[root].assignments.front ();
 
 #ifdef DEBUG_RALLOC_DEC
   std::cout << "Winner: ";
