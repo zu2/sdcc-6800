@@ -8427,7 +8427,10 @@ genDataPointerSet1 (asmop *derefaop, asmop *right, const iCode *ic)
   setupXBases (&xbases, right, NULL, derefaop);
   switchXToAop (&xbases, right);
   loadRegFromAop (acc, right, 0);
-  switchXToAop (&xbases, derefaop);
+  if (derefaop->type == AOP_XPTR && !xbases.xptrtmp)
+    setupXForAccTransfer (derefaop, acc->mask);
+  else
+    switchXToAop (&xbases, derefaop);
   storeRegToAop (acc, derefaop, 0);
   freeXBases (&xbases);
   pullAccs (pushedaccs);
@@ -8533,7 +8536,10 @@ genDataPointerSet2 (asmop *derefaop, asmop *right, const iCode *ic)
       switchXToAop (&xbases, right);
       loadRegFromAop (mc6800_reg_a, right, 1);
       loadRegFromAop (mc6800_reg_b, right, 0);
-      switchXToAop (&xbases, derefaop);
+      if (derefaop->type == AOP_XPTR && !xbases.xptrtmp)
+        setupXForAccTransfer (derefaop, MC6800MASK_D);
+      else
+        switchXToAop (&xbases, derefaop);
       storeRegToAop (mc6800_reg_a, derefaop, 1);
       storeRegToAop (mc6800_reg_b, derefaop, 0);
       freeXBases (&xbases);
