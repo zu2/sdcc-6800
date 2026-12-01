@@ -8502,6 +8502,17 @@ genDataPointerSet2 (asmop *derefaop, asmop *right, const iCode *ic)
       acc = chooseAcc (ic, MC6800MASK_D);
       pushedaccs = pushLiveAccs (ic, acc->mask);
       setupXForAop (derefaop);
+
+      int lo = byteOfVal (right->aopu.aop_lit, 0);
+      int hi = byteOfVal (right->aopu.aop_lit, 1);
+      if (lo == hi)
+        {
+          loadRegFromConst (acc, lo);
+          storeRegToAop (acc, derefaop, 1);
+          storeRegToAop (acc, derefaop, 0);
+          pullAccs (pushedaccs);
+          return;
+        }
       for (offset = 1; offset >= 0; offset--)
         {
           int c = byteOfVal (right->aopu.aop_lit, offset);
@@ -9091,6 +9102,20 @@ genAssign2 (operand *result, operand *right, iCode *ic)
   acc = chooseAcc (ic, MC6800MASK_D);
   pushedaccs = pushLiveAccs (ic, acc->mask);
   setupXBases (&xbases, AOP (right), NULL, AOP (result));
+  if (AOP_TYPE (right) == AOP_LIT)
+    {
+      int lo = byteOfVal (AOP (right)->aopu.aop_lit, 0);
+      int hi = byteOfVal (AOP (right)->aopu.aop_lit, 1);
+
+      if (lo && lo == hi)
+        {
+          loadRegFromConst (acc, lo);
+          switchXToAop (&xbases, AOP (result));
+          storeRegToAop (acc, AOP (result), 0);
+          storeRegToAop (acc, AOP (result), 1);
+          goto release;
+        }
+    }
   for (offset = 0; offset < 2; offset++)
     {
       switchXToAop (&xbases, AOP (right));
@@ -9098,6 +9123,7 @@ genAssign2 (operand *result, operand *right, iCode *ic)
       switchXToAop (&xbases, AOP (result));
       storeRegToAop (acc, AOP (result), offset);
     }
+release:
   freeXBases (&xbases);
   pullAccs (pushedaccs);
 }
