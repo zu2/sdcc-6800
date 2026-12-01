@@ -4764,6 +4764,28 @@ genCmp2 (iCode * ic, iCode * ifx, int opcode, int sign)
       right = temp;
       opcode = exchangedCmp (opcode);
     }
+  if (regDead (D_IDX, ic) && (opcode == '>' || opcode == LE_OP)
+      && !isOperandVolatile (left, false) && !isOperandVolatile (right, false))
+    {
+      asmop *l = AOP (left), *r = AOP (right);
+      bool exchange = (l->type == AOP_DIR || l->type == AOP_EXT)
+                      && (r->type == AOP_DIR || r->type == AOP_EXT);
+
+      if (l->type == AOP_SOF && r->type == AOP_SOF)
+        {
+          int base = _G.stackOfs + _G.stackPushes;
+          exchange = (regalloc_dry_run && !mc6800_far_frame)
+                     || ((unsigned) (base + l->aopu.aop_stk) < 255
+                         && (unsigned) (base + r->aopu.aop_stk) < 255);
+        }
+      if (exchange)
+        {
+          operand *temp = left;
+          left = right;
+          right = temp;
+          opcode = exchangedCmp (opcode);
+        }
+    }
   if (!regDead (D_IDX, ic))
     {
       if ((opcode == '>') || (opcode == LE_OP))
