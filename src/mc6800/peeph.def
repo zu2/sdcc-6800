@@ -350,3 +350,18 @@ replace {
 	stx	*%1
 	%2	*%3
 } if notSame(%2 'staa' 'stab' 'stx' 'ldx' 'sts' 'lds')
+
+// LDAA and TSTA leave the same N, Z and V, but only TSTA clears C.
+replace {
+	ldaa	%1
+	tsta
+} by {
+	ldaa	%1
+} if notUsed('c')
+
+replace {
+	ldaa	%1,x
+	tsta
+} by {
+	ldaa	%1,x
+} if notUsed('c')
