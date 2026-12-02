@@ -4309,19 +4309,18 @@ genMinus2 (iCode *ic)
     }
   else if (rightOp->type == AOP_STL)
     {
-      const char *tmp;
+      asmop *tmpaop;
       int delta;
 
       switchXToAop (&xbases, leftOp);
       loadRegFromAop (mc6800_reg_d, leftOp, 0);
-      tmp = allocTemp ();
+      tmpaop = allocTempAop (2);
       delta = 1 + _G.stackOfs + rightOp->aopu.aop_stk + _G.stackPushes;
-      emitOp ("sts", MODE_DIR, "*%s", tmp);
-      emitOp ("subb", MODE_DIR, "*%s+1", tmp);
-      emitOp ("sbca", MODE_DIR, "*%s", tmp);
+      emitOpw_o ("sts", tmpaop, 0);
+      accopwWithAop ("sub", "sbc", tmpaop);
       emitOp ("subb", MODE_IMM, "#%d", delta & 0xff);
       emitOp ("sbca", MODE_IMM, "#%d", (delta >> 8) & 0xff);
-      freeTemp (tmp);
+      freeTempAop (tmpaop);
     }
   else if (leftOp->type == AOP_STL && IS_AOP_D (rightOp))
     {
@@ -4829,19 +4828,17 @@ genCmp2 (iCode * ic, iCode * ifx, int opcode, int sign)
       pushedaccs = pushLiveAccs (ic, MC6800MASK_D);
       if (IS_AOP_D (AOP (right)))
         {
-          const char *tmp = allocTemp ();
+          asmop *tmpaop = allocTempAop (2);
 
-          emitOp ("stab", MODE_DIR, "*%s+1", tmp);
-          emitOp ("staa", MODE_DIR, "*%s", tmp);
+          storeRegToAop (mc6800_reg_d, tmpaop, 0);
           setupXForAop (AOP (left));
           loadRegFromAop (mc6800_reg_d, AOP (left), 0);
-          emitOp ("subb", MODE_DIR, "*%s+1", tmp);
-          emitOp ("sbca", MODE_DIR, "*%s", tmp);
-          freeTemp (tmp);
+          accopwWithAop ("sub", "sbc", tmpaop);
+          freeTempAop (tmpaop);
         }
       else if (AOP_TYPE (right) == AOP_STL)
         {
-          const char *tmp = allocTemp ();
+          asmop *tmpaop = allocTempAop (2);
           int delta = 1 + _G.stackOfs + AOP (right)->aopu.aop_stk + _G.stackPushes;
           symbol *tlbl = (regalloc_dry_run || sign) ? NULL : newiTempLabel (NULL);
 
@@ -4850,16 +4847,15 @@ genCmp2 (iCode * ic, iCode * ifx, int opcode, int sign)
           // D < SP + delta ?
           //   D < SP : yes
           //   else   : D - SP < delta ?
-          emitOp ("sts", MODE_DIR, "*%s", tmp);
-          emitOp ("subb", MODE_DIR, "*%s+1", tmp);
-          emitOp ("sbca", MODE_DIR, "*%s", tmp);
+          emitOpw_o ("sts", tmpaop, 0);
+          accopwWithAop ("sub", "sbc", tmpaop);
           if (!sign)
             emitBranch ("bcs", tlbl);
           emitOp ("subb", MODE_IMM, "#%d", delta & 0xff);
           emitOp ("sbca", MODE_IMM, "#%d", (delta >> 8) & 0xff);
           if (tlbl)
             mc6800_emitLabel (tlbl);
-          freeTemp (tmp);
+          freeTempAop (tmpaop);
         }
       else
         {
@@ -4950,23 +4946,22 @@ genCmp2 (iCode * ic, iCode * ifx, int opcode, int sign)
         }
       else if (AOP_TYPE (right) == AOP_STL)
         {
-          const char *tmp = allocTemp ();
+          asmop *tmpaop = allocTempAop (2);
           int delta = 1 + _G.stackOfs + AOP (right)->aopu.aop_stk + _G.stackPushes;
           symbol *tlbl = (regalloc_dry_run || sign) ? NULL : newiTempLabel (NULL);
 
           // D < SP + delta ?
           //   D < SP : yes
           //   else   : D - SP < delta ?
-          emitOp ("sts", MODE_DIR, "*%s", tmp);
-          emitOp ("subb", MODE_DIR, "*%s+1", tmp);
-          emitOp ("sbca", MODE_DIR, "*%s", tmp);
+          emitOpw_o ("sts", tmpaop, 0);
+          accopwWithAop ("sub", "sbc", tmpaop);
           if (!sign)
             emitBranch ("bcs", tlbl);
           emitOp ("subb", MODE_IMM, "#%d", delta & 0xff);
           emitOp ("sbca", MODE_IMM, "#%d", (delta >> 8) & 0xff);
           if (tlbl)
             mc6800_emitLabel (tlbl);
-          freeTemp (tmp);
+          freeTempAop (tmpaop);
         }
       else
         {
@@ -5393,11 +5388,10 @@ genCmpEQorNE (iCode * ic, iCode * ifx)
     }
   else if (IS_AOP_D (AOP (left)) && IS_AOP_X (AOP (right)))
     {
-      const char *tmp = allocTemp ();
-      emitOp ("stab", MODE_DIR, "*%s+1", tmp);
-      emitOp ("staa", MODE_DIR, "*%s", tmp);
-      emitOp ("cpx", MODE_DIR, "*%s", tmp);
-      freeTemp (tmp);
+      asmop *tmpaop = allocTempAop (2);
+      storeRegToAop (mc6800_reg_d, tmpaop, 0);
+      emitOpw_o ("cpx", tmpaop, 0);
+      freeTempAop (tmpaop);
     }
   else
     {
