@@ -1267,33 +1267,6 @@ accopwWithAop (const char *opb, const char *opa, asmop *aop)
 }
 
 /*--------------------------------------------------------------------------*/
-/* rmwWithReg - Emit read/modify/write instruction rmwop with register reg. */
-/*              Register reg must be 8-bit.                                 */
-/*              Supports: asl, asr, com, dec, inc, lsr, neg, rol, ror       */
-/*--------------------------------------------------------------------------*/
-static void
-rmwWithReg (char *rmwop, reg_info * reg)
-{
-  char rmwbuf[10];
-  char *rmwaop = rmwbuf;
-
-  if (reg->rIdx == A_IDX)
-    {
-      sprintf (rmwaop, "%sa", rmwop);
-      emitOp (rmwaop, MODE_INH, "");
-      mc6800_dirtyReg (mc6800_reg_a, false);
-    }
-  else if (reg->rIdx == B_IDX)
-    {
-      sprintf (rmwaop, "%sb", rmwop);
-      emitOp (rmwaop, MODE_INH, "");
-      mc6800_dirtyReg (mc6800_reg_b, false);
-    }
-  else
-    wassertl (0, "rmwWithReg: register must be A or B");
-}
-
-/*--------------------------------------------------------------------------*/
 /* rmwWithAop - Emit read/modify/write instruction rmwop with the byte at   */
 /*                logical offset loffset of asmop aop.                      */
 /*                Supports: asl, asr, com, dec, inc, lsr, neg, rol, ror,    */
@@ -1305,7 +1278,7 @@ rmwWithAop (char *rmwop, asmop * aop, int loffset)
   switch (aop->type)
     {
     case AOP_REG:
-      rmwWithReg (rmwop, aop->aopu.aop_reg[loffset]);
+      emitOpWithAcc (rmwop, aop->aopu.aop_reg[loffset], MODE_INH, "");
       break;
     case AOP_DUMMY:
       break;
@@ -2342,7 +2315,7 @@ genNot (iCode * ic)
     {
       emitOpWithAcc ("cmp", aop->aopu.aop_reg[0], MODE_IMM, "#0x01");
       emitOpWithAcc ("lda", reg, MODE_IMM, "#0x00");
-      rmwWithReg ("rol", reg);
+      emitOpWithAcc ("rol", reg, MODE_INH, "");
     }
   else if (aop->type != AOP_REG && aop->size == 1)
     {
@@ -2486,7 +2459,7 @@ genUminus (iCode * ic)
       setupXBases (&xbases, AOP (IC_LEFT (ic)), NULL, AOP (IC_RESULT (ic)));
       switchXToAop (&xbases, AOP (IC_LEFT (ic)));
       loadRegFromAop (acc, AOP (IC_LEFT (ic)), 0);
-      rmwWithReg ("neg", acc);
+      emitOpWithAcc ("neg", acc, MODE_INH, "");
       if (maskedtopbyte)
         emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", topbytemask);
       switchXToAop (&xbases, AOP (IC_RESULT (ic)));
@@ -2502,8 +2475,8 @@ genUminus (iCode * ic)
       setupXBases (&xbases, AOP (IC_LEFT (ic)), NULL, AOP (IC_RESULT (ic)));
       if (IS_AOP_D (AOP (IC_LEFT (ic))))
         {
-          rmwWithReg ("neg", mc6800_reg_a);
-          rmwWithReg ("neg", mc6800_reg_b);
+          emitOpWithAcc ("neg", mc6800_reg_a, MODE_INH, "");
+          emitOpWithAcc ("neg", mc6800_reg_b, MODE_INH, "");
           emitOp ("sbca", MODE_IMM, "#0x00");
         }
       else
@@ -3724,7 +3697,7 @@ genPlus1 (iCode *ic)
   if (!aopIsLitVal (rightOp, 0, 1, 0x00))
     {
       if (aopIsLitVal (rightOp, 0, 1, 0x01))
-        rmwWithReg ("inc", reg);
+        emitOpWithAcc ("inc", reg, MODE_INH, "");
       else
         accopWithAop ("add", reg, rightOp, 0);
       if (topbytemask != 0xff)
@@ -4250,7 +4223,7 @@ genMinus1 (iCode *ic)
   if (!aopIsLitVal (rightOp, 0, 1, 0x00))
     {
       if (aopIsLitVal (rightOp, 0, 1, 0x01))
-        rmwWithReg ("dec", reg);
+        emitOpWithAcc ("dec", reg, MODE_INH, "");
       else
         {
           switchXToAop (&xbases, rightOp);
@@ -4728,7 +4701,7 @@ genCmp1 (iCode * ic, iCode * ifx, int opcode, int sign)
       if (!sign && opcode == '<')
         {
           emitOpWithAcc ("lda", reg, MODE_IMM, "#0x00");
-          rmwWithReg ("rol", reg);
+          emitOpWithAcc ("rol", reg, MODE_INH, "");
         }
       else if (!sign && opcode == GE_OP)
         {
@@ -6094,7 +6067,7 @@ genXor (iCode * ic, iCode * ifx)
           switchXToAop (&xbases, AOP (left));
           loadRegFromAop (reg, AOP (left), offset);
           if (aopIsLitVal (right->aop, offset, 1, 0xff))
-            rmwWithReg ("com", reg);
+            emitOpWithAcc ("com", reg, MODE_INH, "");
           else if (!aopIsLitVal (right->aop, offset, 1, 0x00))
             {
               switchXToAop (&xbases, AOP (right));
@@ -6863,8 +6836,8 @@ genlshTwo (operand *result, operand *left, int shCount)
       loadRegFromAop (mc6800_reg_d, AOP (left), 0);
       for (i = 0; i < shCount; i++)
         {
-          rmwWithReg ("asl", mc6800_reg_b);
-          rmwWithReg ("rol", mc6800_reg_a);
+          emitOpWithAcc ("asl", mc6800_reg_b, MODE_INH, "");
+          emitOpWithAcc ("rol", mc6800_reg_a, MODE_INH, "");
         }
       if (maskedtopbyte)
         {
@@ -7284,7 +7257,7 @@ genLeftShift (iCode *ic)
   if (countinx)
     emitOp ("dex", MODE_INH, "");
   else if (countreg)
-    rmwWithReg ("dec", countreg);
+    emitOpWithAcc ("dec", countreg, MODE_INH, "");
   else
     emitOp ("dec", MODE_EXT, IS_AOP_X (AOP (right)) ? "%s+1" : "%s", tmp);
   emitBranch ("bne", tlbl);
@@ -7409,8 +7382,8 @@ genrshTwo (operand * result, operand * left, int shCount, int sign)
       loadRegFromAop (mc6800_reg_d, AOP (left), 0);
       for (i = 0; i < shCount; i++)
         {
-          rmwWithReg (sign ? "asr" : "lsr", mc6800_reg_a);
-          rmwWithReg ("ror", mc6800_reg_b);
+          emitOpWithAcc (sign ? "asr" : "lsr", mc6800_reg_a, MODE_INH, "");
+          emitOpWithAcc ("ror", mc6800_reg_b, MODE_INH, "");
         }
       storeRegToAop (mc6800_reg_d, AOP (result), 0);
       pullOrFreeReg (mc6800_reg_b, needpullb);
@@ -7733,7 +7706,7 @@ genRightShift (iCode *ic)
   if (countinx)
     emitOp ("dex", MODE_INH, "");
   else if (countreg)
-    rmwWithReg ("dec", countreg);
+    emitOpWithAcc ("dec", countreg, MODE_INH, "");
   else
     emitOp ("dec", MODE_EXT, IS_AOP_X (AOP (right)) ? "%s+1" : "%s", tmp);
   emitBranch ("bne", tlbl);
@@ -9243,7 +9216,7 @@ genJumpTab (iCode * ic)
 
       loadRegFromAop (reg, AOP (IC_JTCOND (ic)), 0);
       freeAsmop (IC_JTCOND (ic), NULL, ic, true);
-      rmwWithReg ("tst", reg);
+      emitOpWithAcc ("tst", reg, MODE_INH, "");
       for (jtab = setFirstItem (IC_JTLABELS (ic)); jtab; jtab = setNextItem (IC_JTLABELS (ic)))
         {
           symbol *tlbl;
@@ -9254,7 +9227,7 @@ genJumpTab (iCode * ic)
               break;
             }
           if (count + 1 < elementsInSet (IC_JTLABELS (ic)))
-            rmwWithReg ("dec", reg);
+            emitOpWithAcc ("dec", reg, MODE_INH, "");
           tlbl = (regalloc_dry_run ? 0 : newiTempLabel (NULL));
           emitBranch ("bne", tlbl);
           emitBranch ("jmp", jtab);
@@ -9463,7 +9436,7 @@ genCast2 (operand *result, operand *right, bool fixtopbyte, iCode *ic)
       storeRegToAop (acc, AOP (result), 0);
       if (signExtend)
         {
-          rmwWithReg ("rol", acc);
+          emitOpWithAcc ("rol", acc, MODE_INH, "");
           emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
           emitOpWithAcc ("sbc", acc, MODE_IMM, "#0x00");
           mc6800_dirtyReg (acc, false);
@@ -9488,7 +9461,7 @@ genCast2 (operand *result, operand *right, bool fixtopbyte, iCode *ic)
       storeRegToAop (acc, AOP (result), 0);
       if (signExtend)
         {
-          rmwWithReg ("rol", acc);
+          emitOpWithAcc ("rol", acc, MODE_INH, "");
           emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
           emitOpWithAcc ("sbc", acc, MODE_IMM, "#0x00");
           mc6800_dirtyReg (acc, false);
@@ -9601,7 +9574,7 @@ genCastMANY (operand *result, operand *right, bool fixtopbyte, const iCode *ic)
       storeRegToAop (AOP_SIZE (right) == 1 ? acc : mc6800_reg_d, AOP (result), 0);
       if (signExtend)
         {
-          rmwWithReg ("rol", acc);
+          emitOpWithAcc ("rol", acc, MODE_INH, "");
           emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
           emitOpWithAcc ("sbc", acc, MODE_IMM, "#0x00");
           mc6800_dirtyReg (acc, false);
@@ -9642,7 +9615,7 @@ genCastMANY (operand *result, operand *right, bool fixtopbyte, const iCode *ic)
     }
   if (signExtend)
     {
-      rmwWithReg ("rol", acc);
+      emitOpWithAcc ("rol", acc, MODE_INH, "");
       emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
       emitOpWithAcc ("sbc", acc, MODE_IMM, "#0x00");
       mc6800_dirtyReg (acc, false);
@@ -9738,7 +9711,7 @@ genCast (iCode * ic)
         {
           loadRegFromConst (reg, 0);
           accopWithAop ("cmp", reg, aop, 0);
-          rmwWithReg ("rol", reg);
+          emitOpWithAcc ("rol", reg, MODE_INH, "");
         }
       else
         {
@@ -9760,7 +9733,7 @@ genCast (iCode * ic)
               emitOpWithAcc ("adc", reg, MODE_IMM, "#0xff");
             }
           emitOpWithAcc ("lda", reg, MODE_IMM, "#0x00");
-          rmwWithReg ("rol", reg);
+          emitOpWithAcc ("rol", reg, MODE_INH, "");
         }
       mc6800_dirtyReg (reg, false);
       switchXToAop (&xbases, AOP (result));
