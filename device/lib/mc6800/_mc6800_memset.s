@@ -30,7 +30,6 @@
 	.globl REGTEMP2
 	.globl REGTEMP3
 	.globl REGTEMP4
-	.globl REGTEMP5
 	.globl REGTEMP6
 	.globl _memset_PARM_2
 	.globl _memset_PARM_3
@@ -43,28 +42,11 @@ _memset_PARM_3:
 _memset:
 	staa *REGTEMP2
 	stab *(REGTEMP2+1)
-	staa *REGTEMP5
-	stab *(REGTEMP5+1)
-	ldx _memset_PARM_2
-	stx *REGTEMP3
-	ldx _memset_PARM_3
-	stx *REGTEMP4
-	ldaa *REGTEMP4
-	ldab *(REGTEMP4+1)
-	staa *REGTEMP6
-	orab *REGTEMP6
-	beq memset_zero
-	ldab *(REGTEMP4+1)
-	tstb
-	beq memset_count_ready
-	inc REGTEMP4
-memset_count_ready:
-	ldaa *REGTEMP4
-	ldab *(REGTEMP4+1)
-	tstb
-	beq memset_n_ready
-	deca
-memset_n_ready:
+	ldab (_memset_PARM_2+1)
+	stab *(REGTEMP3+1)
+	ldaa _memset_PARM_3
+	ldab (_memset_PARM_3+1)
+	stab *(REGTEMP4+1)
 	andb #0xfc
 	bne memset_blocks
 	tsta
@@ -103,6 +85,6 @@ memset_tail:
 	beq memset_zero
 	stab 2,x
 memset_zero:
-	ldaa *REGTEMP5
-	ldab *(REGTEMP5+1)
+	ldaa *REGTEMP2
+	ldab *(REGTEMP2+1)
 	rts

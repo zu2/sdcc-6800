@@ -30,39 +30,17 @@
 	.globl REGTEMP2
 	.globl REGTEMP3
 	.globl REGTEMP4
-	.globl REGTEMP5
 	.globl REGTEMP6
 	.area CSEG (CODE)
 _memset:
 	staa *REGTEMP2
 	stab *(REGTEMP2+1)
-	staa *REGTEMP5
-	stab *(REGTEMP5+1)
 	tsx
-	ldaa 2,x
 	ldab 3,x
-	staa *REGTEMP3
 	stab *(REGTEMP3+1)
 	ldaa 4,x
 	ldab 5,x
-	staa *REGTEMP4
 	stab *(REGTEMP4+1)
-	ldaa *REGTEMP4
-	ldab *(REGTEMP4+1)
-	staa *REGTEMP6
-	orab *REGTEMP6
-	beq memset_zero
-	ldab *(REGTEMP4+1)
-	tstb
-	beq memset_count_ready
-	inc REGTEMP4
-memset_count_ready:
-	ldaa *REGTEMP4
-	ldab *(REGTEMP4+1)
-	tstb
-	beq memset_n_ready
-	deca
-memset_n_ready:
 	andb #0xfc
 	bne memset_blocks
 	tsta
@@ -101,6 +79,6 @@ memset_tail:
 	beq memset_zero
 	stab 2,x
 memset_zero:
-	ldaa *REGTEMP5
-	ldab *(REGTEMP5+1)
+	ldaa *REGTEMP2
+	ldab *(REGTEMP2+1)
 	rts
