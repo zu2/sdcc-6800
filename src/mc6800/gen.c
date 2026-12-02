@@ -2266,14 +2266,6 @@ aopGet (asmop * aop, int loffset)
 /*-----------------------------------------------------------------*/
 /* getDataSize - get the operand data size                         */
 /*-----------------------------------------------------------------*/
-static int
-getDataSize (operand *op)
-{
-  return AOP_SIZE (op);
-}
-
-
-/*-----------------------------------------------------------------*/
 /* genNot - generate code for ! operation                          */
 /*-----------------------------------------------------------------*/
 static void
@@ -3579,7 +3571,7 @@ genPlusIncrMANY (iCode * ic)
   if (!sameRegs (AOP (left), result))
     return false;
 
-  size = getDataSize (IC_RESULT (ic));
+  size = AOP_SIZE (IC_RESULT (ic));
   tlbl = regalloc_dry_run ? 0 : newiTempLabel (NULL);
   setupXForAop (result);
   if (icount == 1)
@@ -3839,7 +3831,7 @@ genPlusMANY (iCode *ic)
       rightOp = AOP (IC_LEFT (ic));
     }
   result = AOP (IC_RESULT (ic));
-  size = getDataSize (IC_RESULT (ic));
+  size = AOP_SIZE (IC_RESULT (ic));
 
   reg = chooseAcc (ic, MC6800MASK_D);
 
@@ -4045,7 +4037,7 @@ genMinusDecMANY (iCode * ic)
   if (!sameRegs (AOP (IC_LEFT (ic)), result))
     return false;
 
-  size = getDataSize (IC_RESULT (ic));
+  size = AOP_SIZE (IC_RESULT (ic));
   for (offset = 0; offset < size - 1; offset++)
     tlbl[offset] = regalloc_dry_run ? 0 : newiTempLabel (NULL);
   setupXForAop (result);
@@ -4122,7 +4114,7 @@ genMinusDec (iCode *ic, iCode *ifx)
 static void
 addSign (operand * result, int offset, int sign)
 {
-  int size = (getDataSize (result) - offset);
+  int size = AOP_SIZE (result) - offset;
   if (size > 0)
     {
       if (sign)
@@ -4360,7 +4352,7 @@ genMinusMANY (iCode *ic)
   aopOp (IC_RIGHT (ic), ic, false);
   aopOp (IC_RESULT (ic), ic, true);
   result = AOP (IC_RESULT (ic));
-  size = getDataSize (IC_RESULT (ic));
+  size = AOP_SIZE (IC_RESULT (ic));
 
   reg = chooseAcc (ic, MC6800MASK_D);
 
@@ -6814,7 +6806,7 @@ genlshTwo (operand *result, operand *left, int shCount)
       shCount -= 8;
 
       needpulla = pushRegIfSurv (mc6800_reg_a);
-      if (getDataSize (result) > 1)
+      if (AOP_SIZE (result) > 1)
         {
           loadRegFromAop (mc6800_reg_a, AOP (left), 0);
           AccLsh (mc6800_reg_a, shCount);
@@ -7467,7 +7459,7 @@ genRightShiftLiteral (operand * left, operand * right, operand * result, iCode *
   DD (emitcode ("; shift right ", "result %d, left %d", AOP_SIZE (result), AOP_SIZE (left)));
 #endif
 
-  size = getDataSize (left);
+  size = AOP_SIZE (left);
   /* test the LEFT size !!! */
 
   /* I suppose that the left size >= result size */
