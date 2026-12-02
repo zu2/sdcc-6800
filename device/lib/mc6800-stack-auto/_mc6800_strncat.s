@@ -33,8 +33,6 @@
 	.globl REGTEMP5
 	.area CSEG (CODE)
 _strncat:
-	staa *REGTEMP2
-	stab *(REGTEMP2+1)
 	staa *REGTEMP5
 	stab *(REGTEMP5+1)
 	tsx
@@ -54,7 +52,7 @@ _strncat:
 	beq strncat_count_ready
 	inc REGTEMP4
 strncat_count_ready:
-	ldx *REGTEMP2
+	ldx *REGTEMP5
 strncat_seek:
 	ldaa 0,x
 	beq strncat_end_seek
@@ -79,7 +77,6 @@ strncat_loop:
 	bne strncat_loop
 	ldx *REGTEMP2
 	clr 0,x
-	bra strncat_return
 strncat_return:
 	ldaa *REGTEMP5
 	ldab *(REGTEMP5+1)

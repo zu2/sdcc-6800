@@ -54,10 +54,8 @@ ___mullong:
 	staa *REGTEMP3
 	ldaa 7,x
 	staa *(REGTEMP3+1)
-	ldaa 8,x
-	staa *REGTEMP6
-	ldaa 9,x
-	staa *(REGTEMP6+1)
+	ldx 8,x
+	stx *REGTEMP6
         ldx #0
         stx *REGTEMP2
 ;

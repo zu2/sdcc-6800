@@ -97,17 +97,11 @@ ___modulong:
 	ldx ___modulong_PARM_2+2
 	stx *REGTEMP5
 	jsr div32_core
-	staa *REGTEMP7
-	stab *(REGTEMP7+1)
-	ldx *REGTEMP2
-	stx *REGTEMP6
-	ldaa *(REGTEMP6+3)
-	staa *___SDCC_mc6800_ret0
-	ldaa *(REGTEMP6+2)
+	stab *___SDCC_mc6800_ret0
 	staa *___SDCC_mc6800_ret1
-	ldaa *(REGTEMP6+1)
+	ldaa *(REGTEMP2+1)
 	staa *___SDCC_mc6800_ret2
-	ldaa *(REGTEMP6+0)
+	ldaa *REGTEMP2
 	staa *___SDCC_mc6800_ret3
 	rts
 ___divslong:

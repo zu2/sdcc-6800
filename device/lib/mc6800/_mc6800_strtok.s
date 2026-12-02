@@ -67,7 +67,6 @@ strtok_token:
 	ldx *REGTEMP2
 	stx *REGTEMP4
 strtok_advance:
-	ldx *REGTEMP2
 	ldaa 0,x
 	beq strtok_finish_token
 	ldx *REGTEMP3

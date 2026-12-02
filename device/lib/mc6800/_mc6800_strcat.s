@@ -38,13 +38,11 @@ _strcat_PARM_2:
 	.ds 2
 	.area CSEG (CODE)
 _strcat:
-	staa *REGTEMP2
-	stab *(REGTEMP2+1)
 	staa *REGTEMP5
 	stab *(REGTEMP5+1)
 	ldx _strcat_PARM_2
 	stx *REGTEMP3
-	ldx *REGTEMP2
+	ldx *REGTEMP5
 strcat_seek:
 	ldaa 0,x
 	beq strcat_end

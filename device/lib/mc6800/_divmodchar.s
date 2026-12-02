@@ -133,7 +133,6 @@ divmod8_neg_5:
 	sbca #0
 	rts
 ___moduschar:
-	clr REGTEMP4
 	tsta
 	bpl moduschar_y_pos
 	nega
@@ -142,13 +141,6 @@ moduschar_y_pos:
 	jsr divmod8_core
 	tab
 	clra
-	tst REGTEMP4
-	bmi divmod8_neg_6
-	rts
-divmod8_neg_6:
-	nega
-	negb
-	sbca #0
 	rts
 ___modsuchar:
 	clr REGTEMP4

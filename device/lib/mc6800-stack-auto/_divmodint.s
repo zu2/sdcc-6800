@@ -40,10 +40,8 @@ ___divuint:
 	staa *REGTEMP2
 	stab *(REGTEMP2+1)
 	tsx
-	ldaa 2,x
-	ldab 3,x
-	staa *REGTEMP3
-	stab *(REGTEMP3+1)
+	ldx 2,x
+	stx *REGTEMP3
 	jsr divmod16_core
 	ldaa *REGTEMP2
 	ldab *(REGTEMP2+1)
@@ -54,20 +52,15 @@ ___moduint:
 	staa *REGTEMP2
 	stab *(REGTEMP2+1)
 	tsx
-	ldaa 2,x
-	ldab 3,x
-	staa *REGTEMP3
-	stab *(REGTEMP3+1)
-	jsr divmod16_core
-	rts
+	ldx 2,x
+	stx *REGTEMP3
+	jmp divmod16_core
 ___divsint:
 	staa *REGTEMP2
 	stab *(REGTEMP2+1)
 	tsx
-	ldaa 2,x
-	ldab 3,x
-	staa *REGTEMP3
-	stab *(REGTEMP3+1)
+	ldx 2,x
+	stx *REGTEMP3
 	clr REGTEMP4
 	ldaa *REGTEMP2
 	ldab *(REGTEMP2+1)
@@ -108,10 +101,8 @@ ___modsint:
 	staa *REGTEMP2
 	stab *(REGTEMP2+1)
 	tsx
-	ldaa 2,x
-	ldab 3,x
-	staa *REGTEMP3
-	stab *(REGTEMP3+1)
+	ldx 2,x
+	stx *REGTEMP3
 	clr REGTEMP4
 	ldaa *REGTEMP2
 	ldab *(REGTEMP2+1)

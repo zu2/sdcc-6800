@@ -52,10 +52,8 @@ ___modsint_PARM_2:
 ___divuint:
 	staa *REGTEMP2
 	stab *(REGTEMP2+1)
-	ldaa ___divuint_PARM_2
-	ldab ___divuint_PARM_2+1
-	staa *REGTEMP3
-	stab *(REGTEMP3+1)
+	ldx ___divuint_PARM_2
+	stx *REGTEMP3
 	jsr divmod16_core
 	ldaa *REGTEMP2
 	ldab *(REGTEMP2+1)
@@ -65,19 +63,14 @@ ___divuint:
 ___moduint:
 	staa *REGTEMP2
 	stab *(REGTEMP2+1)
-	ldaa ___moduint_PARM_2
-	ldab ___moduint_PARM_2+1
-	staa *REGTEMP3
-	stab *(REGTEMP3+1)
-	jsr divmod16_core
-	rts
+	ldx ___moduint_PARM_2
+	stx *REGTEMP3
+	jmp divmod16_core
 ___divsint:
 	staa *REGTEMP2
 	stab *(REGTEMP2+1)
-	ldaa ___divsint_PARM_2
-	ldab ___divsint_PARM_2+1
-	staa *REGTEMP3
-	stab *(REGTEMP3+1)
+	ldx ___divsint_PARM_2
+	stx *REGTEMP3
 	clr REGTEMP4
 	ldaa *REGTEMP2
 	ldab *(REGTEMP2+1)
@@ -117,10 +110,8 @@ divmod16_neg_2:
 ___modsint:
 	staa *REGTEMP2
 	stab *(REGTEMP2+1)
-	ldaa ___modsint_PARM_2
-	ldab ___modsint_PARM_2+1
-	staa *REGTEMP3
-	stab *(REGTEMP3+1)
+	ldx ___modsint_PARM_2
+	stx *REGTEMP3
 	clr REGTEMP4
 	ldaa *REGTEMP2
 	ldab *(REGTEMP2+1)

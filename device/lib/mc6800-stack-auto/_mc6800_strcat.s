@@ -34,8 +34,6 @@
 	.globl REGTEMP6
 	.area CSEG (CODE)
 _strcat:
-	staa *REGTEMP2
-	stab *(REGTEMP2+1)
 	staa *REGTEMP5
 	stab *(REGTEMP5+1)
 	tsx
@@ -43,7 +41,7 @@ _strcat:
 	ldab 3,x
 	staa *REGTEMP3
 	stab *(REGTEMP3+1)
-	ldx *REGTEMP2
+	ldx *REGTEMP5
 strcat_seek:
 	ldaa 0,x
 	beq strcat_end

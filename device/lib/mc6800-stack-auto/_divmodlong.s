@@ -57,10 +57,8 @@ ___divulong:
 	staa *REGTEMP4
 	ldaa 7,x
 	staa *REGTEMP4+1
-	ldaa 8,x
-	staa *REGTEMP5
-	ldaa 9,x
-	staa *REGTEMP5+1
+	ldx 8,x
+	stx *REGTEMP5
 	jsr div32_core
 	ldaa *(REGTEMP6+3)
 	staa *___SDCC_mc6800_ret0
@@ -85,22 +83,14 @@ ___modulong:
 	staa *REGTEMP4
 	ldaa 7,x
 	staa *REGTEMP4+1
-	ldaa 8,x
-	staa *REGTEMP5
-	ldaa 9,x
-	staa *REGTEMP5+1
+	ldx 8,x
+	stx *REGTEMP5
 	jsr div32_core
-	staa *REGTEMP7
-	stab *(REGTEMP7+1)
-	ldx *REGTEMP2
-	stx *REGTEMP6
-	ldaa *(REGTEMP6+3)
-	staa *___SDCC_mc6800_ret0
-	ldaa *(REGTEMP6+2)
+	stab *___SDCC_mc6800_ret0
 	staa *___SDCC_mc6800_ret1
-	ldaa *(REGTEMP6+1)
+	ldaa *(REGTEMP2+1)
 	staa *___SDCC_mc6800_ret2
-	ldaa *(REGTEMP6+0)
+	ldaa *REGTEMP2
 	staa *___SDCC_mc6800_ret3
 	rts
 ___divslong:
@@ -117,10 +107,8 @@ ___divslong:
 	staa *REGTEMP4
 	ldaa 7,x
 	staa *REGTEMP4+1
-	ldaa 8,x
-	staa *REGTEMP5
-	ldaa 9,x
-	staa *REGTEMP5+1
+	ldx 8,x
+	stx *REGTEMP5
 	clr REGTEMP3
 	tst REGTEMP6
 	bpl divslong_x_pos
@@ -166,10 +154,8 @@ ___modslong:
 	staa *REGTEMP4
 	ldaa 7,x
 	staa *REGTEMP4+1
-	ldaa 8,x
-	staa *REGTEMP5
-	ldaa 9,x
-	staa *REGTEMP5+1
+	ldx 8,x
+	stx *REGTEMP5
 	clr REGTEMP3
 	tst REGTEMP6
 	bpl modslong_x_pos
