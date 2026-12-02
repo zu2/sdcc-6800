@@ -67,7 +67,7 @@ memset_loop:
 	inx
 	stab 0,x
 	inx
-	cpx REGTEMP6
+	cpx *REGTEMP6
 	bne memset_loop
 	bra memset_tail
 memset_tail_setup:
