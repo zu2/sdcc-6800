@@ -29,6 +29,7 @@ extern "C"
   #include "ralloc.h"
   #include "gen.h"
   float drymc6800iCode (iCode *ic);
+  iCode *mc6800DecIfx (const iCode *ic);
   bool mc6800_assignment_optimal;
   int mc6800_stack_base;
 }
@@ -258,6 +259,8 @@ static float instruction_cost(const assignment &a, unsigned short int i, const G
     case CRITICAL:
     case ENDCRITICAL:
       assign_operands_for_cost(a, i, G, I);
+      if (mc6800DecIfx (ic))
+        set_surviving_regs (a, *adjacent_vertices(i, G).first, G, I);
       c = drymc6800iCode(ic);
       ic->generated = false;
       return(c);
@@ -310,6 +313,11 @@ static float rough_cost_estimate(const assignment &a, unsigned short int i, cons
 // Code for another ic is generated when generating this one. Mark the other as generated.
 static void extra_ic_generated(iCode *ic)
 {
+  if (iCode *ifx = mc6800DecIfx (ic))
+    {
+      ifx->generated = true;
+      return;
+    }
   if(IS_CONDITIONAL (ic) || IS_BITWISE_OP (ic) || ic->op == GET_VALUE_AT_ADDRESS)
     {
       iCode *ifx;

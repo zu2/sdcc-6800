@@ -3445,6 +3445,27 @@ genGoto (iCode * ic)
 }
 
 
+iCode *
+mc6800DecIfx (const iCode *ic)
+{
+  if (ic->op != '-')
+    return NULL;
+  operand *result = IC_RESULT (ic);
+  operand *left = IC_LEFT (ic);
+  operand *right = IC_RIGHT (ic);
+  iCode *ifx = ic->next;
+  if (ifx && ifx->op == IFX && IS_ITEMP (result) && IS_ITEMP (left)
+      && left->key == result->key && IC_COND (ifx)->key == result->key
+      && !OP_SYMBOL (result)->remat && IS_INTEGRAL (operandType (result))
+      && !IS_BITINT (operandType (result)) && operandSize (result) <= 2
+      && IS_OP_LITERAL (right) && ullFromVal (OP_VALUE (right)) == 1)
+    return ifx;
+  return NULL;
+}
+
+static void genIfxJump (iCode *ic, char *jval);
+static void genmc6800iCode (iCode *ic, bool emitGenerated);
+
 static bool
 genPlusIncr1 (iCode * ic)
 {
@@ -3920,7 +3941,7 @@ genPlus (iCode *ic)
 }
 
 static bool
-genMinusDec1 (iCode * ic)
+genMinusDec1 (iCode *ic, iCode *ifx)
 {
   if ((int) ulFromVal (OP_VALUE (IC_RIGHT (ic))) != 1)
     return false;
@@ -3932,13 +3953,15 @@ genMinusDec1 (iCode * ic)
 
   setupXForAop (AOP (IC_RESULT (ic)));
   rmwWithAop ("dec", AOP (IC_RESULT (ic)), 0);
+  if (ifx)
+    genIfxJump (ifx, "a");
   freeAsmop (IC_LEFT (ic), NULL, ic, true);
   freeAsmop (IC_RESULT (ic), NULL, ic, true);
   return true;
 }
 
 static bool
-genMinusDec2 (iCode * ic)
+genMinusDec2 (iCode *ic, iCode *ifx)
 {
   int pushedaccs;
   asmop *result;
@@ -3959,6 +3982,9 @@ genMinusDec2 (iCode * ic)
       if (abs (icount) > ((optimize.codeSize && !optimize.codeSpeed) ? 15 : 6))
         return false;
       addConstToX (-icount);
+      if (ifx)
+        genIfxJump (ifx, "a");
+      ifx = NULL;
       goto release;
     }
 
@@ -4025,6 +4051,8 @@ release:
   freeAsmop (IC_LEFT (ic), NULL, ic, true);
   freeAsmop (IC_RIGHT (ic), NULL, ic, true);
   freeAsmop (IC_RESULT (ic), NULL, ic, true);
+  if (ifx)
+    genmc6800iCode (ifx, true);
   return true;
 }
 
@@ -4097,7 +4125,7 @@ genMinusDecMANY (iCode * ic)
 /* genMinusDec :- does subtraction with decrement if possible      */
 /*-----------------------------------------------------------------*/
 static bool
-genMinusDec (iCode * ic)
+genMinusDec (iCode *ic, iCode *ifx)
 {
   sym_link *resulttype = operandType (IC_RESULT (ic));
 
@@ -4113,9 +4141,9 @@ genMinusDec (iCode * ic)
   switch (getSize (resulttype))
     {
     case 1:
-      return genMinusDec1 (ic);
+      return genMinusDec1 (ic, ifx);
     case 2:
-      return genMinusDec2 (ic);
+      return genMinusDec2 (ic, ifx);
     default:
       return genMinusDecMANY (ic);
     }
@@ -4411,11 +4439,11 @@ genMinusMANY (iCode *ic)
 
 /*-----------------------------------------------------------------*/
 static void
-genMinus (iCode * ic)
+genMinus (iCode *ic, iCode *ifx)
 {
   D (emitcode (";     genMinus", ""));
 
-  if (genMinusDec (ic))
+  if (genMinusDec (ic, ifx))
     return;
 
   switch (getSize (operandType (IC_RESULT (ic))))
@@ -4430,6 +4458,8 @@ genMinus (iCode * ic)
       genMinusMANY (ic);
       break;
     }
+  if (ifx)
+    genmc6800iCode (ifx, true);
 }
 
 
@@ -9974,13 +10004,13 @@ updateiTempRegisterUse (operand * op)
 /* genmc6800iCode - generate code for MC6800 based controllers for a single iCode instruction */
 /*---------------------------------------------------------------------------------------*/
 static void
-genmc6800iCode (iCode *ic)
+genmc6800iCode (iCode *ic, bool emitGenerated)
 {
   /* if the result is marked as
      spilt and rematerializable or code for
      this has already been generated then
      do nothing */
-  if (resultRemat (ic) || ic->generated)
+  if (resultRemat (ic) || (ic->generated && !emitGenerated))
     return;
 
   {
@@ -10154,7 +10184,7 @@ genmc6800iCode (iCode *ic)
       break;
 
     case '-':
-      genMinus (ic);
+      genMinus (ic, mc6800DecIfx (ic));
       break;
 
     case '*':
@@ -10385,12 +10415,14 @@ drymc6800iCode (iCode *ic)
 
   init_aop_pass();
 
-  iCode *ifx = (ic->op != IFX && ic->op != JUMPTABLE && IC_RESULT (ic)) ? ifxForOp (IC_RESULT (ic), ic) : NULL;
+  iCode *ifx = mc6800DecIfx (ic);
+  if (!ifx && ic->op != IFX && ic->op != JUMPTABLE && IC_RESULT (ic))
+    ifx = ifxForOp (IC_RESULT (ic), ic);
   bool ifxgenerated = ifx && ifx->generated;
   if (ifx)
     ifx->generated = false;
 
-  genmc6800iCode (ic);
+  genmc6800iCode (ic, false);
 
   if (ifx)
     ifx->generated = ifxgenerated;
@@ -10480,7 +10512,7 @@ genmc6800Code (iCode *lic)
         }
 
       regalloc_dry_run_cost = 0;
-      genmc6800iCode(ic);
+      genmc6800iCode (ic, false);
       //if (options.verboseAsm)
       //  emitcode (";", "iCode %d (key %d) total cost: %d\n", ic->seq, ic->key, (int) regalloc_dry_run_cost);
 
