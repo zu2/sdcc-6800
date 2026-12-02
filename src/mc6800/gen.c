@@ -3398,7 +3398,7 @@ mc6800DecIfx (const iCode *ic)
       && left->key == result->key && IC_COND (ifx)->key == result->key
       && !OP_SYMBOL (result)->remat && IS_INTEGRAL (operandType (result))
       && !IS_BITINT (operandType (result)) && operandSize (result) <= 2
-      && IS_OP_LITERAL (right) && ullFromVal (OP_VALUE (right)) == 1)
+      && IS_OP_LITERAL (right) && isEqualVal (OP_VALUE (right), 1))
     return ifx;
   return NULL;
 }
@@ -3411,9 +3411,9 @@ genPlusIncr1 (iCode * ic)
 {
   operand *left;
 
-  if (IS_OP_LITERAL (IC_RIGHT (ic)) && (int) ulFromVal (OP_VALUE (IC_RIGHT (ic))) == 1)
+  if (IS_OP_LITERAL (IC_RIGHT (ic)) && isEqualVal (OP_VALUE (IC_RIGHT (ic)), 1))
     left = IC_LEFT (ic);
-  else if (IS_OP_LITERAL (IC_LEFT (ic)) && (int) ulFromVal (OP_VALUE (IC_LEFT (ic))) == 1)
+  else if (IS_OP_LITERAL (IC_LEFT (ic)) && isEqualVal (OP_VALUE (IC_LEFT (ic)), 1))
     left = IC_RIGHT (ic);
   else
     return false;
@@ -3881,7 +3881,7 @@ genPlus (iCode *ic)
 static bool
 genMinusDec1 (iCode *ic, iCode *ifx)
 {
-  if ((int) ulFromVal (OP_VALUE (IC_RIGHT (ic))) != 1)
+  if (!isEqualVal (OP_VALUE (IC_RIGHT (ic)), 1))
     return false;
 
   aopOp (IC_LEFT (ic), ic, false);
