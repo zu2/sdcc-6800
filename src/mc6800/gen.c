@@ -2943,7 +2943,7 @@ genPcall (iCode * ic)
     }
   else
     {
-      emitOp ("jsr", MODE_EXT, "0x%04X", ulFromVal (OP_VALUE (IC_LEFT (ic))));
+      emitOp ("jsr", MODE_EXT, "0x%04X", (unsigned int) ulFromVal (OP_VALUE (IC_LEFT (ic))));
     }
 
   mc6800_dirtyReg (mc6800_reg_a, true);
