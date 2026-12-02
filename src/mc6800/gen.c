@@ -6038,149 +6038,6 @@ release:
   freeAsmop (result, NULL, ic, true);
 }
 
-static const char *
-expand_symbols (iCode * ic, const char *inlin)
-{
-  const char *begin = NULL, *p = inlin;
-  bool inIdent = false;
-  struct dbuf_s dbuf;
-
-  dbuf_init (&dbuf, 128);
-
-  while (*p)
-    {
-      if (inIdent)
-        {
-          if ('_' == *p || isalnum (*p))
-            /* in the middle of identifier */
-            ++p;
-          else
-            {
-              /* end of identifier */
-              symbol *sym, *tempsym;
-              char *symname = Safe_strndup (p + 1, p - begin - 1);
-
-              inIdent = 0;
-
-              tempsym = newSymbol (symname, ic->level);
-              tempsym->block = ic->block;
-              sym = (symbol *) findSymWithLevel (SymbolTab, tempsym);
-              if (!sym)
-                {
-                  dbuf_append (&dbuf, begin, p - begin);
-                }
-              else
-                {
-                  asmop *aop = aopForSym (ic, sym, false);
-                  const char *l = aopGet (aop, aop->size - 1);
-
-                  if ('#' == *l)
-                    l++;
-                  sym->isref = 1;
-                  if (sym->level && !sym->allocreq && !sym->ismyparm)
-                    {
-                      werror (E_ID_UNDEF, sym->name);
-                      werror (W_CONTINUE,
-                              "  Add 'volatile' to the variable declaration so that it\n"
-                              "  can be referenced within inline assembly");
-                    }
-                  if (aop->type == AOP_DIR)
-                    dbuf_append_str (&dbuf, "*");
-                  dbuf_append_str (&dbuf, l);
-                }
-              Safe_free (symname);
-              begin = p++;
-            }
-        }
-      else if ('_' == *p)
-        {
-          /* begin of identifier */
-          inIdent = true;
-          if (begin)
-            dbuf_append (&dbuf, begin, p - begin);
-          begin = p++;
-        }
-      else
-        {
-          if (!begin)
-            begin = p;
-          p++;
-        }
-    }
-
-  if (begin)
-    dbuf_append (&dbuf, begin, p - begin);
-
-  return dbuf_detach_c_str (&dbuf);
-}
-
-/*-----------------------------------------------------------------*/
-/* genInline - write the inline code out                           */
-/*-----------------------------------------------------------------*/
-static void
-mc6800_genInline (iCode * ic)
-{
-  char *buf, *bp, *begin;
-  const char *expanded;
-  bool inComment = false;
-
-  _G.xPointer = NULL;
-  D (emitcode (";", "genInline"));
-
-  genLine.lineElement.isInline += (!options.asmpeep);
-
-  buf = bp = begin = Safe_strdup (IC_INLINE (ic));
-
-  /* emit each line as a code */
-  while (*bp)
-    {
-      switch (*bp)
-        {
-        case ';':
-          inComment = true;
-          ++bp;
-          break;
-
-        case '\x87':
-        case '\n':
-          inComment = false;
-          *bp++ = '\0';
-          expanded = expand_symbols (ic, begin);
-          emitcode (expanded, NULL);
-          dbuf_free (expanded);
-          begin = bp;
-          break;
-
-        default:
-          /* Add \n for labels, not dirs such as c:\mydir */
-          if (!inComment && (*bp == ':') && (isspace ((unsigned char) bp[1])))
-            {
-              ++bp;
-              *bp = '\0';
-              ++bp;
-              emitcode (begin, NULL);
-              begin = bp;
-            }
-          else
-            ++bp;
-          break;
-        }
-    }
-  if (begin != bp)
-    {
-      expanded = expand_symbols (ic, begin);
-      emitcode (expanded, NULL);
-      dbuf_free (expanded);
-    }
-
-  Safe_free (buf);
-
-  /* consumed; we can free it here */
-  dbuf_free (IC_INLINE (ic));
-
-  genLine.lineElement.isInline -= (!options.asmpeep);
-}
-
 /*-----------------------------------------------------------------*/
 /* genRRC - rotate right with carry                                */
 /*-----------------------------------------------------------------*/
@@ -9738,7 +9595,8 @@ genmc6800iCode (iCode *ic, bool emitGenerated)
       break;
 
     case INLINEASM:
-      mc6800_genInline (ic);
+      _G.xPointer = NULL;
+      genInline (ic);
       break;
 
     case GETABIT:
