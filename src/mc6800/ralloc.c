@@ -670,7 +670,7 @@ packPointerOp (iCode * ic, eBBlock * ebp)
   if (OP_SYMBOL (pointer)->remat)
     return;
 
-  if (offsetOp && IS_OP_LITERAL (offsetOp) && operandLitValue (offsetOp) != 0)
+  if (offsetOp && IS_OP_LITERAL (offsetOp) && !isEqualVal (OP_VALUE (offsetOp), 0))
     return;
   if (offsetOp && IS_SYMOP (offsetOp))
     return;
@@ -700,7 +700,7 @@ packPointerOp (iCode * ic, eBBlock * ebp)
           uic = hTabItemWithKey (iCodehTab, key);
           if (POINTER_GET (uic))
             {
-              if (IC_RIGHT (uic) && IS_OP_LITERAL (IC_RIGHT (uic)) && operandLitValue (IC_RIGHT (uic)) != 0)
+              if (IC_RIGHT (uic) && IS_OP_LITERAL (IC_RIGHT (uic)) && !isEqualVal (OP_VALUE (IC_RIGHT (uic)), 0))
                 return;
               if (IC_RIGHT (uic) && IS_SYMOP (IC_RIGHT (uic)))
                 return;
@@ -711,7 +711,7 @@ packPointerOp (iCode * ic, eBBlock * ebp)
             {
               if (!isOperandEqual (IC_RESULT (uic), pointer) || isOperandEqual (IC_RIGHT (uic), pointer))
                 return;
-              if (IC_LEFT (uic) && IS_OP_LITERAL (IC_LEFT (uic)) && operandLitValue (IC_LEFT (uic)) != 0)
+              if (IC_LEFT (uic) && IS_OP_LITERAL (IC_LEFT (uic)) && !isEqualVal (OP_VALUE (IC_LEFT (uic)), 0))
                 return;
               if (IC_LEFT (uic) && IS_SYMOP (IC_LEFT (uic)))
                 return;

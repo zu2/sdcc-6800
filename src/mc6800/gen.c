@@ -2706,7 +2706,7 @@ genPointerPush (iCode *ic)
 
   wassertl (IC_RIGHT (ic), "IPUSH_VALUE_AT_ADDRESS without right operand");
   wassertl (IS_OP_LITERAL (IC_RIGHT (ic)), "IPUSH_VALUE_AT_ADDRESS with non-literal right operand");
-  wassertl (!operandLitValue (IC_RIGHT(ic)), "IPUSH_VALUE_AT_ADDRESS with non-zero right operand");
+  wassertl (isEqualVal (OP_VALUE (IC_RIGHT (ic)), 0), "IPUSH_VALUE_AT_ADDRESS with non-zero right operand");
 
   reg_info *acc = chooseAcc (ic, MC6800MASK_D);
   asmop *accsave = NULL;
