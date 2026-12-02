@@ -8554,7 +8554,8 @@ genDataPointerSetMANY (asmop *derefaop, asmop *right, const iCode *ic)
   struct xbases xbases;
   int offset;
 
-  if (right->type == AOP_LIT && !ullFromVal (right->aopu.aop_lit))
+  if (right->type == AOP_LIT && derefaop->size <= sizeof (unsigned long long)
+      && aopIsLitVal (right, 0, derefaop->size, 0))
     {
       setupXForAop (derefaop);
       for (offset = derefaop->size - 1; offset >= 0; offset--)
