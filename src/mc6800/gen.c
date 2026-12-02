@@ -4511,31 +4511,6 @@ negatedCmp (int opcode)
 }
 
 /*------------------------------------------------------------------*/
-/* nameCmp : helper function for human readable debug output        */
-/*------------------------------------------------------------------*/
-static char *
-nameCmp (int opcode)
-{
-  switch (opcode)
-    {
-    case '<':
-      return "<";
-    case '>':
-      return ">";
-    case LE_OP:
-      return "<=";
-    case GE_OP:
-      return ">=";
-    case NE_OP:
-      return "!=";
-    case EQ_OP:
-      return "==";
-    default:
-      return "invalid";
-    }
-}
-
-/*------------------------------------------------------------------*/
 /* branchInstCmp : returns the conditional branch instruction that  */
 /*                 will branch if the comparison is true            */
 /*------------------------------------------------------------------*/
@@ -5072,7 +5047,7 @@ genCmp (iCode * ic, iCode * ifx)
 
   opcode = ic->op;
 
-  D (emitcode (";     genCmp", "(%s)", nameCmp (opcode)));
+  D (emitcode (";     genCmp", "(%s)", getTableEntry (opcode)->printName));
 
   sign = 0;
   if (IS_SPEC (operandType (IC_LEFT (ic))) && IS_SPEC (operandType (IC_RIGHT (ic))))
@@ -5112,7 +5087,7 @@ genCmpEQorNE (iCode * ic, iCode * ifx)
 
   opcode = ic->op;
 
-  D (emitcode (";     genCmpEQorNE", "(%s)", nameCmp (opcode)));
+  D (emitcode (";     genCmpEQorNE", "(%s)", getTableEntry (opcode)->printName));
   result = IC_RESULT (ic);
   left = IC_LEFT (ic);
   right = IC_RIGHT (ic);
