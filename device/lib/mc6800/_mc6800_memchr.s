@@ -43,8 +43,8 @@ _memchr_PARM_3:
 _memchr:
 	staa *REGTEMP2
 	stab *(REGTEMP2+1)
-	ldx _memchr_PARM_2
-	stx *REGTEMP3
+	ldab (_memchr_PARM_2+1)
+	stab *(REGTEMP3+1)
 	ldx _memchr_PARM_3
 	stx *REGTEMP4
 	ldaa *REGTEMP4

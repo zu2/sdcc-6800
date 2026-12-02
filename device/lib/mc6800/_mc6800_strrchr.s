@@ -40,8 +40,8 @@ _strrchr_PARM_2:
 _strrchr:
 	staa *REGTEMP2
 	stab *(REGTEMP2+1)
-	ldx _strrchr_PARM_2
-	stx *REGTEMP3
+	ldab (_strrchr_PARM_2+1)
+	stab *(REGTEMP3+1)
 	ldx #0
 	stx *REGTEMP4
 	ldab *(REGTEMP3+1)

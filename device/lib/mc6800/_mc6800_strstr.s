@@ -42,7 +42,6 @@ _strstr:
 	stab *(REGTEMP2+1)
 	ldx _strstr_PARM_2
 	stx *REGTEMP3
-	ldx *REGTEMP3
 	ldab 0,x
 	beq strstr_found
 strstr_outer:

@@ -37,9 +37,7 @@ _strrchr:
 	staa *REGTEMP2
 	stab *(REGTEMP2+1)
 	tsx
-	ldaa 2,x
 	ldab 3,x
-	staa *REGTEMP3
 	stab *(REGTEMP3+1)
 	ldx #0
 	stx *REGTEMP4

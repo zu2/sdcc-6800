@@ -40,31 +40,15 @@
 
 ; B: dividend, A: divisor; A:B: result.
 ___divuchar:
-	clr REGTEMP4
 	staa *REGTEMP2
 	jsr divmod8_core
 	clra
-	tst REGTEMP4
-	bmi divmod8_neg_0
-	rts
-divmod8_neg_0:
-	nega
-	negb
-	sbca #0
 	rts
 ___moduchar:
-	clr REGTEMP4
 	staa *REGTEMP2
 	jsr divmod8_core
 	tab
 	clra
-	tst REGTEMP4
-	bmi divmod8_neg_1
-	rts
-divmod8_neg_1:
-	nega
-	negb
-	sbca #0
 	rts
 ___divschar:
 	clr REGTEMP4

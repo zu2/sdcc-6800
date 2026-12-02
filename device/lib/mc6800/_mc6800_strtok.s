@@ -30,7 +30,6 @@
 	.globl REGTEMP2
 	.globl REGTEMP3
 	.globl REGTEMP4
-	.globl REGTEMP5
 	.area XSEG
 strtok_next:
 	.ds 2
@@ -43,15 +42,11 @@ _strtok:
 	stab *(REGTEMP2+1)
 	ldx _strtok_PARM_2
 	stx *REGTEMP3
-	ldaa *REGTEMP2
-	ldab *(REGTEMP2+1)
-	staa *REGTEMP5
-	orab *REGTEMP5
+	ldx *REGTEMP2
 	bne strtok_skip
 	ldx strtok_next
 	stx *REGTEMP2
 strtok_skip:
-	ldx *REGTEMP2
 	beq strtok_null
 	ldaa 0,x
 	beq strtok_finish

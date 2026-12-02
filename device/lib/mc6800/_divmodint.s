@@ -56,19 +56,11 @@ ___divuint:
 	ldab ___divuint_PARM_2+1
 	staa *REGTEMP3
 	stab *(REGTEMP3+1)
-	clr REGTEMP4
 	jsr divmod16_core
 	ldaa *REGTEMP2
 	ldab *(REGTEMP2+1)
 	coma
 	comb
-	tst REGTEMP4
-	bmi divmod16_neg_0
-	rts
-divmod16_neg_0:
-	nega
-	negb
-	sbca #0
 	rts
 ___moduint:
 	staa *REGTEMP2
@@ -77,15 +69,7 @@ ___moduint:
 	ldab ___moduint_PARM_2+1
 	staa *REGTEMP3
 	stab *(REGTEMP3+1)
-	clr REGTEMP4
 	jsr divmod16_core
-	tst REGTEMP4
-	bmi divmod16_neg_1
-	rts
-divmod16_neg_1:
-	nega
-	negb
-	sbca #0
 	rts
 ___divsint:
 	staa *REGTEMP2
