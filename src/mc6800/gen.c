@@ -4905,7 +4905,7 @@ genCmp2 (iCode * ic, iCode * ifx, int opcode, int sign)
       right = temp;
       opcode = exchangedCmp (opcode);
     }
-  if (sign && AOP_TYPE (right) == AOP_LIT && !(ullFromVal (AOP (right)->aopu.aop_lit) & 0xffffull)
+  if (sign && AOP_TYPE (right) == AOP_LIT && aopIsLitVal (AOP (right), 0, 2, 0)
       && (opcode == '<' || opcode == GE_OP))
     {
       if (!IS_AOP_D (AOP (left)))
@@ -6022,7 +6022,7 @@ genXor (iCode * ic, iCode * ifx)
         {
           if (IS_AOP_D (AOP (left)) && offset == 0)
             {
-              if (AOP_TYPE (right) == AOP_LIT && ((ullFromVal (AOP (right)->aopu.aop_lit) >> (offset * 8)) & 0xff) == 0)
+              if (AOP_TYPE (right) == AOP_LIT && aopIsLitVal (AOP (right), offset, 1, 0))
                 {
                   emitOp ("tstb", MODE_INH, "");
                 }
@@ -6037,7 +6037,7 @@ genXor (iCode * ic, iCode * ifx)
             {
               switchXToAop (&xbases, AOP (left));
               loadRegFromAop (mc6800_reg_a, AOP (left), offset);
-              if (AOP_TYPE (right) == AOP_LIT && ((ullFromVal (AOP (right)->aopu.aop_lit) >> (offset * 8)) & 0xff) == 0)
+              if (AOP_TYPE (right) == AOP_LIT && aopIsLitVal (AOP (right), offset, 1, 0))
                 {
                   emitOp ("tsta", MODE_INH, "");
                 }
@@ -7190,7 +7190,7 @@ genLeftShift (iCode *ic)
         }
     }
   valueaop = valueind && AOP_TYPE (result) != AOP_REG ? AOP (left) : AOP (result);
-  skipzero = AOP_TYPE (right) == AOP_LIT && (byteOfVal (AOP (right)->aopu.aop_lit, 0) != 0);
+  skipzero = AOP_TYPE (right) == AOP_LIT && !aopIsLitVal (AOP (right), 0, 1, 0);
 
   if (AOP_TYPE (result) != AOP_REG && !valueind)
     {
@@ -7643,7 +7643,7 @@ genRightShift (iCode *ic)
         }
     }
   valueaop = valueind && AOP_TYPE (result) != AOP_REG ? AOP (left) : AOP (result);
-  skipzero = AOP_TYPE (right) == AOP_LIT && (byteOfVal (AOP (right)->aopu.aop_lit, 0) != 0);
+  skipzero = AOP_TYPE (right) == AOP_LIT && !aopIsLitVal (AOP (right), 0, 1, 0);
 
   if (AOP_TYPE (result) != AOP_REG && !valueind
       && (AOP_TYPE (left) != AOP_REG || (IS_AOP_X (AOP (left)) && AOP_TYPE (result) == AOP_SOF))
@@ -8446,8 +8446,7 @@ genDataPointerSet1 (asmop *derefaop, asmop *right, const iCode *ic)
       acc = chooseAcc (ic, MC6800MASK_D);
       pushedaccs = pushLiveAccs (ic, acc->mask);
       setupXForAop (derefaop);
-      loadRegFromConst (acc, byteOfVal (right->aopu.aop_lit, 0));
-      storeRegToAop (acc, derefaop, 0);
+      storeConstToAop (byteOfVal (right->aopu.aop_lit, 0), derefaop, 0, acc);
       pullAccs (pushedaccs);
       return;
     }
@@ -8559,10 +8558,7 @@ genDataPointerSet2 (asmop *derefaop, asmop *right, const iCode *ic)
           if (!c)
             emitOp_o ("clr", derefaop, offset);
           else
-            {
-              loadRegFromConst (acc, c);
-              storeRegToAop (acc, derefaop, offset);
-            }
+            storeConstToAop (c, derefaop, offset, acc);
         }
       pullAccs (pushedaccs);
       return;
@@ -8624,10 +8620,7 @@ genDataPointerSetMANY (asmop *derefaop, asmop *right, const iCode *ic)
           if (!c)
             emitOp_o ("clr", derefaop, offset);
           else
-            {
-              loadRegFromConst (acc, c);
-              storeRegToAop (acc, derefaop, offset);
-            }
+            storeConstToAop (c, derefaop, offset, acc);
         }
       pullAccs (pushedaccs);
       return;
