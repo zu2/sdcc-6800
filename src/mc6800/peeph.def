@@ -221,20 +221,18 @@ replace {
 } if same(%2 'beq' 'bne' 'bmi' 'bpl')
 
 replace {
-	ldx	%1
+	%1	%2
 	cpx	#0
 } by {
-	; Peephole 4b	- eliminated redundant cpx #0
-	ldx	%1
-}
+	%1	%2
+} if same(%1 'ldx' 'stx')
 
 replace {
-	ldx	%1,x
+	%1	%2,x
 	cpx	#0
 } by {
-	; Peephole 4b'	- eliminated redundant cpx #0
-	ldx	%1,x
-}
+	%1	%2,x
+} if same(%1 'ldx' 'stx')
 
 replace {
 	%1
