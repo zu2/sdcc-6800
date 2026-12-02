@@ -45,12 +45,9 @@ _strncmp:
 	ldx _strncmp_PARM_2
 	stx *REGTEMP3
 	ldx _strncmp_PARM_3
-	stx *REGTEMP4
-	ldaa *REGTEMP4
-	ldab *(REGTEMP4+1)
-	oraa *(REGTEMP4+1)
 	beq strncmp_equal
-	tstb
+	stx *REGTEMP4
+	ldab *(REGTEMP4+1)
 	beq strncmp_count_ready
 	inc REGTEMP4
 strncmp_count_ready:

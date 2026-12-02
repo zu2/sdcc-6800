@@ -52,7 +52,6 @@ strstr_outer:
 	ldx *REGTEMP3
 	stx *REGTEMP5
 strstr_inner:
-	ldx *REGTEMP5
 	ldab 0,x
 	beq strstr_found
 	inx
@@ -62,6 +61,7 @@ strstr_inner:
 	bne strstr_advance
 	inx
 	stx *REGTEMP4
+	ldx *REGTEMP5
 	bra strstr_inner
 strstr_advance:
 	ldx *REGTEMP2

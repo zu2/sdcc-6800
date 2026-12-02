@@ -42,15 +42,10 @@ ___memcpy:
 	ldab 3,x
 	staa *REGTEMP3
 	stab *(REGTEMP3+1)
-	ldaa 4,x
-	ldab 5,x
-	staa *REGTEMP4
-	stab *(REGTEMP4+1)
-	ldaa *REGTEMP4
-	ldab *(REGTEMP4+1)
-	oraa *(REGTEMP4+1)
+	ldx 4,x
 	beq memcpy_zero
-	tstb
+	stx *REGTEMP4
+	ldab *(REGTEMP4+1)
 	beq memcpy_count_ready
 	inc REGTEMP4
 memcpy_count_ready:

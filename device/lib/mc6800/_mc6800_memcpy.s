@@ -47,12 +47,9 @@ ___memcpy:
 	ldx ___memcpy_PARM_2
 	stx *REGTEMP3
 	ldx ___memcpy_PARM_3
-	stx *REGTEMP4
-	ldaa *REGTEMP4
-	ldab *(REGTEMP4+1)
-	oraa *(REGTEMP4+1)
 	beq memcpy_zero
-	tstb
+	stx *REGTEMP4
+	ldab *(REGTEMP4+1)
 	beq memcpy_count_ready
 	inc REGTEMP4
 memcpy_count_ready:

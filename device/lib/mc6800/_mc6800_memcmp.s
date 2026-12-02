@@ -45,12 +45,9 @@ _memcmp:
 	ldx _memcmp_PARM_2
 	stx *REGTEMP3
 	ldx _memcmp_PARM_3
-	stx *REGTEMP4
-	ldaa *REGTEMP4
-	ldab *(REGTEMP4+1)
-	oraa *(REGTEMP4+1)
 	beq memcmp_zero
-	tstb
+	stx *REGTEMP4
+	ldab *(REGTEMP4+1)
 	beq memcmp_count_ready
 	inc REGTEMP4
 memcmp_count_ready:

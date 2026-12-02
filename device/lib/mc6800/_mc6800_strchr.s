@@ -41,20 +41,20 @@ _strchr:
 	stab *(REGTEMP2+1)
 	ldab (_strchr_PARM_2+1)
 	ldx *REGTEMP2
+	dex
 strchr_loop:
-	ldaa 0,x
-	cba
-	beq strchr_found
-	tsta
-	beq strchr_null
 	inx
-	bra strchr_loop
-strchr_null:
-	clra
-	clrb
-	rts
+	ldaa 0,x
+	beq strchr_end
+	cba
+	bne strchr_loop
 strchr_found:
 	stx *REGTEMP2
 	ldaa *REGTEMP2
 	ldab *(REGTEMP2+1)
+	rts
+strchr_end:
+	cba
+	beq strchr_found
+	clrb
 	rts

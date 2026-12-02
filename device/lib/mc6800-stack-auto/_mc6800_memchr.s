@@ -28,7 +28,6 @@
 	.module _mc6800_memchr
 	.globl _memchr
 	.globl REGTEMP2
-	.globl REGTEMP3
 	.globl REGTEMP4
 	.globl REGTEMP5
 	.area CSEG (CODE)
@@ -36,21 +35,14 @@ _memchr:
 	staa *REGTEMP2
 	stab *(REGTEMP2+1)
 	tsx
-	ldab 3,x
-	stab *(REGTEMP3+1)
-	ldaa 4,x
-	ldab 5,x
-	staa *REGTEMP4
-	stab *(REGTEMP4+1)
-	ldaa *REGTEMP4
-	ldab *(REGTEMP4+1)
-	oraa *(REGTEMP4+1)
+	ldaa 3,x
+	ldx 4,x
 	beq memchr_zero
-	tstb
+	stx *REGTEMP4
+	ldab *(REGTEMP4+1)
 	beq memchr_count_ready
 	inc REGTEMP4
 memchr_count_ready:
-	ldaa *(REGTEMP3+1)
 	ldx *REGTEMP2
 memchr_loop:
 	cmpa 0,x

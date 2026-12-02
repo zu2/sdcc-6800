@@ -40,24 +40,20 @@ _strncat:
 	ldab 3,x
 	staa *REGTEMP3
 	stab *(REGTEMP3+1)
-	ldaa 4,x
-	ldab 5,x
-	staa *REGTEMP4
-	stab *(REGTEMP4+1)
-	ldaa *REGTEMP4
-	ldab *(REGTEMP4+1)
-	oraa *(REGTEMP4+1)
+	ldx 4,x
 	beq strncat_return
-	tstb
+	stx *REGTEMP4
+	ldab *(REGTEMP4+1)
 	beq strncat_count_ready
 	inc REGTEMP4
 strncat_count_ready:
 	ldx *REGTEMP5
-strncat_seek:
 	ldaa 0,x
 	beq strncat_end_seek
+strncat_seek:
 	inx
-	bra strncat_seek
+	ldaa 0,x
+	bne strncat_seek
 strncat_end_seek:
 	stx *REGTEMP2
 	ldx *REGTEMP3

@@ -47,41 +47,32 @@ _memmove:
 	ldx _memmove_PARM_2
 	stx *REGTEMP3
 	ldx _memmove_PARM_3
-	stx *REGTEMP4
-	ldaa *REGTEMP4
-	ldab *(REGTEMP4+1)
-	oraa *(REGTEMP4+1)
 	beq memmove_zero
-	tstb
-	beq memmove_count_ready
-	inc REGTEMP4
-memmove_count_ready:
+	stx *REGTEMP4
 	ldaa *REGTEMP2
 	ldab *(REGTEMP2+1)
 	subb *(REGTEMP3+1)
 	sbca *REGTEMP3
 	bcs memmove_forward
+	ldx *REGTEMP2
+	cpx *REGTEMP3
+	beq memmove_zero
 	ldaa *REGTEMP4
 	ldab *(REGTEMP4+1)
-	tstb
-	beq memmove_actual_n
-	deca
-memmove_actual_n:
 	addb *(REGTEMP3+1)
 	adca *REGTEMP3
 	staa *REGTEMP3
 	stab *(REGTEMP3+1)
 	ldaa *REGTEMP4
 	ldab *(REGTEMP4+1)
-	tstb
-	beq memmove_actual_n2
-	deca
-memmove_actual_n2:
 	addb *(REGTEMP2+1)
 	adca *REGTEMP2
 	staa *REGTEMP2
 	stab *(REGTEMP2+1)
 	ldab *(REGTEMP4+1)
+	beq memmove_backward_ready
+	inc REGTEMP4
+memmove_backward_ready:
 	ldx *REGTEMP3
 memmove_backward_loop:
 	dex
@@ -99,6 +90,9 @@ memmove_backward_loop:
 	bra memmove_zero
 memmove_forward:
 	ldab *(REGTEMP4+1)
+	beq memmove_forward_ready
+	inc REGTEMP4
+memmove_forward_ready:
 	ldx *REGTEMP3
 memmove_forward_loop:
 	ldaa 0,x

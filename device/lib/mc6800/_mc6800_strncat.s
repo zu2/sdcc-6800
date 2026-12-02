@@ -45,21 +45,19 @@ _strncat:
 	ldx _strncat_PARM_2
 	stx *REGTEMP3
 	ldx _strncat_PARM_3
-	stx *REGTEMP4
-	ldaa *REGTEMP4
-	ldab *(REGTEMP4+1)
-	oraa *(REGTEMP4+1)
 	beq strncat_return
-	tstb
+	stx *REGTEMP4
+	ldab *(REGTEMP4+1)
 	beq strncat_count_ready
 	inc REGTEMP4
 strncat_count_ready:
 	ldx *REGTEMP5
-strncat_seek:
 	ldaa 0,x
 	beq strncat_end_seek
+strncat_seek:
 	inx
-	bra strncat_seek
+	ldaa 0,x
+	bne strncat_seek
 strncat_end_seek:
 	stx *REGTEMP2
 	ldx *REGTEMP3

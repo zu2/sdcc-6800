@@ -42,11 +42,12 @@ _strcat:
 	staa *REGTEMP3
 	stab *(REGTEMP3+1)
 	ldx *REGTEMP5
-strcat_seek:
 	ldaa 0,x
 	beq strcat_end
+strcat_seek:
 	inx
-	bra strcat_seek
+	ldaa 0,x
+	bne strcat_seek
 strcat_end:
 	stx *REGTEMP2
 	ldx *REGTEMP3

@@ -47,12 +47,9 @@ _strncpy:
 	ldx _strncpy_PARM_2
 	stx *REGTEMP3
 	ldx _strncpy_PARM_3
-	stx *REGTEMP4
-	ldaa *REGTEMP4
-	ldab *(REGTEMP4+1)
-	oraa *(REGTEMP4+1)
 	beq strncpy_return
-	tstb
+	stx *REGTEMP4
+	ldab *(REGTEMP4+1)
 	beq strncpy_count_ready
 	inc REGTEMP4
 strncpy_count_ready:

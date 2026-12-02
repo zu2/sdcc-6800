@@ -37,11 +37,12 @@ _strlen:
 	staa *REGTEMP2
 	stab *(REGTEMP2+1)
 	ldx *REGTEMP2
-strlen_loop:
 	ldaa 0,x
 	beq strlen_end
+strlen_loop:
 	inx
-	bra strlen_loop
+	ldaa 0,x
+	bne strlen_loop
 strlen_end:
 	stx *REGTEMP3
 	ldab *(REGTEMP3+1)

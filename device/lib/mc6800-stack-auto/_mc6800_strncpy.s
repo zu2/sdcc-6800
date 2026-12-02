@@ -42,15 +42,10 @@ _strncpy:
 	ldab 3,x
 	staa *REGTEMP3
 	stab *(REGTEMP3+1)
-	ldaa 4,x
-	ldab 5,x
-	staa *REGTEMP4
-	stab *(REGTEMP4+1)
-	ldaa *REGTEMP4
-	ldab *(REGTEMP4+1)
-	oraa *(REGTEMP4+1)
+	ldx 4,x
 	beq strncpy_return
-	tstb
+	stx *REGTEMP4
+	ldab *(REGTEMP4+1)
 	beq strncpy_count_ready
 	inc REGTEMP4
 strncpy_count_ready:

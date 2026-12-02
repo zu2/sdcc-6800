@@ -40,17 +40,16 @@ _strrchr:
 	ldx #0
 	stx *REGTEMP4
 	ldx *REGTEMP2
+	dex
 strrchr_loop:
+	inx
 	ldaa 0,x
 	cba
 	bne strrchr_next
 	stx *REGTEMP4
 strrchr_next:
 	tsta
-	beq strrchr_done
-	inx
-	bra strrchr_loop
-strrchr_done:
+	bne strrchr_loop
 	ldaa *REGTEMP4
 	ldab *(REGTEMP4+1)
 	rts
