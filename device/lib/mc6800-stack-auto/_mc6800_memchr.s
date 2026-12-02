@@ -31,7 +31,6 @@
 	.globl REGTEMP3
 	.globl REGTEMP4
 	.globl REGTEMP5
-	.globl REGTEMP6
 	.area CSEG (CODE)
 _memchr:
 	staa *REGTEMP2
@@ -45,10 +44,8 @@ _memchr:
 	stab *(REGTEMP4+1)
 	ldaa *REGTEMP4
 	ldab *(REGTEMP4+1)
-	staa *REGTEMP6
-	orab *REGTEMP6
+	oraa *(REGTEMP4+1)
 	beq memchr_zero
-	ldab *(REGTEMP4+1)
 	tstb
 	beq memchr_count_ready
 	inc REGTEMP4

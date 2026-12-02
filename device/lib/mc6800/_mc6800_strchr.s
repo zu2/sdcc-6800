@@ -28,7 +28,6 @@
 	.module _mc6800_strchr
 	.globl _strchr
 	.globl REGTEMP2
-	.globl REGTEMP3
 	.globl REGTEMP4
 	.globl REGTEMP5
 	.globl REGTEMP6
@@ -41,8 +40,6 @@ _strchr:
 	staa *REGTEMP2
 	stab *(REGTEMP2+1)
 	ldab (_strchr_PARM_2+1)
-	stab *(REGTEMP3+1)
-	ldab *(REGTEMP3+1)
 	ldx *REGTEMP2
 strchr_loop:
 	ldaa 0,x
