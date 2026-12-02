@@ -62,8 +62,6 @@ ___divsint:
 	ldx 2,x
 	stx *REGTEMP3
 	clr REGTEMP4
-	ldaa *REGTEMP2
-	ldab *(REGTEMP2+1)
 	tsta
 	bpl divsint_x_pos
 	nega
@@ -74,9 +72,8 @@ ___divsint:
 	com REGTEMP4
 divsint_x_pos:
 	ldaa *REGTEMP3
-	ldab *(REGTEMP3+1)
-	tsta
 	bpl divsint_y_pos
+	ldab *(REGTEMP3+1)
 	nega
 	negb
 	sbca #0
@@ -104,8 +101,6 @@ ___modsint:
 	ldx 2,x
 	stx *REGTEMP3
 	clr REGTEMP4
-	ldaa *REGTEMP2
-	ldab *(REGTEMP2+1)
 	tsta
 	bpl modsint_x_pos
 	nega
@@ -116,9 +111,8 @@ ___modsint:
 	com REGTEMP4
 modsint_x_pos:
 	ldaa *REGTEMP3
-	ldab *(REGTEMP3+1)
-	tsta
 	bpl modsint_y_pos
+	ldab *(REGTEMP3+1)
 	nega
 	negb
 	sbca #0

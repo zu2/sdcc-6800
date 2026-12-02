@@ -61,9 +61,6 @@ strtok_skip_one:
 	inx
 	stx *REGTEMP2
 	bra strtok_skip
-strtok_token:
-	ldx *REGTEMP2
-	stx *REGTEMP4
 strtok_advance:
 	ldaa 0,x
 	beq strtok_finish_token
@@ -75,6 +72,9 @@ strtok_find_scan:
 	beq strtok_delimiter
 	inx
 	bra strtok_find_scan
+strtok_token:
+	ldx *REGTEMP2
+	stx *REGTEMP4
 strtok_next_char:
 	ldx *REGTEMP2
 	inx
