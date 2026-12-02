@@ -3408,7 +3408,7 @@ jumpret:
      if the next is not the return statement */
   if (!(ic->next && ic->next->op == LABEL && IC_LABEL (ic->next) == returnLabel))
     {
-      emitOp ("jmp", MODE_EXT, "%05d$", labelKey2num (returnLabel->key));
+      emitBranch ("jmp", returnLabel);
     }
 }
 
@@ -3437,7 +3437,7 @@ genLabel (iCode * ic)
 static void
 genGoto (iCode * ic)
 {
-  emitOp ("jmp", MODE_EXT, "%05d$", labelKey2num (IC_LABEL (ic)->key));
+  emitBranch ("jmp", IC_LABEL (ic));
 }
 
 
@@ -4929,7 +4929,7 @@ genCmp2 (iCode * ic, iCode * ifx, int opcode, int sign)
             }
         }
       if (AOP_TYPE (right) == AOP_LIT && ((opcode == '>') || (opcode == LE_OP))
-          && (ullFromVal (AOP (right)->aopu.aop_lit) & 0xffffull) != (sign ? 0x7fffull : 0xffffull))
+          && !aopIsLitVal (AOP (right), 0, 2, sign ? 0x7fff : 0xffff))
         {
           unsigned int lim = (unsigned int) ((ullFromVal (AOP (right)->aopu.aop_lit) & 0xffffull) + 1);
 
@@ -5068,8 +5068,7 @@ genCmpMANY (iCode * ic, iCode * ifx, int opcode, int sign)
     }
   if (AOP_TYPE (right) == AOP_LIT)
     {
-      lit = ullFromVal (AOP (right)->aopu.aop_lit);
-      while ((size > 1) && (((lit >> (8 * offset)) & 0xff) == 0))
+      while (size > 1 && aopIsLitVal (AOP (right), offset, 1, 0))
         {
           offset++;
           size--;
@@ -5566,7 +5565,6 @@ genAnd (iCode * ic, iCode * ifx)
   int size, offset = 0;
   unsigned long long lit = 0ll;
   int bitpos = -1;
-  unsigned char bytemask;
   int pushedaccs;
   reg_info *acc;
   struct xbases xbases;
@@ -5659,13 +5657,11 @@ genAnd (iCode * ic, iCode * ifx)
       offset = 0;
       while (size--)
         {
-          bytemask = (lit >> (offset * 8)) & 0xff;
-
-          if (AOP_TYPE (right) == AOP_LIT && bytemask == 0)
+          if (AOP_TYPE (right) == AOP_LIT && aopIsLitVal (AOP (right), offset, 1, 0))
             {
               /* do nothing */
             }
-          else if (AOP_TYPE (right) == AOP_LIT && bytemask == 0xff && !IS_AOP_X (AOP (left)))
+          else if (AOP_TYPE (right) == AOP_LIT && aopIsLitVal (AOP (right), offset, 1, 0xff) && !IS_AOP_X (AOP (left)))
             {
               switchXToAop (&xbases, AOP (left));
               rmwWithAop ("tst", AOP (left), offset);
@@ -5785,8 +5781,6 @@ genOr (iCode * ic, iCode * ifx)
 {
   operand *left, *right, *result;
   int size, offset = 0;
-  unsigned long long lit = 0ull;
-  unsigned char bytemask;
   int pushedaccs;
   reg_info *acc;
   struct xbases xbases;
@@ -5824,9 +5818,6 @@ genOr (iCode * ic, iCode * ifx)
       left = tmp;
     }
 
-  if (AOP_TYPE (right) == AOP_LIT)
-    lit = ullFromVal (AOP (right)->aopu.aop_lit);
-
   size = (AOP_SIZE (left) >= AOP_SIZE (right)) ? AOP_SIZE (left) : AOP_SIZE (right);
 
   if (AOP_TYPE (result) == AOP_CRY)
@@ -5843,9 +5834,7 @@ genOr (iCode * ic, iCode * ifx)
       offset = 0;
       while (size--)
         {
-          bytemask = (lit >> (offset * 8)) & 0xff;
-
-          if (AOP_TYPE (right) == AOP_LIT && bytemask == 0x00 && !IS_AOP_X (AOP (left)))
+          if (AOP_TYPE (right) == AOP_LIT && aopIsLitVal (AOP (right), offset, 1, 0) && !IS_AOP_X (AOP (left)))
             {
               switchXToAop (&xbases, AOP (left));
               rmwWithAop ("tst", AOP (left), offset);
@@ -8434,7 +8423,7 @@ genDataPointerSet1 (asmop *derefaop, asmop *right, const iCode *ic)
       return;
     }
 
-  if (right->type == AOP_LIT && !ullFromVal (right->aopu.aop_lit))
+  if (right->type == AOP_LIT && aopIsLitVal (right, 0, 1, 0))
     {
       setupXForAop (derefaop);
       emitOp_o ("clr", derefaop, 0);
@@ -8527,7 +8516,7 @@ genDataPointerSet2 (asmop *derefaop, asmop *right, const iCode *ic)
       return;
     }
 
-  if (right->type == AOP_LIT && !ullFromVal (right->aopu.aop_lit))
+  if (right->type == AOP_LIT && aopIsLitVal (right, 0, 2, 0))
     {
       setupXForAop (derefaop);
       for (offset = 1; offset >= 0; offset--)
