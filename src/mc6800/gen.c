@@ -2681,17 +2681,13 @@ genIpush (iCode * ic)
 
   if (IS_AOP_X (AOP (IC_LEFT (ic))))
     {
-      const char *tmp = allocTemp ();
-      emitOp ("stx", MODE_DIR, "*%s", tmp);
-      emitOpWithAcc ("lda", acc, MODE_DIR, "*%s+1", tmp);
-      mc6800_dirtyReg (acc, false);
-      mc6800_useReg (acc);
+      asmop *tmpaop = allocTempAop (2);
+      storeRegToAop (mc6800_reg_x, tmpaop, 0);
+      loadRegFromAop (acc, tmpaop, 0);
       pushReg (acc, true);
-      emitOpWithAcc ("lda", acc, MODE_DIR, "*%s", tmp);
-      mc6800_dirtyReg (acc, false);
-      mc6800_useReg (acc);
+      loadRegFromAop (acc, tmpaop, 1);
       pushReg (acc, true);
-      freeTemp (tmp);
+      freeTempAop (tmpaop);
     }
   else if (AOP_TYPE (IC_LEFT (ic)) == AOP_STL)
     {
@@ -3778,7 +3774,7 @@ genPlus2 (iCode *ic)
     {
       asmop *stl = (leftOp->type == AOP_STL) ? leftOp : rightOp;
       asmop *other = (leftOp->type == AOP_STL) ? rightOp : leftOp;
-      const char *tmp;
+      asmop *tmpaop;
       int delta;
 
       wassertl (other->type != AOP_STL, "both operands on the stack");
@@ -3793,26 +3789,24 @@ genPlus2 (iCode *ic)
           emitOp ("clra", MODE_INH, "");
           mc6800_useReg (mc6800_reg_a);
         }
-      tmp = allocTemp ();
+      tmpaop = allocTempAop (2);
       delta = 1 + _G.stackOfs + stl->aopu.aop_stk + _G.stackPushes;
-      emitOp ("sts", MODE_DIR, "*%s", tmp);
-      emitOp ("addb", MODE_DIR, "*%s+1", tmp);
-      emitOp ("adca", MODE_DIR, "*%s", tmp);
+      emitOpw_o ("sts", tmpaop, 0);
+      accopwWithAop ("add", "adc", tmpaop);
       emitOp ("addb", MODE_IMM, "#%d", delta & 0xff);
       emitOp ("adca", MODE_IMM, "#%d", (delta >> 8) & 0xff);
       mc6800_dirtyReg (mc6800_reg_a, false);
       mc6800_dirtyReg (mc6800_reg_b, false);
       if (IS_AOP_X (result))
         {
-          emitOp ("stab", MODE_DIR, "*%s+1", tmp);
-          emitOp ("staa", MODE_DIR, "*%s", tmp);
-          emitOp ("ldx", MODE_DIR, "*%s", tmp);
+          storeRegToAop (mc6800_reg_d, tmpaop, 0);
+          emitOpw_o ("ldx", tmpaop, 0);
           mc6800_dirtyReg (mc6800_reg_x, false);
-          freeTemp (tmp);
+          freeTempAop (tmpaop);
         }
       else
         {
-          freeTemp (tmp);
+          freeTempAop (tmpaop);
           switchXToAop (&xbases, result);
           storeRegToAop (mc6800_reg_d, result, 0);
         }
@@ -4324,19 +4318,18 @@ genMinus2 (iCode *ic)
     }
   else if (leftOp->type == AOP_STL && IS_AOP_D (rightOp))
     {
-      const char *tmp;
+      asmop *tmpaop;
       int delta;
 
-      tmp = allocTemp ();
+      tmpaop = allocTempAop (2);
       delta = 1 + _G.stackOfs + leftOp->aopu.aop_stk + _G.stackPushes;
-      emitOp ("sts", MODE_DIR, "*%s", tmp);
+      emitOpw_o ("sts", tmpaop, 0);
       emitOp ("coma", MODE_INH, "");
       emitOp ("comb", MODE_INH, "");
-      emitOp ("adcb", MODE_DIR, "*%s+1", tmp);
-      emitOp ("adca", MODE_DIR, "*%s", tmp);
+      accopwWithAop ("adc", "adc", tmpaop);
       emitOp ("addb", MODE_IMM, "#%d", delta & 0xff);
       emitOp ("adca", MODE_IMM, "#%d", (delta >> 8) & 0xff);
-      freeTemp (tmp);
+      freeTempAop (tmpaop);
     }
   else if (leftOp->type == AOP_STL)
     {
