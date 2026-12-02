@@ -60,8 +60,8 @@ strncat_seek:
 	bne strncat_seek
 strncat_end_seek:
 	stx *REGTEMP2
-	ldx *REGTEMP3
 strncat_loop:
+	ldx *REGTEMP3
 	ldaa 0,x
 	inx
 	stx *REGTEMP3
@@ -70,7 +70,6 @@ strncat_loop:
 	beq strncat_return
 	inx
 	stx *REGTEMP2
-	ldx *REGTEMP3
 	decb
 	bne strncat_loop
 	dec REGTEMP4

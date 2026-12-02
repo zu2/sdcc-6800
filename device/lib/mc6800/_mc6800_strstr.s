@@ -50,7 +50,6 @@ strstr_outer:
 	beq strstr_null
 	stx *REGTEMP4
 	ldx *REGTEMP3
-	stx *REGTEMP5
 strstr_inner:
 	ldab 0,x
 	beq strstr_found

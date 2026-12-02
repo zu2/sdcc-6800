@@ -43,7 +43,6 @@ _strcpy:
 	staa *REGTEMP5
 	stab *(REGTEMP5+1)
 	ldx _strcpy_PARM_2
-	stx *REGTEMP3
 strcpy_start:
 	ldaa 0,x
 	beq strcpy_last_a

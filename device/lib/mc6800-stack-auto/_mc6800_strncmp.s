@@ -36,10 +36,9 @@ _strncmp:
 	staa *REGTEMP2
 	stab *(REGTEMP2+1)
 	tsx
-	ldaa 2,x
-	ldab 3,x
-	staa *REGTEMP3
-	stab *(REGTEMP3+1)
+	ldx 2,x
+	stx *REGTEMP3
+	tsx
 	ldx 4,x
 	beq strncmp_equal
 	stx *REGTEMP4

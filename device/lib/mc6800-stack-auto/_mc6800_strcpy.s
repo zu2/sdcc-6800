@@ -39,11 +39,7 @@ _strcpy:
 	staa *REGTEMP5
 	stab *(REGTEMP5+1)
 	tsx
-	ldaa 2,x
-	ldab 3,x
-	staa *REGTEMP3
-	stab *(REGTEMP3+1)
-	ldx *REGTEMP3
+	ldx 2,x
 strcpy_start:
 	ldaa 0,x
 	beq strcpy_last_a

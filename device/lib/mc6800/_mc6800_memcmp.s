@@ -51,8 +51,8 @@ _memcmp:
 	beq memcmp_count_ready
 	inc REGTEMP4
 memcmp_count_ready:
-	ldx *REGTEMP3
 memcmp_loop:
+	ldx *REGTEMP3
 	ldaa 0,x
 	inx
 	stx *REGTEMP3
@@ -61,7 +61,6 @@ memcmp_loop:
 	bne memcmp_different
 	inx
 	stx *REGTEMP2
-	ldx *REGTEMP3
 	decb
 	bne memcmp_loop
 	dec REGTEMP4
@@ -72,7 +71,7 @@ memcmp_zero:
 	rts
 memcmp_different:
 	bhi memcmp_less
-	ldaa #0
+	clra
 	ldab #1
 	rts
 memcmp_less:

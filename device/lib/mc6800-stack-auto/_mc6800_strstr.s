@@ -37,11 +37,8 @@ _strstr:
 	staa *REGTEMP2
 	stab *(REGTEMP2+1)
 	tsx
-	ldaa 2,x
-	ldab 3,x
-	staa *REGTEMP3
-	stab *(REGTEMP3+1)
-	ldx *REGTEMP3
+	ldx 2,x
+	stx *REGTEMP3
 	ldab 0,x
 	beq strstr_found
 strstr_outer:
@@ -50,7 +47,6 @@ strstr_outer:
 	beq strstr_null
 	stx *REGTEMP4
 	ldx *REGTEMP3
-	stx *REGTEMP5
 strstr_inner:
 	ldab 0,x
 	beq strstr_found

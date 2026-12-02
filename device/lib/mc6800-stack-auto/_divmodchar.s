@@ -66,12 +66,7 @@ divschar_x_pos:
 	jsr divmod8_core
 	clra
 	tst REGTEMP4
-	bmi divmod8_neg_2
-	rts
-divmod8_neg_2:
-	nega
-	negb
-	sbca #0
+	bmi divmod8_negate
 	rts
 ___divuschar:
 	clr REGTEMP4
@@ -84,12 +79,7 @@ divuschar_y_pos:
 	jsr divmod8_core
 	clra
 	tst REGTEMP4
-	bmi divmod8_neg_3
-	rts
-divmod8_neg_3:
-	nega
-	negb
-	sbca #0
+	bmi divmod8_negate
 	rts
 ___divsuchar:
 	clr REGTEMP4
@@ -102,12 +92,7 @@ divsuchar_x_pos:
 	jsr divmod8_core
 	clra
 	tst REGTEMP4
-	bmi divmod8_neg_4
-	rts
-divmod8_neg_4:
-	nega
-	negb
-	sbca #0
+	bmi divmod8_negate
 	rts
 ___modschar:
 	clr REGTEMP4
@@ -125,12 +110,7 @@ modschar_x_pos:
 	tab
 	clra
 	tst REGTEMP4
-	bmi divmod8_neg_5
-	rts
-divmod8_neg_5:
-	nega
-	negb
-	sbca #0
+	bmi divmod8_negate
 	rts
 ___moduschar:
 	tsta
@@ -154,10 +134,9 @@ modsuchar_x_pos:
 	tab
 	clra
 	tst REGTEMP4
-	bmi divmod8_neg_7
+	bmi divmod8_negate
 	rts
-divmod8_neg_7:
-	nega
+divmod8_negate:
 	negb
 	sbca #0
 	rts

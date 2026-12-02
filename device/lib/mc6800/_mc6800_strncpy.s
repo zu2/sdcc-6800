@@ -53,8 +53,8 @@ _strncpy:
 	beq strncpy_count_ready
 	inc REGTEMP4
 strncpy_count_ready:
-	ldx *REGTEMP3
 strncpy_loop:
+	ldx *REGTEMP3
 	ldaa 0,x
 	inx
 	stx *REGTEMP3
@@ -63,7 +63,6 @@ strncpy_loop:
 	beq strncpy_fill
 	inx
 	stx *REGTEMP2
-	ldx *REGTEMP3
 	decb
 	bne strncpy_loop
 	dec REGTEMP4

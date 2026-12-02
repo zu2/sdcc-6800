@@ -36,10 +36,9 @@ _strncat:
 	staa *REGTEMP5
 	stab *(REGTEMP5+1)
 	tsx
-	ldaa 2,x
-	ldab 3,x
-	staa *REGTEMP3
-	stab *(REGTEMP3+1)
+	ldx 2,x
+	stx *REGTEMP3
+	tsx
 	ldx 4,x
 	beq strncat_return
 	stx *REGTEMP4
@@ -56,8 +55,8 @@ strncat_seek:
 	bne strncat_seek
 strncat_end_seek:
 	stx *REGTEMP2
-	ldx *REGTEMP3
 strncat_loop:
+	ldx *REGTEMP3
 	ldaa 0,x
 	inx
 	stx *REGTEMP3
@@ -66,7 +65,6 @@ strncat_loop:
 	beq strncat_return
 	inx
 	stx *REGTEMP2
-	ldx *REGTEMP3
 	decb
 	bne strncat_loop
 	dec REGTEMP4

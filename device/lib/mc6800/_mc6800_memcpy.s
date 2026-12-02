@@ -53,8 +53,8 @@ ___memcpy:
 	beq memcpy_count_ready
 	inc REGTEMP4
 memcpy_count_ready:
-	ldx *REGTEMP3
 memcpy_loop:
+	ldx *REGTEMP3
 	ldaa 0,x
 	inx
 	stx *REGTEMP3
@@ -62,7 +62,6 @@ memcpy_loop:
 	staa 0,x
 	inx
 	stx *REGTEMP2
-	ldx *REGTEMP3
 	decb
 	bne memcpy_loop
 	dec REGTEMP4

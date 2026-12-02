@@ -38,10 +38,9 @@ _memmove:
 	staa *REGTEMP5
 	stab *(REGTEMP5+1)
 	tsx
-	ldaa 2,x
-	ldab 3,x
-	staa *REGTEMP3
-	stab *(REGTEMP3+1)
+	ldx 2,x
+	stx *REGTEMP3
+	tsx
 	ldx 4,x
 	beq memmove_zero
 	stx *REGTEMP4
@@ -69,8 +68,8 @@ _memmove:
 	beq memmove_backward_ready
 	inc REGTEMP4
 memmove_backward_ready:
-	ldx *REGTEMP3
 memmove_backward_loop:
+	ldx *REGTEMP3
 	dex
 	ldaa 0,x
 	stx *REGTEMP3
@@ -78,7 +77,6 @@ memmove_backward_loop:
 	dex
 	staa 0,x
 	stx *REGTEMP2
-	ldx *REGTEMP3
 	decb
 	bne memmove_backward_loop
 	dec REGTEMP4
@@ -89,8 +87,8 @@ memmove_forward:
 	beq memmove_forward_ready
 	inc REGTEMP4
 memmove_forward_ready:
-	ldx *REGTEMP3
 memmove_forward_loop:
+	ldx *REGTEMP3
 	ldaa 0,x
 	inx
 	stx *REGTEMP3
@@ -98,7 +96,6 @@ memmove_forward_loop:
 	staa 0,x
 	inx
 	stx *REGTEMP2
-	ldx *REGTEMP3
 	decb
 	bne memmove_forward_loop
 	dec REGTEMP4

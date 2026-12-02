@@ -37,10 +37,8 @@ _strcat:
 	staa *REGTEMP5
 	stab *(REGTEMP5+1)
 	tsx
-	ldaa 2,x
-	ldab 3,x
-	staa *REGTEMP3
-	stab *(REGTEMP3+1)
+	ldx 2,x
+	stx *REGTEMP3
 	ldx *REGTEMP5
 	ldaa 0,x
 	beq strcat_end

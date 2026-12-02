@@ -55,7 +55,6 @@ ___muluschar:
 ; Signed B times unsigned A.
 ___mulsuchar:
 	stab *REGTEMP3
-	tstb
 	bpl muls_do
 	negb
 

@@ -38,10 +38,9 @@ _strncpy:
 	staa *REGTEMP5
 	stab *(REGTEMP5+1)
 	tsx
-	ldaa 2,x
-	ldab 3,x
-	staa *REGTEMP3
-	stab *(REGTEMP3+1)
+	ldx 2,x
+	stx *REGTEMP3
+	tsx
 	ldx 4,x
 	beq strncpy_return
 	stx *REGTEMP4
@@ -49,8 +48,8 @@ _strncpy:
 	beq strncpy_count_ready
 	inc REGTEMP4
 strncpy_count_ready:
-	ldx *REGTEMP3
 strncpy_loop:
+	ldx *REGTEMP3
 	ldaa 0,x
 	inx
 	stx *REGTEMP3
@@ -59,7 +58,6 @@ strncpy_loop:
 	beq strncpy_fill
 	inx
 	stx *REGTEMP2
-	ldx *REGTEMP3
 	decb
 	bne strncpy_loop
 	dec REGTEMP4

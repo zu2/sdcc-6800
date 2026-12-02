@@ -73,8 +73,8 @@ _memmove:
 	beq memmove_backward_ready
 	inc REGTEMP4
 memmove_backward_ready:
-	ldx *REGTEMP3
 memmove_backward_loop:
+	ldx *REGTEMP3
 	dex
 	ldaa 0,x
 	stx *REGTEMP3
@@ -82,7 +82,6 @@ memmove_backward_loop:
 	dex
 	staa 0,x
 	stx *REGTEMP2
-	ldx *REGTEMP3
 	decb
 	bne memmove_backward_loop
 	dec REGTEMP4
@@ -93,8 +92,8 @@ memmove_forward:
 	beq memmove_forward_ready
 	inc REGTEMP4
 memmove_forward_ready:
-	ldx *REGTEMP3
 memmove_forward_loop:
+	ldx *REGTEMP3
 	ldaa 0,x
 	inx
 	stx *REGTEMP3
@@ -102,7 +101,6 @@ memmove_forward_loop:
 	staa 0,x
 	inx
 	stx *REGTEMP2
-	ldx *REGTEMP3
 	decb
 	bne memmove_forward_loop
 	dec REGTEMP4
