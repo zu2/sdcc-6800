@@ -53,6 +53,7 @@ SIMIF_STOP =	0x73
 __sdcc_gs_init_startup:
 	lds	#__sdcc_stack_top
 	jsr	___sdcc_external_startup
+	tstb
 	beq	__sdcc_init_data
 	jmp	__sdcc_program_startup
 ;
