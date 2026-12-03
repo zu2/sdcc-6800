@@ -5348,24 +5348,9 @@ genCmpEQorNE (iCode * ic, iCode * ifx)
 /* isLiteralBit - test if lit == 2^n                               */
 /*-----------------------------------------------------------------*/
 static int
-isLiteralBit (unsigned long lit)
+isLiteralBit (unsigned long long lit)
 {
-  unsigned long pw[32] =
-  {
-    1L, 2L, 4L, 8L, 16L, 32L, 64L, 128L,
-    0x100L, 0x200L, 0x400L, 0x800L,
-    0x1000L, 0x2000L, 0x4000L, 0x8000L,
-    0x10000L, 0x20000L, 0x40000L, 0x80000L,
-    0x100000L, 0x200000L, 0x400000L, 0x800000L,
-    0x1000000L, 0x2000000L, 0x4000000L, 0x8000000L,
-    0x10000000L, 0x20000000L, 0x40000000L, 0x80000000L
-  };
-  int idx;
-
-  for (idx = 0; idx < 32; idx++)
-    if (lit == pw[idx])
-      return idx + 1;
-  return 0;
+  return powof2 (lit);
 }
 
 /*-----------------------------------------------------------------*/
@@ -5428,12 +5413,12 @@ genAnd (iCode * ic, iCode * ifx)
         lit &= 0xffffffff;
       else if (size == 8)
         lit &= 0xffffffffffffffff;
-      bitpos = isLiteralBit (lit) - 1;
+      bitpos = isLiteralBit (lit);
     }
 
   if (AOP_TYPE (result) == AOP_CRY && AOP_TYPE (right) == AOP_LIT)
     {
-      if (bitpos >= 0 && (bitpos & 7) == 7 && !IS_AOP_X (AOP (left)))
+      if (bitpos >= 0 && (bitpos & 7) == 7 && (bitpos >> 3) < AOP_SIZE (left) && !IS_AOP_X (AOP (left)))
         {
           setupXForAop (AOP (left));
           rmwWithAop ("tst", AOP (left), bitpos >> 3);
