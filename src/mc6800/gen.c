@@ -1695,8 +1695,7 @@ aopForSym (iCode * ic, symbol * sym, bool result)
   if (IS_FUNC (sym->type))
     {
       sym->aop = aop = newAsmop (AOP_IMMD);
-      aop->aopu.aop_immd = Safe_calloc (1, strlen (sym->rname) + 1);
-      strcpy (aop->aopu.aop_immd, sym->rname);
+      aop->aopu.aop_immd = Safe_strdup (sym->rname);
       aop->size = FARPTRSIZE;
       return aop;
     }
@@ -2189,7 +2188,6 @@ static const char *
 aopGet (asmop * aop, int loffset)
 {
   char *s = buffer;
-  char *rs;
   int offset = aop->size - 1 - loffset;
   int xofs;
 
@@ -2214,9 +2212,7 @@ aopGet (asmop * aop, int loffset)
         }
       else
         sprintf (s, "#%s", aop->aopu.aop_immd);
-      rs = Safe_calloc (1, strlen (s) + 1);
-      strcpy (rs, s);
-      return rs;
+      return Safe_strdup (s);
 
     case AOP_DIR:
     case AOP_EXT:
@@ -2224,9 +2220,7 @@ aopGet (asmop * aop, int loffset)
         sprintf (s, "(%s + %d)", aop->aopu.aop_dir, offset);
       else
         sprintf (s, "%s", aop->aopu.aop_dir);
-      rs = Safe_calloc (1, strlen (s) + 1);
-      strcpy (rs, s);
-      return rs;
+      return Safe_strdup (s);
 
     case AOP_REG:
       return aop->aopu.aop_reg[loffset]->name;
@@ -2241,9 +2235,7 @@ aopGet (asmop * aop, int loffset)
       if (xofs < 0 || xofs > 255)
         werror (E_INTERNAL_ERROR, __FILE__, __LINE__, "stack offset out of range");
       sprintf (s, "%d,x", xofs);
-      rs = Safe_calloc (1, strlen (s) + 1);
-      strcpy (rs, s);
-      return rs;
+      return Safe_strdup (s);
     case AOP_XPTR:
       if (mc6800_reg_x->aop != aop)
         werror (E_INTERNAL_ERROR, __FILE__, __LINE__, "AOP_XPTR without ldx");
@@ -2251,9 +2243,7 @@ aopGet (asmop * aop, int loffset)
       if (xofs < 0 || xofs > 255)
         werror (E_INTERNAL_ERROR, __FILE__, __LINE__, "pointer offset out of range");
       sprintf (s, "%d,x", xofs);
-      rs = Safe_calloc (1, strlen (s) + 1);
-      strcpy (rs, s);
-      return rs;
+      return Safe_strdup (s);
     default:
       break;
     }
