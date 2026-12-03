@@ -7849,8 +7849,7 @@ genPackBitsImmed (operand * result, operand * left, sym_link * etype, operand * 
 
       if (rightaop->type == AOP_LIT)
         {
-          litval = (int) ulFromVal (rightaop->aopu.aop_lit);
-          litval >>= (blen - rlen);
+          litval = byteOfVal (rightaop->aopu.aop_lit, offset);
           litval &= (~mask) & 0xff;
           switchXToAop (&xbases, derefaop);
           loadRegFromAop (reg, derefaop, size - offset - 1);
