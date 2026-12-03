@@ -2847,27 +2847,36 @@ pushbigreturn (iCode *ic, bool regssaved)
 static void
 genCall (iCode * ic)
 {
-  sym_link *dtype;
+  operand *callee = IC_LEFT (ic);
+  const bool pcall = ic->op == PCALL;
+  sym_link *dtype = operandType (callee);
+  if (pcall)
+    dtype = dtype->next;
 
-  D (emitcode (";", "genCall"));
+  D (emitcode (";", pcall ? "genPcall" : "genCall"));
 
   const bool regssaved = ic->regsSaved || saveRegisters (ic);
-
-  dtype = operandType (IC_LEFT (ic));
-
   const bool bigreturn = IS_STRUCT (dtype->next);
 
   if (bigreturn)
     pushbigreturn (ic, regssaved);
 
   if (IS_LITERAL (getSpec (dtype)))
+    emitOp ("jsr", MODE_EXT, "0x%04X", (unsigned int) operandLitValueUll (callee));
+  else if (pcall)
     {
-      emitOp ("jsr", MODE_EXT, "0x%04X", (unsigned int) operandLitValueUll (IC_LEFT (ic)));
+      aopOp (callee, ic, false);
+      asmop *derefaop = aopDerefAop (AOP (callee), 0);
+      derefaop->size = 1;
+      freeAsmop (callee, NULL, ic, true);
+      setupXForAop (derefaop);
+      emitOp_o ("jsr", derefaop, 0);
+      freeAsmop (NULL, derefaop, ic, true);
     }
   else
     {
-      emitOp ("jsr", MODE_EXT, "%s", (OP_SYMBOL (IC_LEFT (ic))->rname[0] ?
-                              OP_SYMBOL (IC_LEFT (ic))->rname : OP_SYMBOL (IC_LEFT (ic))->name));
+      symbol *sym = OP_SYMBOL (callee);
+      emitOp ("jsr", MODE_EXT, "%s", sym->rname[0] ? sym->rname : sym->name);
     }
 
   mc6800_dirtyReg (mc6800_reg_a, true);
@@ -2904,86 +2913,6 @@ genCall (iCode * ic)
   if (ic->parmBytes + bigreturn * 2)
     pullNull (ic->parmBytes + bigreturn * 2);
 
-  if ((ic->regsSaved || regalloc_dry_run) && !IFFUNC_CALLEESAVES (dtype))
-    unsaveRegisters (ic);
-}
-
-/*-----------------------------------------------------------------*/
-/* genPcall - generates a call by pointer statement                */
-/*-----------------------------------------------------------------*/
-static void
-genPcall (iCode * ic)
-{
-  sym_link *dtype;
-  sym_link *etype;
-  asmop *derefaop;
-
-  D (emitcode (";", "genPcall"));
-
-  dtype = operandType (IC_LEFT (ic))->next;
-  etype = getSpec (dtype);
-
-  const bool bigreturn = IS_STRUCT (dtype->next);
-
-  /* if caller saves & we have not saved then */
-  const bool regssaved = ic->regsSaved || saveRegisters (ic);
-
-  if (bigreturn)
-    pushbigreturn (ic, regssaved);
-
-  if (!IS_LITERAL (etype))
-    {
-      aopOp (IC_LEFT (ic), ic, false);
-      derefaop = aopDerefAop (AOP (IC_LEFT (ic)), 0);
-      derefaop->size = 1;
-      freeAsmop (IC_LEFT (ic), NULL, ic, true);
-      setupXForAop (derefaop);
-      emitOp_o ("jsr", derefaop, 0);
-      freeAsmop (NULL, derefaop, ic, true);
-    }
-  else
-    {
-      emitOp ("jsr", MODE_EXT, "0x%04X", (unsigned int) operandLitValueUll (IC_LEFT (ic)));
-    }
-
-  mc6800_dirtyReg (mc6800_reg_a, true);
-  mc6800_dirtyReg (mc6800_reg_b, true);
-  mc6800_dirtyReg (mc6800_reg_x, true);
-
-  /* if we need assign a result value */
-  if (!bigreturn &&
-      ((IS_ITEMP (IC_RESULT (ic)) &&
-       (OP_SYMBOL (IC_RESULT (ic))->nRegs || OP_SYMBOL (IC_RESULT (ic))->spildir)) || IS_TRUE_SYMOP (IC_RESULT (ic))))
-    {
-      if (operandSize (IC_RESULT (ic)) <= 2)
-        {
-          mc6800_useReg (mc6800_reg_b);
-          if (operandSize (IC_RESULT (ic)) > 1)
-            mc6800_useReg (mc6800_reg_a);
-        }
-      aopOp (IC_RESULT (ic), ic, false);
-
-      if (operandSize (IC_RESULT (ic)) <= 2)
-        assignResultValue (IC_RESULT (ic), NULL);
-      else
-        {
-          reg_info *acc = chooseAcc (ic, MC6800MASK_D);
-          int pushedaccs = pushLiveAccs (ic, acc->mask);
-
-          assignResultValue (IC_RESULT (ic), acc);
-          mc6800_freeReg (acc);
-          pullAccs (pushedaccs);
-        }
-
-      freeAsmop (IC_RESULT (ic), NULL, ic, true);
-    }
-
-  /* adjust the stack for parameters if required */
-  if (ic->parmBytes + bigreturn * 2)
-    {
-      pullNull (ic->parmBytes + bigreturn * 2);
-    }
-  /* if we had saved some registers then unsave them */
   if ((ic->regsSaved || regalloc_dry_run) && !IFFUNC_CALLEESAVES (dtype))
     unsaveRegisters (ic);
 }
@@ -9492,11 +9421,8 @@ genmc6800iCode (iCode *ic, bool emitGenerated)
           break;
 
     case CALL:
-      genCall (ic);
-      break;
-
     case PCALL:
-      genPcall (ic);
+      genCall (ic);
       break;
 
     case FUNCTION:
