@@ -2862,7 +2862,7 @@ genCall (iCode * ic)
 
   if (IS_LITERAL (getSpec (dtype)))
     {
-      emitOp ("jsr", MODE_EXT, "0x%04X", (unsigned int) ulFromVal (OP_VALUE (IC_LEFT (ic))));
+      emitOp ("jsr", MODE_EXT, "0x%04X", (unsigned int) operandLitValueUll (IC_LEFT (ic)));
     }
   else
     {
@@ -2943,7 +2943,7 @@ genPcall (iCode * ic)
     }
   else
     {
-      emitOp ("jsr", MODE_EXT, "0x%04X", (unsigned int) ulFromVal (OP_VALUE (IC_LEFT (ic))));
+      emitOp ("jsr", MODE_EXT, "0x%04X", (unsigned int) operandLitValueUll (IC_LEFT (ic)));
     }
 
   mc6800_dirtyReg (mc6800_reg_a, true);
@@ -3446,7 +3446,7 @@ genPlusIncr2 (iCode * ic)
       right = left;
       left = IC_RIGHT (ic);
     }
-  icount = (int) ulFromVal (OP_VALUE (right));
+  icount = (int) operandLitValueUll (right);
 
   aopOp (left, ic, false);
   aopOp (right, ic, false);
@@ -3539,7 +3539,7 @@ genPlusIncrMANY (iCode * ic)
       right = left;
       left = IC_RIGHT (ic);
     }
-  icount = (int) ulFromVal (OP_VALUE (right));
+  icount = (int) operandLitValueUll (right);
   if (icount < 1 || icount > 255)
     return false;
 
@@ -3907,7 +3907,7 @@ genMinusDec2 (iCode *ic, iCode *ifx)
   float cycles;
   symbol *tlbl;
 
-  icount = (int) ulFromVal (OP_VALUE (IC_RIGHT (ic)));
+  icount = (int) operandLitValueUll (IC_RIGHT (ic));
 
   aopOp (IC_LEFT (ic), ic, false);
   aopOp (IC_RIGHT (ic), ic, false);
@@ -4005,7 +4005,7 @@ genMinusDecMANY (iCode * ic)
   float cycles;
   symbol *tlbl[8];
 
-  icount = (int) ulFromVal (OP_VALUE (IC_RIGHT (ic)));
+  icount = (int) operandLitValueUll (IC_RIGHT (ic));
   if (icount < 1 || icount > 255)
     return false;
 
