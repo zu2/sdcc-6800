@@ -1,3 +1,70 @@
+2026-12-03 Christopher Bazley <chris.bazley.wg14@gmail.com>
+
+	* src/SDCCast.c (checkPtrCast): Diagnose implicit far-to-generic
+	pointer conversions when the generic address space does not
+	contain the far address space (bug #4106).
+	(decorateType): Preserve explicit narrowing pointer casts during
+	simplification.
+	* src/SDCCsymt.c (compatibleInnerQualifiers): Check intrinsic
+	address spaces through pointer indirection.
+	* support/valdiag/tests/bug-4106.c: Test direct and indirect
+	conversions, including arrays and permitted cases.
+
+2026-12-03 Christopher Bazley <chris.bazley.wg14@gmail.com>
+
+	* src/SDCCicode.c (ast2iCode): Restore the decorated pointer-to-array
+	  type after generating unary address-of for an array operand.
+	* support/regression/tests/bug-4249.c: Test array address arithmetic,
+	  dereferenced post-increment, the reported comparison, row addresses
+	  and pointer subtraction.
+
+2026-12-03 Gabriele Gorla <gorlik@yahoo.com>
+
+	* src/pic16/gen.c:
+	  Fix bug #4278.
+	* src/pic16/device.c:
+	  Fix bug #4284.
+	* src/pic16/gen.c:
+	  Fix bug #1385.
+	* support/regression/tests/bug-2746.c:
+	  Enable regression for bug #2746.
+	* support/regression/tests/bug-2747.c:
+	  Add regression test for bug #2747.
+	* src/pic16/pcode.c:
+	  Fix bug #2543.
+	* support/regression/cases/Makefile.in:
+	  Fix bug #4296.
+
+2026-12-03 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* support/regression/tests/bitintvararg.c.in:
+	  Enable a test fully for mcs51, where it now passes.
+
+2026-12-02 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* src/hc08/gen.c:
+	  Fix codegen for conditional jumps on the result of binary and with volatile operands.
+
+2026-12-02 Gabriele Gorla <gorlik@yahoo.com>
+
+	* src/hc08/gen.c,
+	  src/mos6502/gen.c:
+	  Merge code from mos6502 and fix bug #4277 for hc08.
+	* src/pic14/device.c,
+	  src/pic14/gen.h,
+	  src/pic14/glue.c,
+	  src/pic14/main.c,
+	  src/pic14/ralloc.c,
+	  src/pic16/gen.c,
+	  src/pic16/gen.h,
+	  src/pic16/main.c,
+	  src/pic16/ralloc.c:
+	  Make PIC14 and PIC16 more similar.
+	* src/pic16/gen.c:
+	  Implement calling a function from a pointer casted from int.
+	* src/pic16/gen.c:
+	  Fix regression failure in bug-2385.
+
 2026-11-29 Christopher Bazley <chris.bazley.wg14@gmail.com>
 
 	* src/SDCCcse.c (isOperandEqualForSet): New adapter
