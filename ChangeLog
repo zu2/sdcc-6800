@@ -1,3 +1,204 @@
+2026-12-06 Christopher Bazley <chris.bazley.wg14@gmail.com>
+
+	* support/valdiag/tests/bug-3358.c:
+	  Test adjustment of an unnamed function parameter declared without
+	  a typedef to the corresponding pointer type (bug #3358).
+
+2026-12-06 Christopher Bazley <chris.bazley.wg14@gmail.com>
+
+	* .version: Bump the compiler version to 4.6.7.
+	* doc/sdccman.lyx: Document removal of the legacy function-pointer
+	  type spelling in 4.6.7.
+	* src/SDCC.y (function_abstract_declarator):
+	  Construct bare abstract function types for typeof and typeof_unqual
+	  (bugs #3916, #3917). Preserve parameter scope and variadic information.
+	  Remove the legacy qualifier-only function-pointer support.
+	* support/regression/tests/typeof.c:
+	  Test function types, qualification, reentrancy and parameter order.
+	* support/regression/tests/bug-716242.c:
+	  Remove the two compile-only cases requiring the legacy syntax.
+	  Explain their removal and refer to bug #3916.
+	* support/valdiag/tests/bug-3916.c:
+	  Test function qualification, variadic types, valid address-space
+	  parameters and malformed parameter types. Limit extension tests
+	  to supported compilers and ports, and C23-only tests to C23 mode.
+	* support/valdiag/tests/_Optional-draft-2026-04-17.c:
+	  Enable affected examples and update diagnostic expectations.
+
+2026-12-06 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* src/pic16/glue.c:
+	  pic16 inline function handling fix for bug #4122, patch by zeynelsagcan.
+	* src/SDCCast.c,
+	  Fix bug #4233, patch by zeynelsagcan.
+	* support/regression/tests/bug-4233.c:
+	  Test for bug #4233.
+
+2026-12-06 Gabriele Gorla <gorlik@yahoo.com>
+
+	* device/include/pic14/stdlib.h,
+	  device/include/pic16/malloc.h,
+	  device/lib/pic14/free.c,
+	  device/lib/pic14/malloc.c,
+	  device/lib/pic14/memmisc.c,
+	  device/lib/pic14/realloc.c,
+	  device/lib/pic16/free.c,
+	  device/lib/pic16/malloc.c,
+	  device/lib/pic16/memmisc.c,
+	  support/regression/tests/malloc.c:
+	  Make PIC malloc follow the standard.
+	* device/lib/mcs51-common/crtxpop.s,
+	  device/lib/mcs51-common/crtxpush.s,
+	  device/lib/mcs51-common/crtxstack.s,
+	  device/lib/mcs51-medium/_mullong.s,
+	  device/lib/mcs51-small-xstack-auto/setjmp.c,
+	  doc/sdccman.lyx:
+	  Fix bug #4321, patch by Matt Mower.
+	* sdas/as8051/i51mch.c,
+	  support/regression/tests/acall_ajmp.c:
+	  Fix bug #4322, patch by Matt Mower.
+	* support/regression/tests/bug-3172.c.in:
+	  Disable test for HuC6280.
+	* device/lib/pic14/calloc.c,
+	  device/lib/pic14/malloc.c,
+	  device/lib/pic14/realloc.c:
+	  Fix pic14 malloc include files.
+
+2026-12-06 Christopher Bazley <chris.bazley.wg14@gmail.com>
+
+	* src/SDCClabel.c (labelIfx): Clear the condition's operand use
+	  when simplifying a hidden jump-to-jump (bug #4316).
+	* src/SDCCgenconstprop.cc (optimizeNarrowOpNet): Remove obsolete
+	  MCS51 model comments from the use lookup assertion.
+	* support/regression/tests/bug-4316.c: Add regression test.
+
+2026-12-06 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* support/regression/Makefile.in:
+	  Kill test-host2 target - it is buggy and apparently unused.
+	* .version,
+	  device/lib/printf_large.c,
+	  doc/sdccman.lyx:
+	  Drop support for %B modifier for formatted I/O functions, since it conflicts with C23 %B specifier that we will want to support in the future.
+	* doc/sdccman.lyx:
+	  Fix bug #4268.
+
+2026-12-05 Gabriele Gorla <gorlik@yahoo.com>
+
+	* device/lib/memset.c,
+	  device/lib/strpbrk.c:
+	  Make PIC16 use shared memset and strpbrk.
+	* device/include/pic16/string.h,
+	  device/include/string.h,
+	  device/lib/memccpy.c,
+	  device/lib/memchr.c,
+	  device/lib/memrchr.c,
+	  device/lib/memset.c,
+	  device/lib/memset_explicit.c,
+	  device/lib/pic16/memccpy.c,
+	  device/lib/pic16/memchr.c,
+	  support/regression/tests/gcc-torture-execute-memchr-1.c:
+	  Make __SDCC_BROKEN_STRING_FUNCTIONS consistent across all ports.
+	* device/include/pic14/stdlib.h,
+	  device/include/pic16/malloc.h,
+	  device/include/pic16/stdlib.h,
+	  device/include/stdlib.h,
+	  device/lib/aligned_alloc.c,
+	  device/lib/calloc.c,
+	  device/lib/free.c,
+	  device/lib/pic16/realloc.c,
+	  device/lib/realloc.c,
+	  support/regression/tests/bug-2855.c,
+	  support/regression/tests/malloc.c:
+	  Add _MALLOC_SPEC qualifier to relevant ports.
+	* device/include/ctype.h:
+	  Remove duplicate lines.
+	* support/regression/MakeList:
+	  Add large return tests to the PIC14 exclusion list.
+	* device/include/pic14/stdlib.h,
+	  device/include/pic16/stdlib.h,
+	  device/include/stdlib.h,
+	  device/lib/__itoa.c,
+	  device/lib/__ltoa.c,
+	  device/lib/pic16/Makefile.in,
+	  device/lib/pic16/vfprintf.c:
+	  Make PIC16 use the shared itoa and ltoa.
+
+2026-12-05 Christopher Bazley <chris.bazley.wg14@gmail.com>
+
+	* src/SDCCicode.c (geniCodeCast): Compare float operands with zero
+	  when converting to _Bool or to a _Bool bit-field (bug #4315).
+	* support/regression/tests/bug-4315.c (testFloatToBool,
+	  testFloatToBitField, testOtherConversions): Test explicit and
+	  implicit conversions, including assignments to bit-fields.
+
+2026-12-05 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* src/SDCCcse.c:
+	  Fix an issue introduced in yesterday's fix for bug #4286.
+	* support/regression/tests/bug-2747.c:
+	  Fully disable a new test for a not-yet-fixed issue.
+
+2026-12-04 Christopher Bazley <chris.bazley.wg14@gmail.com>
+
+	* src/SDCCutil.c (appendStr, copyStrWithEscapeLimit, copyStrTo32):
+	  Share escape decoding between byte and wide strings. Preserve
+	  wide numeric code units without narrowing them to bytes (bug #4226).
+	  (utf_32_from_utf_8): Return a buffer the caller can free directly.
+	  (utf_16_from_utf_32): Preserve numeric surrogate code units.
+	  (copyStr): Retain unrestricted byte decoding for inline assembly.
+	* src/SDCCutil.h: Update the decoder and UTF-8 conversion declarations.
+	* src/SDCCval.c (strVal): Decode wide literals with copyStrTo32. Release
+	  the intermediate buffer after conversion to UTF-16.
+	  (charVal): Free the UTF-8 conversion buffer directly.
+	* support/regression/tests/bug-4226.c: Test wide numeric escapes and
+	  check that byte strings retain their existing behaviour.
+
+2026-12-04 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* src/SDCCcse.c,
+	  support/regression/tests/bug-4286.c:
+	  Fix bug #4286.
+	* src/z80/gen.c,
+	  support/regression/tests/bug-4280.c:
+	  Fix bug #4280.
+	* support/regression/tests/far_rabbit_pointers.c:
+	  Fix a test to account for improved diagnostics on implicit pointer casts.
+	* src/mcs51/ralloc.c,
+	  support/regression/tests/bug-3286.c:
+	  Fix bug #3286, patch from https://github.com/mdmower/sdcc-triage/blob/main/patches/bugs-3286.patch.
+	* src/hc08/gen.c:
+	  Fix codegen for conditional jumps on the result of binary or with volatile operands.
+
+2026-12-04 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* support/regression/tests/bug-4279.c,
+	  support/regression/tests/bug-4280.c,
+	  support/regression/tests/bug-4281.c,
+	  support/regression/tests/bug-4282.c,
+	  support/regression/tests/bug-4283.c,
+	  support/regression/tests/bug-4286.c,
+	  support/regression/tests/bug-4287.c,
+	  support/regression/tests/bug-4288.c,
+	  support/regression/tests/bug-4289.c,
+	  support/regression/tests/bug-4290.c,
+	  support/regression/tests/bug-4291.c,
+	  support/regression/tests/bug-4292.c,
+	  support/regression/tests/bug-4301.c,
+	  support/regression/tests/bug-4302.c,
+	  support/regression/tests/bug-4303.c,
+	  support/regression/tests/bug-4305.c,
+	  support/regression/tests/bug-4306.c,
+	  support/regression/tests/bug-4307.c,
+	  support/regression/tests/bug-4308.c,
+	  support/regression/tests/bug-4309.c,
+	  support/regression/tests/bug-4310.c,
+	  support/regression/tests/bug-4311.c,
+	  support/regression/tests/bug-4312.c,
+	  support/regression/tests/bug-4313.c,
+	  support/regression/tests/bug-4314.c:
+	  Tests (not yet enabled) for recently reported bugs, from patch by Wojciech Dudek.
+
 2026-12-03 Christopher Bazley <chris.bazley.wg14@gmail.com>
 
 	* src/SDCCast.c (checkPtrCast): Diagnose implicit far-to-generic

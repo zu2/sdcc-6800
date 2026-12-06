@@ -33,37 +33,10 @@
  *
  */
 
-
 #ifndef __MALLOC_H__
 #define __MALLOC_H__
 
-
-/* set EMULATION to 1 to enable native Linux malloc emulation layer. This is
- * for debugging purposes only */
- 
-#ifndef EMULATION
-#define EMULATION	0
-#endif
-
-#if EMULATION
-//#define malloc	pic16_malloc
-//#define free	pic16_free
-//#define realloc	pic16_realloc
-//#define calloc	pic16_calloc
-
-//#define lmalloc		pic16_lmalloc
-//#define lfree		pic16_lfree
-//#define lrealloc	pic16_lrealloc
-//#define lcalloc		pic16_lcalloc
-#define _MALLOC_SPEC
-
-#else
-
-#pragma library c
-
-#define _MALLOC_SPEC	__data
-
-#endif
+#include <stdlib.h>
 
 /* when MALLOC_MAX_FIRST is 1, the memory allocator tries to find a block
  * that fits the requested size without merging (initially), if this block
@@ -88,42 +61,18 @@
 typedef union {
   unsigned char datum;
   struct {
-    unsigned count: 7;
-    unsigned alloc: 1;
+    unsigned count: 7;    /* 0: last block, else block size including this header */
+    unsigned alloc: 1;    /* 0: free, 1: allocated */
   } bits;
 } _malloc_rec;
 
 
 /* initialize heap, should be called before any call to malloc/realloc/calloc */
-void _initHeap(unsigned char _MALLOC_SPEC *dHeap, unsigned int heapsize);
-
+void _initHeap(void _MALLOC_SPEC *dHeap, size_t heapsize);
 
 /* start searching for a block of size at least bSize, merge adjacent blocks
  * if necessery */
 _malloc_rec _MALLOC_SPEC *_mergeHeapBlock(_malloc_rec _MALLOC_SPEC *sBlock, unsigned char bSize);
 
+#endif
 
-/* allocate a memory block */
-unsigned char _MALLOC_SPEC *malloc(unsigned char len);
-
-
-/* same as malloc, but clear memory */
-unsigned char _MALLOC_SPEC *calloc(unsigned char len);
-
-
-/* expand or reduce a memory block, if mblock is NULL, then same as malloc */
-unsigned char _MALLOC_SPEC *realloc(unsigned char _MALLOC_SPEC *mblock, unsigned char len);
-
-
-/* free a memory block */
-void free(unsigned char _MALLOC_SPEC *);
-
-
-/* returns the size of all the unallocated memory */
-unsigned int memfree(void);
-
-
-/* return the size of the maximum unallocated memory block */
-unsigned int memfreemax(void);
-
-#endif /* __MALLOC_H__ */

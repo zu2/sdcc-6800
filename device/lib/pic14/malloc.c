@@ -29,9 +29,9 @@
    might be covered by the GNU General Public License.
 -------------------------------------------------------------------------*/
 
-#include <pic14_malloc.h>
+#include <malloc.h>
 
-void __data *malloc (size_t size)
+void _MALLOC_SPEC *malloc (size_t size)
 {
     return _allocateHeap (NULL, size);
 }
