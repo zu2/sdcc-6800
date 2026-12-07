@@ -5024,7 +5024,7 @@ genCmpEQorNE (iCode * ic, iCode * ifx)
       operand *temp = left;
       left = right;
       right = temp;
-      opcode = exchangedCmp (opcode);
+      // opcode = exchangedCmp (opcode);  // EQ_OP and NE_OP are symmetric.
     }
 
   if (IS_AOP_X (AOP (left)) && IS_AOP_D (AOP (right)))
