@@ -4857,14 +4857,6 @@ genCmpMANY (iCode * ic, iCode * ifx, int opcode, int sign)
   aopOp (right, ic, false);
   aopOp (IC_RESULT (ic), ic, true);
 
-  if (AOP_TYPE (left) == AOP_LIT && AOP_TYPE (right) != AOP_LIT)
-    {
-      operand *temp = left;
-      left = right;
-      right = temp;
-      opcode = exchangedCmp (opcode);
-    }
-
   size = max (AOP_SIZE (left), AOP_SIZE (right));
 
   /* These conditions depend on the Z flag bit, but Z is */
