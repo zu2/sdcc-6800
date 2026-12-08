@@ -2,6 +2,7 @@
    malloc.h - dynamic memory allocation header
 
    Copyright (C) 2004, Vangelis Rokas <vrokas AT otenet.gr>
+   Copyright (C) 2019 Gonzalo Pérez de Olaguer Córdoba <salo@gpoc.es>
 
    This library is free software; you can redistribute it and/or modify it
    under the terms of the GNU General Public License as published by the
@@ -26,13 +27,6 @@
    might be covered by the GNU General Public License.
 -------------------------------------------------------------------------*/
 
-/*
- * Structure of memory block header:
- * bit 7 (MSB): allocated flag
- * bits 0-6: pointer to next block (max length: 126)
- *
- */
-
 #ifndef __MALLOC_H__
 #define __MALLOC_H__
 
@@ -52,12 +46,16 @@
 
 #define MAX_BLOCK_SIZE	0x7f		/* 127 bytes */
 #define	MAX_HEAP_SIZE	0x200		/* 512 bytes */
-#define _MAX_HEAP_SIZE	(MAX_HEAP_SIZE-1)
 
 #define ALLOC_FLAG		0x80
 #define HEADER_SIZE		1
 
-/* memory block header, max size 127 bytes, 126 usable */
+/*
+ * Structure of memory block header:
+ * bit 7 (MSB): allocated flag
+ * bits 0-6: pointer to next block (max length: 126)
+ *
+ */
 typedef union {
   unsigned char datum;
   struct {
@@ -66,13 +64,14 @@ typedef union {
   } bits;
 } _malloc_rec;
 
+#define PTR2REC(p)    ((_malloc_rec _MALLOC_SPEC *)((unsigned int)(p) - 1))
+#define REC2PTR(r)    ((void _MALLOC_SPEC *)((unsigned int)(r) + 1))
+#define NEXTREC(r)    ((_malloc_rec _MALLOC_SPEC *)((unsigned int)(r) + (r)->bits.count))
 
-/* initialize heap, should be called before any call to malloc/realloc/calloc */
-void _initHeap(void _MALLOC_SPEC *dHeap, size_t heapsize);
+extern _malloc_rec _MALLOC_SPEC *__sdcc_heap;
 
-/* start searching for a block of size at least bSize, merge adjacent blocks
- * if necessery */
-_malloc_rec _MALLOC_SPEC *_mergeHeapBlock(_malloc_rec _MALLOC_SPEC *sBlock, unsigned char bSize);
+/* (re)allocate the specified block with the specified size */
+void _MALLOC_SPEC *__sdcc_alloc (void _MALLOC_SPEC *ptr, size_t size);
 
 #endif
 

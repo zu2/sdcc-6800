@@ -1,3 +1,104 @@
+2026-12-08 Christopher Bazley <chris.bazley.wg14@gmail.com>
+
+	* src/SDCCsymt.c (prepareDeclarationSymbol): Diagnose incomplete
+	block-scope struct/union objects without linkage before a later
+	tag definition can complete the type (bug #4220).
+	* src/SDCCmem.c (allocLocal): Remove the delayed struct/union
+	check; retain the existing incomplete-array check.
+	* support/valdiag/tests/bug-4220.c: New diagnostic tests for
+	incomplete structs and unions, including valid test cases.
+
+2026-12-08 Lishin <lishin1008@gmail.com>
+
+	* src/hc08/gen.c:
+	  Support struct and union returns larger than 8 bytes on HC08 and S08,
+	  including calls through function pointers (feature request #879).
+	* device/include/inttypes.h,
+	  device/include/stdlib.h,
+	  device/lib/hc08/Makefile.in,
+	  device/lib/imaxdiv.c,
+	  device/lib/lldiv.c,
+	  device/lib/s08/Makefile.in,
+	  device/lib/s08-stack-auto/Makefile.in:
+	  Enable lldiv and imaxdiv on HC08 and S08.
+	* support/regression/MakeList,
+	  support/regression/tests/bug-4158.c,
+	  support/regression/tests/div.c,
+	  support/regression/tests/dynamiccstructret.c.in,
+	  support/regression/tests/funptrsstructreturn.c.in,
+	  support/regression/tests/gcc-torture-execute-struct-ret-1.c,
+	  support/regression/tests/largeoddstruct.c.in,
+	  support/regression/tests/structreturn-large.c,
+	  support/regression/tests/structreturn.c.in:
+	  Enable struct return tests on HC08 and S08. Add coverage for large
+	  returns, including a call with a 16-bit register argument followed
+	  by a 9-byte struct argument.
+
+2026-12-08 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* device/lib/pic16/free.c:
+	  Make pic16 free definition match stdlib.h free declaration to make pic16 lib build.
+	* support/regression/tests/bug-2855.c:
+	  Make test work for host again.
+	* support/regression/tests/bug-4315.c:
+	  Partially disable a test for pdk14, due to lack of memory.
+	* configure.ac,
+	  configure:
+	  Check for needed Boost Interval Container Library at configuration time.
+
+2026-12-07 Gabriele Gorla <gorlik@yahoo.com>
+
+	* device/include/stdlib.h,
+	  device/lib/free.c,
+	  support/regression/tests/bug-2855.c,
+	  support/regression/tests/malloc.c:
+	  Make free() take generic pointers.
+
+2026-12-07 Christopher Bazley <chris.bazley.wg14@gmail.com>
+
+	* src/SDCCicode.c, src/SDCCast.h:
+	  Give structure and union conditional results automatic backing
+	  storage and copy only the selected operand (bug #4131).
+	  Preserve the distinction between aggregate objects and addresses
+	  when generating returns and function arguments.
+	* support/regression/tests/bug-4131.c:
+	  Test returns, assignments, members, arguments, nested conditionals
+	  and side effects with small and larger structures and unions.
+	  Keep one-byte structure return checks on PDK14, PDK15 and MCS51
+	  small; omit the larger aggregates on those targets.
+
+2026-12-07 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* support/regression/tests/bug-4144.c:
+	  Handle compilers with incomplete (_BitInt) C23 support.
+
+2026-12-07 Christopher Bazley <chris.bazley.wg14@gmail.com>
+
+	* support/valdiag/valdiag.py (parseInputfile): Ignore line-comment
+	  examples and DIAG annotations outside a test case.
+	* support/valdiag/tests/bug-4118.c: Add a diagnostic annotation
+	  in a comment before the first test case in an existing file to
+	  verify the fix.
+
+2026-12-07 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* support/regression/tests/asconaead128.c.in,
+	  support/regression/tests/asconhash256.c.in:
+	  Enable Ascon tests for z80, where they now pass.
+
+2026-12-06 Christopher Bazley <chris.bazley.wg14@gmail.com>
+
+	* src/SDCC.y: Diagnose invalid parameter storage classes through typedef
+	  types. Clear the invalid constexpr marker to prevent crashes when the
+	  parameter is used (bug #4118).
+	* support/valdiag/valdiag.py: Support diagnostic-number expectations,
+	  collect multiple diagnostics on one line, and report compiler
+	  segmentation faults as test failures.
+	* support/valdiag/tests/bug-4118.c: Test invalid named, unnamed and
+	  typedef parameters, requiring the parameter storage-class error.
+	* support/regression/tests/bug-4118.c: Test valid parameter values and
+	  local and file-scope constexpr objects.
+
 2026-12-06 Christopher Bazley <chris.bazley.wg14@gmail.com>
 
 	* support/valdiag/tests/bug-3358.c:
@@ -63,6 +164,58 @@
 	  device/lib/pic14/malloc.c,
 	  device/lib/pic14/realloc.c:
 	  Fix pic14 malloc include files.
+	* device/include/pic14/malloc.h,
+	  device/include/pic14/stdlib.h,
+	  device/include/pic16/malloc.h,
+	  device/include/pic16/stdlib.h,
+	  device/lib/Makefile.in:
+	  More PIC malloc cleanups.
+	* device/lib/z80-common/_divuint.s,
+	  device/lib/z80-common/_divuchar.s:
+	  Fix bug #4300.
+	* device/include/math.h,
+	  device/include/stdarg.h,
+	  device/include/stdint.h,
+	  device/include/stdlib.h,
+	  device/include/pic14/math.h,
+	  device/include/pic14/stdarg.h,
+	  device/include/pic14/stdlib.h,
+	  device/include/pic16/stdlib.h,
+	  device/include/pic16/string.h:
+	  Make PIC14 and PIC16 use common headers.
+	* device/include/pic14/malloc.h,
+	  device/include/pic16/malloc.h,
+	  device/lib/pic14/calloc.c,
+	  device/lib/pic14/free.c,
+	  device/lib/pic14/idata.c,
+	  device/lib/pic14/malloc.c,
+	  device/lib/pic14/realloc.c,
+	  device/lib/pic16/Makefile.in,
+	  device/lib/pic16/free.c,
+	  device/lib/pic16/malloc.c,
+	  device/lib/pic16/realloc.c,
+	  support/regression/tests/bug-2855.c,
+	  support/regression/tests/malloc.c:
+	  Unify PIC malloc implementation.
+	* device/lib/pic14/memmisc.c
+	  device/lib/pic16/memmisc.c
+	  device/lib/pic14/heap.c
+	  device/lib/pic16/heap.c
+	  device/lib/pic14/regular/Makefile.in
+	  device/lib/pic14/enhanced/Makefile.in
+	  Rename memmisc.c to heap.c for PIC14 and PIC16.
+	* support/regression/tests/bug-3675.c:
+	  Enable test for ds390.
+	* support/regression/tests/bug-3003.c,
+	  support/regression/tests/bug-3165.c:
+	  Enable tests for PIC.
+	* support/regression/tests/bug-3606.c,
+	  support/regression/tests/memory.c.in:
+	  Enable tests for mos6502.
+	* device/include/math.h:
+	  Fix mos6502 regression.
+	* support/regression/MakeList:
+	  Disable tests due to lack of memory.
 
 2026-12-06 Christopher Bazley <chris.bazley.wg14@gmail.com>
 

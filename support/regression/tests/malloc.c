@@ -14,7 +14,7 @@ _MALLOC_SPEC char heap[100];
 
 void mallocfree(void)
 {
-	char _MALLOC_SPEC *a, *b, *c;
+	char *a, *b, *c;
 	char d[25];
 
 	LOG (("mallocfree()\n"));
@@ -131,13 +131,13 @@ void mallocfree(void)
 void
 testMalloc (void)
 {
-  void _MALLOC_SPEC *p1, *p2, *p3;
-  char _MALLOC_SPEC *p;
+  void *p1, *p2, *p3;
+  char *p;
   unsigned char i;
 
 
 #if defined(__SDCC_pic14) || defined(__SDCC_pic16)
-  _initHeap (heap, sizeof heap);
+  __sdcc_heapinit(heap, sizeof heap);
 #endif
 
 #ifndef PORT_HOST
