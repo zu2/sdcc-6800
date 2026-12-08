@@ -4571,20 +4571,107 @@ genCmp1 (iCode * ic, iCode * ifx, int opcode, int sign)
     }
 }
 
+/* For < and >=, a zero low byte cannot produce a borrow. */
 static void
-genCmp2 (iCode * ic, iCode * ifx, int opcode, int sign)
+genCmp2Literal (unsigned int limit, int sign)
+{
+  if ((limit & 0xffu) == 0)
+    {
+      if (sign && limit == 0)
+        emitOp ("tsta", MODE_INH, "");
+      else
+        emitOp ("cmpa", MODE_IMM, "#0x%02x", limit >> 8);
+      return;
+    }
+  emitOp ("subb", MODE_IMM, "#0x%02x", limit & 0xffu);
+  emitOp ("sbca", MODE_IMM, "#0x%02x", limit >> 8);
+}
+
+static void
+cmp2StackAddr (operand *left, unsigned int limit)
+{
+  if (!IS_AOP_D (AOP (left)))
+    {
+      setupXForAop (AOP (left));
+      loadRegFromAop (mc6800_reg_d, AOP (left), 0);
+    }
+
+  asmop *tmpaop = allocTempAop (2);
+  emitOpw_o ("sts", tmpaop, 0);
+  accopwWithAop ("sub", "sbc", tmpaop);
+  freeTempAop (tmpaop);
+
+  /* A borrow from p - SP also means p < SP + limit. */
+  if (limit)
+    {
+      symbol *done = regalloc_dry_run ? NULL : newiTempLabel (NULL);
+
+      emitBranch ("bcs", done);
+      genCmp2Literal (limit, false);
+      if (!regalloc_dry_run)
+        mc6800_emitLabel (done);
+    }
+
+  mc6800_freeReg (mc6800_reg_d);
+}
+
+static bool
+cmpStlOffsets (operand *left, operand *right, int opcode)
+{
+  int l = AOP (left)->aopu.aop_stk;
+  int r = AOP (right)->aopu.aop_stk;
+
+  switch (opcode)
+    {
+    case '<':
+      return l < r;
+    case '>':
+      return l > r;
+    case LE_OP:
+      return l <= r;
+    default:
+      wassert (opcode == GE_OP);
+      return l >= r;
+    }
+}
+
+static void
+genCmp2Sub (asmop *left, asmop *right, bool dLive, bool useLimit, unsigned int limit, int sign)
+{
+  struct xbases xbases;
+
+  setupXBases (&xbases, left, right, NULL);
+  if (dLive || !IS_AOP_D (left))
+    {
+      if (dLive || !IS_AOP_X (left))
+        switchXToAop (&xbases, left);
+      loadRegFromAop (mc6800_reg_d, left, 0);
+    }
+  if (right->type == AOP_LIT && useLimit)
+    genCmp2Literal (limit, sign);
+  else
+    {
+      switchXToAop (&xbases, right);
+      accopwWithAop ("sub", "sbc", right);
+    }
+  freeXBases (&xbases);
+  if (!dLive)
+    mc6800_freeReg (mc6800_reg_d);
+}
+
+static void
+genCmp2JumpIfTrue (iCode *ic, int opcode, int sign, symbol *if_true)
 {
   operand *left = IC_LEFT (ic);
   operand *right = IC_RIGHT (ic);
-  reg_info *reg;
-  int pushedaccs;
-  struct xbases xbases;
+  int pushedaccs = 0;
+  symbol *if_next;
+  bool cond;
 
-  aopOp (left, ic, false);
-  aopOp (right, ic, false);
-  aopOp (IC_RESULT (ic), ic, true);
+  opcode = negatedCmp (opcode);
 
-  if ((AOP_TYPE (left) == AOP_LIT && AOP_TYPE (right) != AOP_LIT) || AOP_TYPE (right) == AOP_REG)
+  bool stackAddr = AOP_TYPE (left) == AOP_STL || AOP_TYPE (right) == AOP_STL;
+  if (!stackAddr && (AOP_TYPE (right) == AOP_REG || AOP_TYPE (left) == AOP_LIT))
     {
       operand *temp = left;
       left = right;
@@ -4592,26 +4679,117 @@ genCmp2 (iCode * ic, iCode * ifx, int opcode, int sign)
       opcode = exchangedCmp (opcode);
     }
 
-  if (AOP_TYPE (right) == AOP_STL && AOP_TYPE (left) != AOP_STL && AOP_TYPE (left) != AOP_REG && regDead (D_IDX, ic))
+  unsigned int limit = 0;
+  if (!stackAddr && AOP_TYPE (right) == AOP_LIT)
+    {
+      limit = ullFromVal (AOP (right)->aopu.aop_lit) & 0xffffu;
+      if ((opcode == '>' || opcode == LE_OP) && limit != (sign ? 0x7fffu : 0xffffu))
+        {
+          limit = (limit + 1) & 0xffffu;
+          opcode = opcode == '>' ? GE_OP : '<';
+        }
+
+      if (IS_INTEGRAL (operandType (left)) && IS_INTEGRAL (operandType (right))
+          && !isOperandVolatile (left, false) && !isOperandVolatile (right, false)
+          && ((!sign && limit == 0) || opcode == '>' || opcode == LE_OP))
+        {
+          cond = opcode == GE_OP || opcode == LE_OP;
+          goto constant_result;
+        }
+    }
+
+  if (AOP_TYPE (left) == AOP_STL && AOP_TYPE (right) == AOP_STL)
+    {
+      cond = cmpStlOffsets (left, right, opcode);
+      goto constant_result;
+    }
+
+  if (AOP_TYPE (left) == AOP_STL)
     {
       operand *temp = left;
       left = right;
       right = temp;
       opcode = exchangedCmp (opcode);
     }
-  if (regDead (D_IDX, ic) && (opcode == '>' || opcode == LE_OP)
+  if (AOP_TYPE (right) == AOP_STL)
+    {
+      pushedaccs = pushLiveAccs (ic, MC6800MASK_D);
+      unsigned int limit = 1 + _G.stackOfs + AOP (right)->aopu.aop_stk + _G.stackPushes;
+
+      if (opcode == '>' || opcode == LE_OP)
+        {
+          ++limit;
+          opcode = opcode == '>' ? GE_OP : '<';
+        }
+      cmp2StackAddr (left, limit);
+      sign = false;
+      goto branch_on_flags;
+    }
+
+  if ((opcode == '<' || opcode == GE_OP)
       && !isOperandVolatile (left, false) && !isOperandVolatile (right, false))
     {
-      asmop *l = AOP (left), *r = AOP (right);
-      bool exchange = (l->type == AOP_DIR || l->type == AOP_EXT)
-                      && (r->type == AOP_DIR || r->type == AOP_EXT);
+      asmop *lhs = AOP (left);
+      asmop *rhs = AOP (right);
 
-      if (l->type == AOP_SOF && r->type == AOP_SOF)
+      if (rhs->type == AOP_LIT && (limit & 0xffu) == 0)
         {
-          int base = _G.stackOfs + _G.stackPushes;
-          exchange = (regalloc_dry_run && !mc6800_far_frame)
-                     || ((unsigned) (base + l->aopu.aop_stk) < 255
-                         && (unsigned) (base + r->aopu.aop_stk) < 255);
+          if (IS_AOP_D (lhs) || (regDead (A_IDX, ic) && (lhs->type == AOP_DIR || lhs->type == AOP_EXT)))
+            {
+              if (!IS_AOP_D (lhs))
+                {
+                  loadRegFromAop (mc6800_reg_a, lhs, 1);
+                  mc6800_freeReg (mc6800_reg_a);
+                }
+              genCmp2Literal (limit, sign);
+              goto branch_on_flags;
+            }
+        }
+      else if (IS_AOP_D (lhs)
+               && !regDead (A_IDX, ic) && !regDead (B_IDX, ic)
+               && (rhs->type == AOP_LIT || rhs->type == AOP_DIR || rhs->type == AOP_EXT))
+        {
+          if_next = regalloc_dry_run ? NULL : newiTempLabel (NULL);
+          symbol *falseLabel = regalloc_dry_run ? NULL : newiTempLabel (NULL);
+          symbol *lessLabel = opcode == '<' ? if_next : falseLabel;
+          symbol *greaterLabel = opcode == '<' ? falseLabel : if_next;
+
+          if (rhs->type == AOP_LIT)
+            emitOp ("cmpa", MODE_IMM, "#0x%02x", limit >> 8);
+          else
+            accopWithAop ("cmp", mc6800_reg_a, rhs, 1);
+
+          emitBranch (branchInstCmp ('<', sign), lessLabel);
+          emitBranch ("bne", greaterLabel);
+
+          if (rhs->type == AOP_LIT)
+            emitOp ("cmpb", MODE_IMM, "#0x%02x", limit & 0xffu);
+          else
+            accopWithAop ("cmp", mc6800_reg_b, rhs, 0);
+          emitBranch (branchInstCmp (opcode, false), if_next);
+          if (!regalloc_dry_run)
+            mc6800_emitLabel (falseLabel);
+          goto emit_result;
+        }
+    }
+
+  bool dLive = !regDead (D_IDX, ic);
+  if (opcode == '>' || opcode == LE_OP)
+    {
+      bool exchange = dLive;
+      if (!dLive && !isOperandVolatile (left, false) && !isOperandVolatile (right, false))
+        {
+          asmop *l = AOP (left), *r = AOP (right);
+
+          exchange = (l->type == AOP_DIR || l->type == AOP_EXT)
+                     && (r->type == AOP_DIR || r->type == AOP_EXT);
+          if (l->type == AOP_SOF && r->type == AOP_SOF)
+            {
+              int base = _G.stackOfs + _G.stackPushes;
+              exchange = (regalloc_dry_run && !mc6800_far_frame)
+                         || ((unsigned) (base + l->aopu.aop_stk) < 255
+                             && (unsigned) (base + r->aopu.aop_stk) < 255);
+            }
         }
       if (exchange)
         {
@@ -4621,16 +4799,31 @@ genCmp2 (iCode * ic, iCode * ifx, int opcode, int sign)
           opcode = exchangedCmp (opcode);
         }
     }
-  if (!regDead (D_IDX, ic))
-    {
-      if ((opcode == '>') || (opcode == LE_OP))
-        {
-          operand *temp = left;
 
-          left = right;
-          right = temp;
-          opcode = exchangedCmp (opcode);
+  // Put the operand in D on the left.
+  if (!dLive && IS_AOP_D (AOP (right)))
+    {
+      operand *temp = left;
+
+      left = right;
+      right = temp;
+      opcode = exchangedCmp (opcode);
+    }
+  if (!dLive && sign && AOP_TYPE (right) == AOP_LIT && limit == 0
+      && (opcode == '<' || opcode == GE_OP))
+    {
+      if (!IS_AOP_D (AOP (left)))
+        {
+          setupXForAop (AOP (left));
+          loadRegFromAop (mc6800_reg_a, AOP (left), 1);
         }
+      emitOp ("tsta", MODE_INH, "");
+      mc6800_freeReg (mc6800_reg_d);
+      goto branch_on_flags;
+    }
+
+  if (dLive)
+    {
       pushedaccs = pushLiveAccs (ic, MC6800MASK_D);
       if (IS_AOP_D (AOP (right)))
         {
@@ -4641,76 +4834,186 @@ genCmp2 (iCode * ic, iCode * ifx, int opcode, int sign)
           loadRegFromAop (mc6800_reg_d, AOP (left), 0);
           accopwWithAop ("sub", "sbc", tmpaop);
           freeTempAop (tmpaop);
+          goto branch_on_flags;
         }
-      else if (AOP_TYPE (right) == AOP_STL)
-        {
-          asmop *tmpaop = allocTempAop (2);
-          int delta = 1 + _G.stackOfs + AOP (right)->aopu.aop_stk + _G.stackPushes;
-          symbol *tlbl = (regalloc_dry_run || sign) ? NULL : newiTempLabel (NULL);
+    }
 
-          setupXForAop (AOP (left));
-          loadRegFromAop (mc6800_reg_d, AOP (left), 0);
-          // D < SP + delta ?
-          //   D < SP : yes
-          //   else   : D - SP < delta ?
-          emitOpw_o ("sts", tmpaop, 0);
-          accopwWithAop ("sub", "sbc", tmpaop);
-          if (!sign)
-            emitBranch ("bcs", tlbl);
-          emitOp ("subb", MODE_IMM, "#%d", delta & 0xff);
-          emitOp ("sbca", MODE_IMM, "#%d", (delta >> 8) & 0xff);
-          if (tlbl)
-            mc6800_emitLabel (tlbl);
-          freeTempAop (tmpaop);
-        }
-      else
-        {
-          setupXBases (&xbases, AOP (left), AOP (right), NULL);
-          switchXToAop (&xbases, AOP (left));
-          loadRegFromAop (mc6800_reg_d, AOP (left), 0);
-          switchXToAop (&xbases, AOP (right));
-          accopwWithAop ("sub", "sbc", AOP (right));
-          freeXBases (&xbases);
-        }
-      freeAsmop (right, NULL, ic, false);
-      freeAsmop (left, NULL, ic, false);
-      if (ifx)
-        {
-          symbol *tlbl = (regalloc_dry_run ? 0 : newiTempLabel (NULL));
+  genCmp2Sub (AOP (left), AOP (right), dLive, opcode == '<' || opcode == GE_OP, limit, sign);
 
-          pullAccs (pushedaccs);
-          freeAsmop (IC_RESULT (ic), NULL, ic, true);
-          emitBranch (branchInstCmp (opcode, sign), tlbl);
-          emitBranch ("jmp", IC_TRUE (ifx) ? IC_TRUE (ifx) : IC_FALSE (ifx));
-          if (!regalloc_dry_run)
-            mc6800_emitLabel (tlbl);
-          ifx->generated = 1;
-        }
-      else
-        {
-          symbol *tlbl1 = (regalloc_dry_run ? 0 : newiTempLabel (NULL));
-          symbol *tlbl2 = (regalloc_dry_run ? 0 : newiTempLabel (NULL));
+branch_on_flags:
+  if_next = regalloc_dry_run ? NULL : newiTempLabel (NULL);
+  pullAccs (pushedaccs);
 
-          emitBranch (branchInstCmp (opcode, sign), tlbl1);
-          loadRegFromConst (mc6800_reg_b, 0);
-          emitBranch ("bra", tlbl2);
-          if (!regalloc_dry_run)
-            mc6800_emitLabel (tlbl1);
-          mc6800_dirtyReg (mc6800_reg_b, false);
-          loadRegFromConst (mc6800_reg_b, 1);
-          if (!regalloc_dry_run)
-            mc6800_emitLabel (tlbl2);
-          mc6800_dirtyReg (mc6800_reg_b, false);
-          setupXForAop (AOP (IC_RESULT (ic)));
-          storeRegToFullAop (mc6800_reg_b, AOP (IC_RESULT (ic)), false);
-          pullAccs (pushedaccs);
-          freeAsmop (IC_RESULT (ic), NULL, ic, true);
+  if (opcode == '>' || opcode == LE_OP)
+    {
+      symbol *falseLabel = regalloc_dry_run ? NULL : newiTempLabel (NULL);
+      bool greater = opcode == '>';
+
+      emitBranch (branchInstCmp ('<', sign), greater ? falseLabel : if_next);
+      emitBranch (branchInstCmp ('>', sign), greater ? if_next : falseLabel);
+      emitOp ("tstb", MODE_INH, "");
+      emitBranch (greater ? "bne" : "beq", if_next);
+      if (!regalloc_dry_run)
+        mc6800_emitLabel (falseLabel);
+    }
+  else
+    emitBranch (branchInstCmp (opcode, sign), if_next);
+
+emit_result:
+  emitBranch ("jmp", if_true);
+  if (!regalloc_dry_run)
+    mc6800_emitLabel (if_next);
+  return;
+
+constant_result:
+  if (!cond)
+    emitBranch ("jmp", if_true);
+}
+
+static void
+genCmp2Value (iCode *ic, int opcode, int sign)
+{
+  operand *left = IC_LEFT (ic);
+  operand *right = IC_RIGHT (ic);
+  operand *result = IC_RESULT (ic);
+  reg_info *acc = mc6800_reg_b;
+  int pushedaccs = 0;
+  symbol *if_true;
+  bool cond;
+
+  bool stackAddr = AOP_TYPE (left) == AOP_STL || AOP_TYPE (right) == AOP_STL;
+  if (!stackAddr && (AOP_TYPE (right) == AOP_REG || AOP_TYPE (left) == AOP_LIT))
+    {
+      operand *temp = left;
+      left = right;
+      right = temp;
+      opcode = exchangedCmp (opcode);
+    }
+
+  unsigned int limit = 0;
+  if (!stackAddr && AOP_TYPE (right) == AOP_LIT)
+    {
+      limit = ullFromVal (AOP (right)->aopu.aop_lit) & 0xffffu;
+      if ((opcode == '>' || opcode == LE_OP) && limit != (sign ? 0x7fffu : 0xffffu))
+        {
+          limit = (limit + 1) & 0xffffu;
+          opcode = opcode == '>' ? GE_OP : '<';
         }
-      return;
+
+      if (IS_INTEGRAL (operandType (left)) && IS_INTEGRAL (operandType (right))
+          && !isOperandVolatile (left, false) && !isOperandVolatile (right, false)
+          && ((!sign && limit == 0) || opcode == '>' || opcode == LE_OP))
+        {
+          cond = opcode == GE_OP || opcode == LE_OP;
+          goto constant_result;
+        }
+    }
+
+  if (AOP_TYPE (left) == AOP_STL && AOP_TYPE (right) == AOP_STL)
+    {
+      cond = cmpStlOffsets (left, right, opcode);
+      goto constant_result;
+    }
+
+  if (AOP_TYPE (left) == AOP_STL)
+    {
+      operand *temp = left;
+      left = right;
+      right = temp;
+      opcode = exchangedCmp (opcode);
+    }
+  if (AOP_TYPE (right) == AOP_STL)
+    {
+      pushedaccs = pushLiveAccs (ic, MC6800MASK_D);
+      unsigned int limit = 1 + _G.stackOfs + AOP (right)->aopu.aop_stk + _G.stackPushes;
+
+      if (opcode == '>' || opcode == LE_OP)
+        {
+          ++limit;
+          opcode = opcode == '>' ? GE_OP : '<';
+        }
+      cmp2StackAddr (left, limit);
+      goto carry_value;
+    }
+
+  if ((opcode == '<' || opcode == GE_OP)
+      && !isOperandVolatile (left, false) && !isOperandVolatile (right, false))
+    {
+      asmop *lhs = AOP (left);
+      asmop *rhs = AOP (right);
+
+      if (rhs->type == AOP_LIT && (limit & 0xffu) == 0)
+        {
+          if (IS_AOP_D (lhs) || (regDead (A_IDX, ic) && (lhs->type == AOP_DIR || lhs->type == AOP_EXT)))
+            {
+              if (!IS_AOP_D (lhs))
+                {
+                  loadRegFromAop (mc6800_reg_a, lhs, 1);
+                  mc6800_freeReg (mc6800_reg_a);
+                }
+              pushedaccs = pushLiveAccs (ic, MC6800MASK_B);
+              genCmp2Literal (limit, sign);
+              goto branch_on_flags;
+            }
+        }
+      else if (optimize.codeSpeed && IS_AOP_D (lhs)
+               && !regDead (A_IDX, ic) && !regDead (B_IDX, ic)
+               && (rhs->type == AOP_LIT || rhs->type == AOP_DIR || rhs->type == AOP_EXT))
+        {
+          pushedaccs = pushLiveAccs (ic, MC6800MASK_B);
+          if_true = regalloc_dry_run ? NULL : newiTempLabel (NULL);
+          symbol *falseLabel = regalloc_dry_run ? NULL : newiTempLabel (NULL);
+          symbol *lessLabel = opcode == '<' ? if_true : falseLabel;
+          symbol *greaterLabel = opcode == '<' ? falseLabel : if_true;
+
+          if (rhs->type == AOP_LIT)
+            emitOp ("cmpa", MODE_IMM, "#0x%02x", limit >> 8);
+          else
+            accopWithAop ("cmp", mc6800_reg_a, rhs, 1);
+
+          emitBranch (branchInstCmp ('<', sign), lessLabel);
+          emitBranch ("bne", greaterLabel);
+
+          if (rhs->type == AOP_LIT)
+            emitOp ("cmpb", MODE_IMM, "#0x%02x", limit & 0xffu);
+          else
+            accopWithAop ("cmp", mc6800_reg_b, rhs, 0);
+          emitBranch (branchInstCmp (opcode, false), if_true);
+          if (!regalloc_dry_run)
+            mc6800_emitLabel (falseLabel);
+          goto value_from_branches;
+        }
+    }
+
+  bool dLive = !regDead (D_IDX, ic);
+  if (opcode == '>' || opcode == LE_OP)
+    {
+      bool exchange = dLive;
+      if (!dLive && !isOperandVolatile (left, false) && !isOperandVolatile (right, false))
+        {
+          asmop *l = AOP (left), *r = AOP (right);
+
+          exchange = (l->type == AOP_DIR || l->type == AOP_EXT)
+                     && (r->type == AOP_DIR || r->type == AOP_EXT);
+          if (l->type == AOP_SOF && r->type == AOP_SOF)
+            {
+              int base = _G.stackOfs + _G.stackPushes;
+              exchange = (regalloc_dry_run && !mc6800_far_frame)
+                         || ((unsigned) (base + l->aopu.aop_stk) < 255
+                             && (unsigned) (base + r->aopu.aop_stk) < 255);
+            }
+        }
+      if (exchange)
+        {
+          operand *temp = left;
+          left = right;
+          right = temp;
+          opcode = exchangedCmp (opcode);
+        }
     }
 
   // Put the operand in D on the left.
-  if (IS_AOP_D (AOP (right)))
+  if (!dLive && IS_AOP_D (AOP (right)))
     {
       operand *temp = left;
 
@@ -4718,7 +5021,7 @@ genCmp2 (iCode * ic, iCode * ifx, int opcode, int sign)
       right = temp;
       opcode = exchangedCmp (opcode);
     }
-  if (sign && AOP_TYPE (right) == AOP_LIT && aopIsLitVal (AOP (right), 0, 2, 0)
+  if (!dLive && sign && AOP_TYPE (right) == AOP_LIT && limit == 0
       && (opcode == '<' || opcode == GE_OP))
     {
       if (!IS_AOP_D (AOP (left)))
@@ -4727,116 +5030,114 @@ genCmp2 (iCode * ic, iCode * ifx, int opcode, int sign)
           loadRegFromAop (mc6800_reg_a, AOP (left), 1);
         }
       emitOp ("tsta", MODE_INH, "");
+      mc6800_freeReg (mc6800_reg_d);
+      goto branch_on_flags;
+    }
+
+  if (dLive)
+    {
+      pushedaccs = pushLiveAccs (ic, MC6800MASK_D);
+      if (IS_AOP_D (AOP (right)))
+        {
+          asmop *tmpaop = allocTempAop (2);
+
+          storeRegToAop (mc6800_reg_d, tmpaop, 0);
+          setupXForAop (AOP (left));
+          loadRegFromAop (mc6800_reg_d, AOP (left), 0);
+          accopwWithAop ("sub", "sbc", tmpaop);
+          freeTempAop (tmpaop);
+          goto branch_on_flags;
+        }
+    }
+
+  genCmp2Sub (AOP (left), AOP (right), dLive, opcode == '<' || opcode == GE_OP, limit, sign);
+
+branch_on_flags:
+  if (!sign && (opcode == '<' || opcode == GE_OP))
+    goto carry_value;
+
+  if_true = regalloc_dry_run ? NULL : newiTempLabel (NULL);
+  if (opcode == '>' || opcode == LE_OP)
+    {
+      symbol *falseLabel = regalloc_dry_run ? NULL : newiTempLabel (NULL);
+      bool greater = opcode == '>';
+
+      emitBranch (branchInstCmp ('<', sign), greater ? falseLabel : if_true);
+      emitBranch (branchInstCmp ('>', sign), greater ? if_true : falseLabel);
+      emitOp ("tstb", MODE_INH, "");
+      emitBranch (greater ? "bne" : "beq", if_true);
+      if (!regalloc_dry_run)
+        mc6800_emitLabel (falseLabel);
+    }
+  else
+    emitBranch (branchInstCmp (opcode, sign), if_true);
+
+value_from_branches:
+  {
+    symbol *end = regalloc_dry_run ? NULL : newiTempLabel (NULL);
+
+    loadRegFromConst (acc, 0);
+    emitBranch ("bra", end);
+    if (!regalloc_dry_run)
+      mc6800_emitLabel (if_true);
+    mc6800_dirtyReg (acc, false);
+    loadRegFromConst (acc, 1);
+    if (!regalloc_dry_run)
+      mc6800_emitLabel (end);
+    goto store_value;
+  }
+
+carry_value:
+  if (opcode == '<')
+    {
+      emitOp ("ldab", MODE_IMM, "#0x00");
+      emitOp ("rolb", MODE_INH, "");
     }
   else
     {
-      setupXBases (&xbases, AOP (left), AOP (right), NULL);
-      if (!IS_AOP_D (AOP (left)))
-        {
-          if (IS_AOP_X (AOP (left)))
-            loadRegFromAop (mc6800_reg_d, AOP (left), 0);
-          else
-            {
-              switchXToAop (&xbases, AOP (left));
-              loadRegFromAop (mc6800_reg_d, AOP (left), 0);
-            }
-        }
-      if (AOP_TYPE (right) == AOP_LIT && ((opcode == '>') || (opcode == LE_OP))
-          && !aopIsLitVal (AOP (right), 0, 2, sign ? 0x7fff : 0xffff))
-        {
-          unsigned int lim = (unsigned int) ((ullFromVal (AOP (right)->aopu.aop_lit) & 0xffffull) + 1);
-
-          emitOp ("subb", MODE_IMM, "#0x%02x", lim & 0xff);
-          emitOp ("sbca", MODE_IMM, "#0x%02x", (lim >> 8) & 0xff);
-          opcode = (opcode == '>') ? GE_OP : '<';
-        }
-      else if (AOP_TYPE (right) == AOP_STL)
-        {
-          asmop *tmpaop = allocTempAop (2);
-          int delta = 1 + _G.stackOfs + AOP (right)->aopu.aop_stk + _G.stackPushes;
-          symbol *tlbl = (regalloc_dry_run || sign) ? NULL : newiTempLabel (NULL);
-
-          // D < SP + delta ?
-          //   D < SP : yes
-          //   else   : D - SP < delta ?
-          emitOpw_o ("sts", tmpaop, 0);
-          accopwWithAop ("sub", "sbc", tmpaop);
-          if (!sign)
-            emitBranch ("bcs", tlbl);
-          emitOp ("subb", MODE_IMM, "#%d", delta & 0xff);
-          emitOp ("sbca", MODE_IMM, "#%d", (delta >> 8) & 0xff);
-          if (tlbl)
-            mc6800_emitLabel (tlbl);
-          freeTempAop (tmpaop);
-        }
-      else
-        {
-          switchXToAop (&xbases, AOP (right));
-          accopwWithAop ("sub", "sbc", AOP (right));
-        }
-      freeXBases (&xbases);
+      emitOp ("ldab", MODE_IMM, "#0x01");
+      emitOp ("sbcb", MODE_IMM, "#0x00");
     }
-  mc6800_freeReg (mc6800_reg_d);
-  reg = mc6800_reg_b;
-  freeAsmop (right, NULL, ic, false);
-  freeAsmop (left, NULL, ic, false);
+  goto store_value;
+
+constant_result:
+  acc = chooseAcc (ic, MC6800MASK_D);
+  if (IS_AOP_B (AOP (result)))
+    acc = mc6800_reg_b;
+  pushedaccs = pushLiveAccs (ic, acc->mask);
+  loadRegFromConst (acc, cond);
+
+store_value:
+  mc6800_dirtyReg (acc, false);
+  setupXForAop (AOP (result));
+  storeRegToFullAop (acc, AOP (result), false);
+  pullAccs (pushedaccs);
+}
+
+static void
+genCmp2 (iCode *ic, iCode *ifx, int opcode, int sign)
+{
+  operand *left = IC_LEFT (ic);
+  operand *right = IC_RIGHT (ic);
+  operand *result = IC_RESULT (ic);
+  aopOp (left, ic, false);
+  aopOp (right, ic, false);
+  aopOp (result, ic, true);
 
   if (ifx)
     {
-      symbol *tlbl = (regalloc_dry_run ? 0 : newiTempLabel (NULL));
-      symbol *jlbl = IC_TRUE (ifx) ? IC_TRUE (ifx) : IC_FALSE (ifx);
-
-      freeAsmop (IC_RESULT (ic), NULL, ic, true);
-      if ((opcode == '>') || (opcode == LE_OP))
-        {
-          symbol *tlbl2 = (regalloc_dry_run ? 0 : newiTempLabel (NULL));
-
-          emitBranch (branchInstCmp ('<', sign), (opcode == '>') ? tlbl2 : tlbl);
-          emitBranch (branchInstCmp ('>', sign), (opcode == '>') ? tlbl : tlbl2);
-          emitOp ("tstb", MODE_INH, "");
-          emitBranch ((opcode == '>') ? "bne" : "beq", tlbl);
-          if (!regalloc_dry_run)
-            mc6800_emitLabel (tlbl2);
-        }
+      if (IC_TRUE (ifx))
+        genCmp2JumpIfTrue (ic, opcode, sign, IC_TRUE (ifx));
       else
-        emitBranch (branchInstCmp (opcode, sign), tlbl);
-      emitBranch ("jmp", jlbl);
-      if (!regalloc_dry_run)
-        mc6800_emitLabel (tlbl);
-
+        genCmp2JumpIfTrue (ic, negatedCmp (opcode), sign, IC_FALSE (ifx));
       ifx->generated = 1;
     }
   else
-    {
-      symbol *tlbl1 = (regalloc_dry_run ? 0 : newiTempLabel (NULL));
-      symbol *tlbl2 = (regalloc_dry_run ? 0 : newiTempLabel (NULL));
+    genCmp2Value (ic, opcode, sign);
 
-      if ((opcode == '>') || (opcode == LE_OP))
-        {
-          symbol *tlbl3 = (regalloc_dry_run ? 0 : newiTempLabel (NULL));
-
-          emitBranch (branchInstCmp ('<', sign), (opcode == '>') ? tlbl3 : tlbl1);
-          emitBranch (branchInstCmp ('>', sign), (opcode == '>') ? tlbl1 : tlbl3);
-          emitOp ("tstb", MODE_INH, "");
-          emitBranch ((opcode == '>') ? "bne" : "beq", tlbl1);
-          if (!regalloc_dry_run)
-            mc6800_emitLabel (tlbl3);
-        }
-      else
-        emitBranch (branchInstCmp (opcode, sign), tlbl1);
-      loadRegFromConst (reg, 0);
-      emitBranch ("bra", tlbl2);
-      if (!regalloc_dry_run)
-        mc6800_emitLabel (tlbl1);
-      mc6800_dirtyReg (reg, false);
-      loadRegFromConst (reg, 1);
-      if (!regalloc_dry_run)
-        mc6800_emitLabel (tlbl2);
-      mc6800_dirtyReg (reg, false);
-      setupXForAop (AOP (IC_RESULT (ic)));
-      storeRegToFullAop (reg, AOP (IC_RESULT (ic)), false);
-      freeAsmop (IC_RESULT (ic), NULL, ic, true);
-    }
+  freeAsmop (IC_RIGHT (ic), NULL, ic, false);
+  freeAsmop (IC_LEFT (ic), NULL, ic, false);
+  freeAsmop (result, NULL, ic, true);
 }
 
 static void
@@ -4966,10 +5267,10 @@ genCmp (iCode * ic, iCode * ifx)
       sign = !(SPEC_USIGN (getSpec (operandType (IC_LEFT (ic)))) | SPEC_USIGN (getSpec (operandType (IC_RIGHT (ic)))));
     }
 
-  if (ifx && IC_TRUE (ifx))
-    opcode = negatedCmp (opcode);
-
   size = max (getSize (operandType (IC_LEFT (ic))), getSize (operandType (IC_RIGHT (ic))));
+
+  if (size != 2 && ifx && IC_TRUE (ifx))
+    opcode = negatedCmp (opcode);
 
   if (size == 1)
     genCmp1 (ic, ifx, opcode, sign);
