@@ -705,29 +705,37 @@ aopName (asmop * aop)
 #endif
 
 static void
+loadDFromX (void)
+{
+  const char *tmp = allocTemp ();
+
+  emitOp ("stx", MODE_DIR, "*%s", tmp);
+  emitOp ("ldab", MODE_DIR, "*%s+1", tmp);
+  emitOp ("ldaa", MODE_DIR, "*%s", tmp);
+  freeTemp (tmp);
+  mc6800_useReg (mc6800_reg_d);
+}
+
+static void
 loadDFromStl (asmop *aop)
 {
-  asmop *tmpaop = allocTempAop (2);
   int stackOffset = _G.stackOfs + aop->aopu.aop_stk;
 
   if (mc6800_reg_x->aop == &tsxaop && mc6800_reg_x->xStackBase == stackOffset)
     {
-      emitOpw_o ("stx", tmpaop, 0);
-      accopWithAop ("lda", mc6800_reg_b, tmpaop, 0);
-      accopWithAop ("lda", mc6800_reg_a, tmpaop, 1);
+      loadDFromX ();
+      return;
     }
-  else
-    {
-      int delta = 1 + stackOffset + _G.stackPushes;
 
-      emitOpw_o ("sts", tmpaop, 0);
-      accopWithAop ("lda", mc6800_reg_b, tmpaop, 0);
-      emitOpWithAcc ("add", mc6800_reg_b, MODE_IMM, "#%d", delta & 0xff);
-      accopWithAop ("lda", mc6800_reg_a, tmpaop, 1);
-      emitOpWithAcc ("adc", mc6800_reg_a, MODE_IMM, "#%d", (delta >> 8) & 0xff);
-    }
+  int delta = 1 + stackOffset + _G.stackPushes;
+  asmop *tmpaop = allocTempAop (2);
+
+  emitOpw_o ("sts", tmpaop, 0);
+  accopWithAop ("lda", mc6800_reg_b, tmpaop, 0);
+  emitOpWithAcc ("add", mc6800_reg_b, MODE_IMM, "#%d", delta & 0xff);
+  accopWithAop ("lda", mc6800_reg_a, tmpaop, 1);
+  emitOpWithAcc ("adc", mc6800_reg_a, MODE_IMM, "#%d", (delta >> 8) & 0xff);
   freeTempAop (tmpaop);
-  mc6800_dirtyReg (mc6800_reg_d, false);
   mc6800_useReg (mc6800_reg_d);
 }
 
@@ -831,12 +839,8 @@ loadRegFromAop (reg_info * reg, asmop * aop, int loffset)
         break;
       if (IS_AOP_X (aop))
         {
-          asmop *tmpaop = allocTempAop (2);
-
-          storeRegToAop (mc6800_reg_x, tmpaop, 0);
-          loadRegFromAop (reg, tmpaop, 0);
-          freeTempAop (tmpaop);
-          break;
+          loadDFromX ();
+          return;
         }
       loadRegFromAop (mc6800_reg_b, aop, loffset);
       loadRegFromAop (mc6800_reg_a, aop, loffset + 1);
@@ -921,11 +925,7 @@ storeRegToAop (reg_info *reg, asmop * aop, int loffset)
         break;
       if ((aop->type == AOP_REG) && IS_AOP_D (aop) && loffset == 0)
         {
-          asmop *tmpaop = allocTempAop (2);
-
-          storeRegToAop (reg, tmpaop, 0);
-          loadRegFromAop (mc6800_reg_d, tmpaop, 0);
-          freeTempAop (tmpaop);
+          loadDFromX ();
           break;
         }
       if ((aop->type == AOP_REG) && (loffset < aop->size)
