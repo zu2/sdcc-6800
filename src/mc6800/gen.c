@@ -3197,7 +3197,47 @@ genEndFunction (iCode * ic)
     }
 }
 
-static void genDataPointerStore (asmop *derefaop, asmop *right, const iCode *ic);
+/* Pass the source in REGTEMP2, destination in X and byte count in D. */
+static void
+genStructReturn (iCode *ic, unsigned int size)
+{
+  operand *left = IC_LEFT (ic);
+  asmop *source = AOP (left);
+  wassertl (_G.tempOfs == 0, "structure copy needs free REGTEMP slots");
+  asmop *srcptr = allocTempAop (2);
+
+  if (source->type == AOP_SOF)
+    {
+      asmop *address = newAsmop (AOP_STL);
+      address->size = 2;
+      address->aopu.aop_stk = source->aopu.aop_stk;
+      loadXFromStl (ic, address);
+      freeAsmop (NULL, address, ic, true);
+    }
+  else
+    {
+      wassertl (source->type == AOP_DIR || source->type == AOP_EXT, "structure return source has no address");
+      loadRegFromImm (mc6800_reg_x, source->aopu.aop_dir);
+    }
+
+  storeRegToAop (mc6800_reg_x, srcptr, 0);
+  mc6800_freeReg (mc6800_reg_x);
+
+  asmop *retaddr = newAsmop (AOP_SOF);
+  retaddr->size = 2;
+  retaddr->aopu.aop_stk = 2;
+  setupXForAop (retaddr);
+  loadRegFromAop (mc6800_reg_x, retaddr, 0);
+  freeAsmop (NULL, retaddr, ic, true);
+  loadRegFromConst (mc6800_reg_d, size);
+
+  wassertl (_G.tempOfs == 1, "structure copy overlaps live REGTEMP slots");
+  emitOp ("jsr", MODE_EXT, "___mc6800_copy_struct");
+  freeTempAop (srcptr);
+  mc6800_dirtyReg (mc6800_reg_a, true);
+  mc6800_dirtyReg (mc6800_reg_b, true);
+  mc6800_dirtyReg (mc6800_reg_x, true);
+}
 
 /*-----------------------------------------------------------------*/
 /* genRet - generate code for return statement                     */
@@ -3222,26 +3262,13 @@ genRet (iCode * ic)
   aopOp (IC_LEFT (ic), ic, false);
   size = AOP_SIZE (IC_LEFT (ic));
 
-  if (IS_STRUCT (operandType (IC_LEFT (ic))))
+  if (IS_STRUCT (currFunc->type->next))
     {
-      asmop *retaop = newAsmop (AOP_SOF);
-      asmop *retptr = allocTempAop (2);
-      asmop *derefaop;
-
-      retaop->size = 2;
-      retaop->aopu.aop_stk = 2;
-      setupXForAop (retaop);
-      loadRegFromAop (mc6800_reg_x, retaop, 0);
-      freeAsmop (NULL, retaop, ic, true);
-      storeRegToAop (mc6800_reg_x, retptr, 0);
-      mc6800_freeReg (mc6800_reg_x);
-
-      derefaop = aopDerefAop (retptr, 0);
-      derefaop->size = size;
-      genDataPointerStore (derefaop, AOP (IC_LEFT (ic)), ic);
-
-      freeAsmop (NULL, derefaop, ic, true);
-      freeTempAop (retptr);
+      unsigned int structSize = getSize (currFunc->type->next);
+      if (structSize && IS_STRUCT (operandType (IC_LEFT (ic))))
+        genStructReturn (ic, structSize);
+      else if (structSize && !regalloc_dry_run)
+        werror (E_NOT_ALLOWED, "returning a structure through a pointer on MC6800");
       freeAsmop (IC_LEFT (ic), NULL, ic, true);
       goto jumpret;
     }

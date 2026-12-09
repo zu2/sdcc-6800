@@ -22,6 +22,7 @@ PORT_SDCC = $(filter-out _divmixchar _divschar _divuchar _modmixchar _modschar _
   $(COMMON_SDCC_LL) \
   $(COMMON_SDCC_LL_SHIFT) \
   __sdcc_regs \
+  _mc6800_copy_struct \
   _divmodchar \
   _divmodint \
   _divmodlong \
