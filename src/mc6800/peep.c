@@ -220,7 +220,7 @@ scan4op (lineNode **pl, const char *what, lineNode **plCond)
     {
       if (!(*pl)->line || (*pl)->isDebug || (*pl)->isComment || (*pl)->isLabel)
         continue;
-      if ((*pl)->isInline)
+      if ((*pl)->isInline || !opcodeOfLine (*pl))
         return S4O_ABORT;
       if ((*pl)->visited)
         return S4O_VISITED;
