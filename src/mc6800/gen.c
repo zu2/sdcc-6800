@@ -708,13 +708,24 @@ static void
 loadDFromStl (asmop *aop)
 {
   asmop *tmpaop = allocTempAop (2);
-  int delta = 1 + _G.stackOfs + aop->aopu.aop_stk + _G.stackPushes;
+  int stackOffset = _G.stackOfs + aop->aopu.aop_stk;
 
-  emitOpw_o ("sts", tmpaop, 0);
-  accopWithAop ("lda", mc6800_reg_b, tmpaop, 0);
-  emitOpWithAcc ("add", mc6800_reg_b, MODE_IMM, "#%d", delta & 0xff);
-  accopWithAop ("lda", mc6800_reg_a, tmpaop, 1);
-  emitOpWithAcc ("adc", mc6800_reg_a, MODE_IMM, "#%d", (delta >> 8) & 0xff);
+  if (mc6800_reg_x->aop == &tsxaop && mc6800_reg_x->xStackBase == stackOffset)
+    {
+      emitOpw_o ("stx", tmpaop, 0);
+      accopWithAop ("lda", mc6800_reg_b, tmpaop, 0);
+      accopWithAop ("lda", mc6800_reg_a, tmpaop, 1);
+    }
+  else
+    {
+      int delta = 1 + stackOffset + _G.stackPushes;
+
+      emitOpw_o ("sts", tmpaop, 0);
+      accopWithAop ("lda", mc6800_reg_b, tmpaop, 0);
+      emitOpWithAcc ("add", mc6800_reg_b, MODE_IMM, "#%d", delta & 0xff);
+      accopWithAop ("lda", mc6800_reg_a, tmpaop, 1);
+      emitOpWithAcc ("adc", mc6800_reg_a, MODE_IMM, "#%d", (delta >> 8) & 0xff);
+    }
   freeTempAop (tmpaop);
   mc6800_dirtyReg (mc6800_reg_d, false);
   mc6800_useReg (mc6800_reg_d);
