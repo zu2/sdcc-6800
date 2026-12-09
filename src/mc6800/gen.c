@@ -6767,66 +6767,10 @@ AccRsh (reg_info *reg, int shCount, bool sign)
 
 
 /*-----------------------------------------------------------------*/
-/* genlshOne - left shift a one byte quantity by known count       */
+/* genLeftShift2 - left shift two bytes by known amount != 0    */
 /*-----------------------------------------------------------------*/
 static void
-genlshOne (operand * result, operand * left, int shCount)
-{
-  sym_link *resulttype = operandType (result);
-  unsigned bytemask = (IS_BITINT (resulttype) && SPEC_USIGN (resulttype) && (SPEC_BITINTWIDTH (resulttype) % 8)) ?
-    (0xff >> (8 - SPEC_BITINTWIDTH (resulttype) % 8)) : 0xff;
-  bool needpull;
-  reg_info *reg;
-
-  D (emitcode (";     genlshOne", ""));
-
-  if (AOP_TYPE (result) == AOP_REG)
-    reg = AOP (result)->aopu.aop_reg[0];
-  else if (!mc6800_reg_b->isFree && mc6800_reg_a->isFree)
-    reg = mc6800_reg_a;
-  else
-    reg = mc6800_reg_b;
-
-  needpull = pushRegIfSurv (reg);
-  loadRegFromAop (reg, AOP (left), LSB);
-  AccLsh (reg, shCount); // Shift left accumulator.
-  if (bytemask != 0xff)
-    emitOpWithAcc ("and", reg, MODE_IMM, "#0x%02x", bytemask);
-  storeRegToAop (reg, AOP (result), LSB);
-  pullOrFreeReg (reg, needpull);
-}
-
-static void genrshOne (operand *, operand *, int, int);
-
-/* Shift a byte at a fixed address and write it back to the same byte. */
-static bool
-genInPlaceByteShift (operand *result, operand *left, unsigned long count, bool right, bool sign)
-{
-  if (count < 1 || count > 3 || AOP_SIZE (result) != 1 ||
-      (AOP_TYPE (result) != AOP_DIR && AOP_TYPE (result) != AOP_EXT) ||
-      !sameRegs (AOP (left), AOP (result)))
-    return false;
-
-  /* An accumulator wins at two shifts for direct data, three for extended. */
-  if (count >= (AOP_TYPE (result) == AOP_DIR ? 2 : 3) &&
-      (mc6800_reg_a->isFree || mc6800_reg_b->isFree))
-    {
-      if (right)
-        genrshOne (result, left, count, sign);
-      else
-        genlshOne (result, left, count);
-    }
-  else
-    for (unsigned int i = 0; i < count; i++)
-      rmwWithAop (right ? (sign ? "asr" : "lsr") : "asl", AOP (result), 0);
-  return true;
-}
-
-/*-----------------------------------------------------------------*/
-/* genlshTwo - left shift two bytes by known amount != 0           */
-/*-----------------------------------------------------------------*/
-static void
-genlshTwo (operand *result, operand *left, int shCount)
+genLeftShift2 (operand *result, operand *left, int shCount)
 {
   int i;
   bool needpulla, needpullb;
@@ -6836,7 +6780,7 @@ genlshTwo (operand *result, operand *left, int shCount)
     (0xff >> (8 - SPEC_BITINTWIDTH (resulttype) % 8)) : 0xff;
   bool maskedtopbyte = (topbytemask != 0xff);
 
-  D (emitcode (";     genlshTwo", ""));
+  D (emitcode (";     genLeftShift2", ""));
 
 
   /* if shCount >= 8 */
@@ -6992,13 +6936,49 @@ genLeftShift (iCode *ic)
   aopOp (left, ic, false);
 
   unsigned long count = AOP_TYPE (right) == AOP_LIT ? ulFromVal (AOP (right)->aopu.aop_lit) : 16;
-  if (topbytemask == 0xff && genInPlaceByteShift (result, left, count, false, false))
-    goto release;
+  if (count >= 1 && count <= 3 && topbytemask == 0xff &&
+      AOP_SIZE (result) == 1 &&
+      (AOP_TYPE (result) == AOP_DIR || AOP_TYPE (result) == AOP_EXT) &&
+      sameRegs (AOP (left), AOP (result)))
+    {
+      reg_info *acc = NULL;
+
+      if (count >= (AOP_TYPE (result) == AOP_DIR ? 2 : 3))
+        {
+          if (mc6800_reg_b->isFree)
+            acc = mc6800_reg_b;
+          else if (mc6800_reg_a->isFree)
+            acc = mc6800_reg_a;
+        }
+
+      if (acc)
+        {
+          loadRegFromAop (acc, AOP (left), 0);
+          AccLsh (acc, count);
+          storeRegToAop (acc, AOP (result), 0);
+          mc6800_freeReg (acc);
+        }
+      else
+        {
+          for (unsigned long i = 0; i < count; i++)
+            rmwWithAop ("asl", AOP (result), 0);
+        }
+      goto release;
+    }
+
   if (count < 8 && (IS_AOP_A (AOP (result)) || IS_AOP_B (AOP (result))) &&
       (IS_AOP_A (AOP (left)) || IS_AOP_B (AOP (left)) ||
        (AOP_SIZE (left) == 1 && (AOP_TYPE (left) == AOP_DIR || AOP_TYPE (left) == AOP_EXT))))
     {
-      genlshOne (result, left, count);
+      reg_info *acc = AOP (result)->aopu.aop_reg[0];
+
+      assert (acc->isDead);
+      loadRegFromAop (acc, AOP (left), 0);
+      AccLsh (acc, count);
+      if (topbytemask != 0xff)
+        emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", topbytemask);
+      storeRegToAop (acc, AOP (result), 0);
+      mc6800_freeReg (acc);
       goto release;
     }
   if (count >= 1 && count <= 4 && IS_AOP_D (AOP (left)) &&
@@ -7007,14 +6987,14 @@ genLeftShift (iCode *ic)
        AOP_TYPE (result) == AOP_SOF))
     {
       setupXForAop (AOP (result));
-      genlshTwo (result, left, count);
+      genLeftShift2 (result, left, count);
       goto release;
     }
   if (IS_AOP_D (AOP (left)) && IS_AOP_D (AOP (result)) && topbytemask == 0xff &&
       (count <= 4 || (count >= 8 && count < 16)))
     {
       if (count >= 8)
-        genlshTwo (result, left, count);
+        genLeftShift2 (result, left, count);
       else
         while (count--)
           {
@@ -7212,38 +7192,15 @@ release:
 }
 
 /*-----------------------------------------------------------------*/
-/* genrshOne - right shift a one byte quantity by known count      */
+/* genRightShift2 - right shift two bytes by known amount != 0  */
 /*-----------------------------------------------------------------*/
 static void
-genrshOne (operand * result, operand * left, int shCount, int sign)
-{
-  bool needpull;
-  reg_info *reg;
-  D (emitcode (";     genrshOne", ""));
-  if (AOP_TYPE (result) == AOP_REG)
-    reg = AOP (result)->aopu.aop_reg[0];
-  else if (!mc6800_reg_b->isFree && mc6800_reg_a->isFree)
-    reg = mc6800_reg_a;
-  else
-    reg = mc6800_reg_b;
-
-  needpull = pushRegIfSurv (reg);
-  loadRegFromAop (reg, AOP (left), 0);
-  AccRsh (reg, shCount, sign);
-  storeRegToFullAop (reg, AOP (result), sign);
-  pullOrFreeReg (reg, needpull);
-}
-
-/*-----------------------------------------------------------------*/
-/* genrshTwo - right shift two bytes by known amount != 0          */
-/*-----------------------------------------------------------------*/
-static void
-genrshTwo (operand * result, operand * left, int shCount, int sign)
+genRightShift2 (operand * result, operand * left, int shCount, int sign)
 {
   int i;
   bool needpulla, needpullb;
 
-  D (emitcode (";     genrshTwo", ""));
+  D (emitcode (";     genRightShift2", ""));
 
   if (shCount >= 8)
     {
@@ -7327,13 +7284,47 @@ genRightShift (iCode *ic)
   aopOp (left, ic, false);
 
   unsigned long count = AOP_TYPE (right) == AOP_LIT ? ulFromVal (AOP (right)->aopu.aop_lit) : 16;
-  if (genInPlaceByteShift (result, left, count, true, sign))
-    goto release;
+  if (count >= 1 && count <= 3 &&
+      AOP_SIZE (result) == 1 &&
+      (AOP_TYPE (result) == AOP_DIR || AOP_TYPE (result) == AOP_EXT) &&
+      sameRegs (AOP (left), AOP (result)))
+    {
+      reg_info *acc = NULL;
+
+      if (count >= (AOP_TYPE (result) == AOP_DIR ? 2 : 3))
+        {
+          if (mc6800_reg_b->isFree)
+            acc = mc6800_reg_b;
+          else if (mc6800_reg_a->isFree)
+            acc = mc6800_reg_a;
+        }
+
+      if (acc)
+        {
+          loadRegFromAop (acc, AOP (left), 0);
+          AccRsh (acc, count, sign);
+          storeRegToFullAop (acc, AOP (result), sign);
+          mc6800_freeReg (acc);
+        }
+      else
+        {
+          for (unsigned long i = 0; i < count; i++)
+            rmwWithAop (sign ? "asr" : "lsr", AOP (result), 0);
+        }
+      goto release;
+    }
+
   if (count < 8 && (IS_AOP_A (AOP (result)) || IS_AOP_B (AOP (result))) &&
       (IS_AOP_A (AOP (left)) || IS_AOP_B (AOP (left)) ||
        (AOP_SIZE (left) == 1 && (AOP_TYPE (left) == AOP_DIR || AOP_TYPE (left) == AOP_EXT))))
     {
-      genrshOne (result, left, count, sign);
+      reg_info *acc = AOP (result)->aopu.aop_reg[0];
+
+      assert (acc->isDead);
+      loadRegFromAop (acc, AOP (left), 0);
+      AccRsh (acc, count, sign);
+      storeRegToFullAop (acc, AOP (result), sign);
+      mc6800_freeReg (acc);
       goto release;
     }
   if (count >= 1 && count <= 4 && IS_AOP_D (AOP (left)) &&
@@ -7342,13 +7333,13 @@ genRightShift (iCode *ic)
        AOP_TYPE (result) == AOP_SOF))
     {
       setupXForAop (AOP (result));
-      genrshTwo (result, left, count, sign);
+      genRightShift2 (result, left, count, sign);
       goto release;
     }
   if (IS_AOP_D (AOP (left)) && IS_AOP_D (AOP (result)) &&
       (count <= 4 || (count >= 8 && count < 16)))
     {
-      genrshTwo (result, left, count, sign);
+      genRightShift2 (result, left, count, sign);
       goto release;
     }
 
