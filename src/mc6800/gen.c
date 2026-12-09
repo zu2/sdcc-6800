@@ -54,6 +54,8 @@ static struct
   int param_offset;
   int tempOfs;
   symbol *xPointer;
+  /* X == SP + 1 within the current straight-line sequence. */
+  bool xIsStackTop;
 }
 _G;
 
@@ -63,6 +65,7 @@ static void
 mc6800_emitLabel (const symbol *label)
 {
   _G.xPointer = NULL;
+  _G.xIsStackTop = false;
   emitLabel (label);
 }
 
@@ -170,6 +173,8 @@ accountOpcode (const mc6800opcodedata *opcode, int mode)
 {
   if (opcode->type != OP_NORMAL || (opcode->change & M_X))
     _G.xPointer = NULL;
+  if (opcode->type != OP_NORMAL || (opcode->change & (M_X | M_S)))
+    _G.xIsStackTop = false;
 
   regalloc_dry_run_cost += opcode->mode[mode].bytes;
   regalloc_dry_run_cost_cycles += opcode->mode[mode].cycles;
@@ -202,6 +207,16 @@ emitOp (const char *inst, int mode, const char *fmt, ...)
   va_start (ap, fmt);
   va_emitOp (inst, mode, fmt, ap);
   va_end (ap);
+}
+
+static void
+emitTsx (void)
+{
+  if (_G.xIsStackTop)
+    return;
+
+  emitOp ("tsx", MODE_INH, "");
+  _G.xIsStackTop = true;
 }
 
 static void
@@ -304,6 +319,7 @@ emitBranch (char *branchop, symbol * tlbl)
   int mode = strcmp (branchop, "jmp") ? MODE_REL : MODE_EXT;
 
   _G.xPointer = NULL;
+  _G.xIsStackTop = false;
   if (!regalloc_dry_run)
     emitcode (branchop, "%05d$", labelKey2num (tlbl->key));
   regalloc_dry_run_cost += opcode ? opcode->mode[mode].bytes : 3;
@@ -1351,6 +1367,7 @@ shouldLoadXFromStlViaTmp (const iCode *ic, asmop *aop)
 {
   int k;
   int liveacc;
+  unsigned int tsxCount;
   float inxCost;
   float tmpCost;
 
@@ -1359,7 +1376,8 @@ shouldLoadXFromStlViaTmp (const iCode *ic, asmop *aop)
   if (k < 0 || k > 255)
     return true;
   liveacc = !regDead (chooseAcc (ic, MC6800MASK_D)->rIdx, ic);
-  inxCost = codeCost (1 + k, 4 + 4 * k, ic);
+  tsxCount = !_G.xIsStackTop;
+  inxCost = codeCost (tsxCount + k, 4 * (tsxCount + k), ic);
   tmpCost = codeCost (16 + 2 * liveacc, 27 + 8 * liveacc, ic);
   return inxCost > tmpCost;
 }
@@ -1375,7 +1393,7 @@ loadXFromStlWithInx (asmop *aop)
   k = stackOffset + _G.stackPushes;
   wassertl (k >= 0 && k <= 255, "loadXFromStlWithInx out of range");
 
-  emitOp ("tsx", MODE_INH, "");
+  emitTsx ();
   while (k--)
     emitOp ("inx", MODE_INH, "");
   mc6800_useReg (mc6800_reg_x);
@@ -1492,7 +1510,7 @@ setupXForAop (asmop * aop)
           UNIMPLEMENTED;
           return;
         }
-      emitOp ("tsx", MODE_INH, "");
+      emitTsx ();
       mc6800_dirtyReg (mc6800_reg_x, false);
       mc6800_reg_x->aop = &tsxaop;
       mc6800_reg_x->xStackBase = sp;
@@ -1513,7 +1531,7 @@ setupXForAop (asmop * aop)
 
   if (last - sp <= 255)
     {
-      emitOp ("tsx", MODE_INH, "");
+      emitTsx ();
       mc6800_dirtyReg (mc6800_reg_x, false);
       mc6800_reg_x->aop = &tsxaop;
       mc6800_reg_x->xStackBase = sp;
@@ -9590,7 +9608,10 @@ genmc6800iCode (iCode *ic, bool emitGenerated)
         reg->isFree = true;
       }
     if (regalloc_dry_run)
-      mc6800_dirtyReg (mc6800_reg_x, false);
+      {
+        mc6800_dirtyReg (mc6800_reg_x, false);
+        _G.xIsStackTop = false;
+      }
 
     if (ic->op == IFX)
       updateiTempRegisterUse (IC_COND (ic));
@@ -9791,6 +9812,7 @@ genmc6800iCode (iCode *ic, bool emitGenerated)
 
     case INLINEASM:
       _G.xPointer = NULL;
+      _G.xIsStackTop = false;
       genInline (ic);
       break;
 
@@ -10008,6 +10030,7 @@ genmc6800Code (iCode *lic)
 
   regalloc_dry_run = false;
   _G.xPointer = NULL;
+  _G.xIsStackTop = false;
 
   mc6800_dirtyReg (mc6800_reg_a, false);
   mc6800_dirtyReg (mc6800_reg_b, false);
