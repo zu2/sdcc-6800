@@ -82,5 +82,53 @@ extern bool mc6800_assignment_optimal;
 
 #define NUM_TEMP_REGS 6
 
+#define IS_AOP_A(x) ((x)->regmask == MC6800MASK_A)
+#define IS_AOP_B(x) ((x)->regmask == MC6800MASK_B)
+#define IS_AOP_X(x) ((x)->regmask == MC6800MASK_X)
+#define IS_AOP_D(x) ((x)->regmask == MC6800MASK_D)
+#define IS_AOP_WITH_A(x) (((x)->regmask & MC6800MASK_A) != 0)
+#define IS_AOP_WITH_B(x) (((x)->regmask & MC6800MASK_B) != 0)
+
+#define AOP(op) op->aop
+#define AOP_TYPE(op) AOP(op)->type
+#define AOP_SIZE(op) AOP(op)->size
+
+struct xbases
+{
+  int count;
+  int base[3];
+  const char *regtemp[3];
+  asmop *xptr;
+  const char *xptrtmp;
+};
+
+bool mc6800_regallocDryRun (void);
+void mc6800_unimplemented (const char *file, int line);
+void mc6800_accopWithAop (const char *op, reg_info *acc, asmop *aop, int loffset);
+bool mc6800_aopIsLitVal (const asmop *aop, int offset, int size, unsigned long long int val);
+void mc6800_aopOp (operand *op, iCode * ic, bool result);
+reg_info *mc6800_chooseAcc (const iCode *ic, unsigned candidates);
+void mc6800_emitBranch (char *branchop, symbol * tlbl);
+void mc6800_emitOp (const char *inst, int mode, const char *fmt, ...);
+void mc6800_emitOpWithAcc (const char *inst, reg_info *acc, int mode, const char *fmt, ...);
+void mc6800_freeAsmop (operand * op, asmop * aaop, iCode * ic, bool pop);
+void mc6800_freeXBases (struct xbases *xbases);
+void mc6800_genIfxJump (iCode * ic, char *jval);
+void mc6800_loadRegFromAop (reg_info * reg, asmop * aop, int loffset);
+void mc6800_emitLabel (const symbol *label);
+void mc6800_pullAccs (int pushedaccs);
+int mc6800_pushLiveAccs (const iCode *ic, int mask);
+bool mc6800_regDead (int idx, const iCode *ic);
+void mc6800_rmwWithAop (char *rmwop, asmop * aop, int loffset);
+bool mc6800_sameRegs (asmop *aop1, asmop *aop2);
+void mc6800_setupXBases (struct xbases *xbases, asmop *left, asmop *right, asmop *result);
+void mc6800_setupXForAop (asmop * aop);
+void mc6800_storeConstToAop (int c, asmop * aop, int loffset, reg_info *acc);
+void mc6800_storeRegToAop (reg_info *reg, asmop * aop, int loffset);
+void mc6800_switchXToAop (struct xbases *xbases, asmop *aop);
+void mc6800_genAnd (iCode * ic, iCode * ifx);
+void mc6800_genOr (iCode * ic, iCode * ifx);
+void mc6800_genXor (iCode * ic, iCode * ifx);
+
 #endif
 
