@@ -37,173 +37,204 @@
 #include "gen.h"
 
 /*-----------------------------------------------------------------*/
-/* isLiteralBit - test if lit == 2^n                               */
+/* AND condition generation                                        */
 /*-----------------------------------------------------------------*/
-static int
-isLiteralBit (unsigned long long lit)
+static void
+genAndMemLitIfx (asmop *left, value *mask, int size,
+                 reg_info *acc, iCode *ifx)
 {
-  return powof2 (lit);
+  while (size > 0 && byteOfVal (mask, size - 1) == 0)
+    --size;
+
+  bool dryRun = mc6800_regallocDryRun ();
+  symbol *ifTrue = NULL;
+  ifx->generated = 1;
+
+  for (int offset = 0; offset < size;)
+    {
+      unsigned char byte = byteOfVal (mask, offset);
+
+      if (byte == 0)
+        {
+          ++offset;
+          continue;
+        }
+
+      if (!ifTrue && !dryRun)
+        ifTrue = newiTempLabel (NULL);
+
+      if (byte == 0x80)
+        mc6800_rmwWithAop ("tst", left, offset++);
+      else
+        {
+          mc6800_loadRegFromAop (acc, left, offset++);
+          if (byte == 0xff)
+            {
+              while (offset < size && byteOfVal (mask, offset) == 0xff)
+                mc6800_accopWithAop ("ora", acc, left, offset++);
+              mc6800_dirtyReg (acc, false);
+            }
+          else
+            mc6800_emitOpWithAcc ("bit", acc, MODE_IMM, "#0x%02x", (unsigned) byte);
+        }
+
+      if (offset == size && IC_TRUE (ifx))
+        {
+          symbol *next = dryRun ? NULL : newiTempLabel (NULL);
+
+          mc6800_emitBranch (byte == 0x80 ? "bpl" : "beq", next);
+          if (!dryRun)
+            mc6800_emitLabel (ifTrue);
+          mc6800_emitBranch ("jmp", IC_TRUE (ifx));
+          if (!dryRun)
+            mc6800_emitLabel (next);
+          mc6800_dirtyReg (acc, false);
+          return;
+        }
+
+      mc6800_emitBranch (byte == 0x80 ? "bmi" : "bne", ifTrue);
+    }
+
+  if (IC_FALSE (ifx))
+    mc6800_emitBranch ("jmp", IC_FALSE (ifx));
+  if (ifTrue)
+    mc6800_emitLabel (ifTrue);
+  if (size != 0)
+    mc6800_dirtyReg (acc, false);
 }
 
-/*-----------------------------------------------------------------*/
-/* mc6800_genAnd  - code for and                                          */
-/*-----------------------------------------------------------------*/
-void
-mc6800_genAnd (iCode * ic, iCode * ifx)
+static void
+genAndIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
 {
-  operand *left, *right, *result;
-  int size, offset = 0;
-  unsigned long long lit = 0ll;
-  int bitpos = -1;
-  int pushedaccs;
-  reg_info *acc;
-  struct xbases xbases;
+  assert (ifx);
 
-  D (emitcode (";     genAnd", ""));
+  int size = max (left->size, right->size);
 
-  mc6800_aopOp ((left = IC_LEFT (ic)), ic, false);
-  mc6800_aopOp ((right = IC_RIGHT (ic)), ic, false);
-  mc6800_aopOp ((result = IC_RESULT (ic)), ic, true);
-
-  if (IS_AOP_X (AOP (result)) && (AOP_TYPE (left) == AOP_SOF || AOP_TYPE (right) == AOP_SOF))
+  if (right->type == AOP_LIT)
     {
-      mc6800_unimplemented (__FILE__, __LINE__);
-      goto release;
-    }
-
-#ifdef DEBUG_TYPE
-  DD (emitcode ("", "; Type res[%d] = l[%d]&r[%d]", AOP_TYPE (result), AOP_TYPE (left), AOP_TYPE (right)));
-  DD (emitcode ("", "; Size res[%d] = l[%d]&r[%d]", AOP_SIZE (result), AOP_SIZE (left), AOP_SIZE (right)));
-#endif
-
-  /* if left is a literal & right is not then exchange them */
-  if (AOP_TYPE (left) == AOP_LIT && AOP_TYPE (right) != AOP_LIT)
-    {
-      operand *tmp = right;
-      right = left;
-      left = tmp;
-    }
-
-  /* if right is in registers & left is not in A then exchange them */
-  if (AOP_TYPE (right) == AOP_REG && ! IS_AOP_WITH_A (AOP (left)))
-    {
-      operand *tmp = right;
-      right = left;
-      left = tmp;
-    }
-
-  size = (AOP_SIZE (left) >= AOP_SIZE (right)) ? AOP_SIZE (left) : AOP_SIZE (right);
-
-  if (AOP_TYPE (right) == AOP_LIT)
-    {
-      lit = ullFromVal (AOP (right)->aopu.aop_lit);
-      if (size == 1)
-        lit &= 0xff;
-      else if (size == 2)
-        lit &= 0xffff;
-      else if (size == 4)
-        lit &= 0xffffffff;
-      else if (size == 8)
-        lit &= 0xffffffffffffffff;
-      bitpos = isLiteralBit (lit);
-    }
-
-  if (AOP_TYPE (result) == AOP_CRY && AOP_TYPE (right) == AOP_LIT)
-    {
-      if (bitpos >= 0 && (bitpos & 7) == 7 && (bitpos >> 3) < AOP_SIZE (left) && !IS_AOP_X (AOP (left)))
+      if ((left->type == AOP_DIR || left->type == AOP_EXT)
+          && size <= left->size
+          && (mc6800_regDead (A_IDX, ic) || mc6800_regDead (B_IDX, ic)))
         {
-          mc6800_setupXForAop (AOP (left));
-          mc6800_rmwWithAop ("tst", AOP (left), bitpos >> 3);
+          reg_info *acc = mc6800_chooseAcc (ic, MC6800MASK_D);
+          genAndMemLitIfx (left, right->aopu.aop_lit, size, acc, ifx);
+          return;
+        }
+
+      if (size == 2 && IS_AOP_X (left))
+        {
+          if (mc6800_aopIsLitVal (right, 0, 2, 0xffff))
+            {
+              mc6800_emitOp ("cpx", MODE_IMM, "#0");
+              mc6800_genIfxJump (ifx, "a");
+              return;
+            }
+          if (mc6800_aopIsLitVal (right, 0, 2, 0x8000))
+            {
+              mc6800_emitOp ("cpx", MODE_IMM, "#0");
+              mc6800_genIfxJump (ifx, "n");
+              return;
+            }
+        }
+
+      while (size > 0 && byteOfVal (right->aopu.aop_lit, size - 1) == 0)
+        --size;
+
+      if (size == 0)
+        {
+          if (IC_FALSE (ifx))
+            mc6800_emitBranch ("jmp", IC_FALSE (ifx));
+          ifx->generated = 1;
+          return;
+        }
+
+      if (size <= left->size && !IS_AOP_X (left)
+          && byteOfVal (right->aopu.aop_lit, size - 1) == 0x80
+          && mc6800_aopIsLitVal (right, 0, size - 1, 0))
+        {
+          mc6800_setupXForAop (left);
+          mc6800_rmwWithAop ("tst", left, size - 1);
           mc6800_genIfxJump (ifx, "n");
-          goto release;
+          return;
         }
     }
 
-  if (AOP_TYPE (result) == AOP_CRY && size == 1 && (IS_AOP_A (AOP (left)) || IS_AOP_A (AOP (right))))
+  if (size == 1 && IS_AOP_A (left))
     {
-      if (IS_AOP_A (AOP (left)))
+      mc6800_setupXForAop (right);
+      mc6800_accopWithAop ("bit", mc6800_reg_a, right, 0);
+      mc6800_genIfxJump (ifx, "a");
+      return;
+    }
+
+  if (size == 1 && IS_AOP_A (right))
+    {
+      mc6800_setupXForAop (left);
+      mc6800_accopWithAop ("bit", mc6800_reg_a, left, 0);
+      mc6800_genIfxJump (ifx, "a");
+      return;
+    }
+
+  struct xbases xbases;
+  symbol *tested = NULL;
+  int pushed = mc6800_pushLiveAccs (ic, MC6800MASK_A);
+
+  if (IS_AOP_WITH_A (left))
+    mc6800_useReg (mc6800_reg_a);
+  mc6800_setupXBases (&xbases, left, right, NULL);
+
+  for (int offset = 0; offset < size; ++offset)
+    {
+      if (right->type == AOP_LIT && mc6800_aopIsLitVal (right, offset, 1, 0))
+        continue;
+
+      if (right->type == AOP_LIT && mc6800_aopIsLitVal (right, offset, 1, 0xff)
+          && offset < left->size && !IS_AOP_X (left))
         {
-          mc6800_setupXForAop (AOP (right));
-          mc6800_accopWithAop ("bit", mc6800_reg_a, AOP (right), 0);
+          mc6800_switchXToAop (&xbases, left);
+          mc6800_rmwWithAop ("tst", left, offset);
+        }
+      else if (IS_AOP_D (left) && offset == 0)
+        {
+          mc6800_switchXToAop (&xbases, right);
+          mc6800_accopWithAop ("bit", mc6800_reg_b, right, offset);
         }
       else
         {
-          mc6800_setupXForAop (AOP (left));
-          mc6800_accopWithAop ("bit", mc6800_reg_a, AOP (left), 0);
+          mc6800_switchXToAop (&xbases, left);
+          mc6800_loadRegFromAop (mc6800_reg_a, left, offset);
+          mc6800_switchXToAop (&xbases, right);
+          mc6800_accopWithAop ("bit", mc6800_reg_a, right, offset);
+          mc6800_freeReg (mc6800_reg_a);
         }
-      mc6800_genIfxJump (ifx, "a");
-      goto release;
+
+      if (offset + 1 < size)
+        {
+          if (!tested && !mc6800_regallocDryRun ())
+            tested = newiTempLabel (NULL);
+          mc6800_emitBranch ("bne", tested);
+        }
     }
 
-  if (AOP_TYPE (result) == AOP_CRY)
+  mc6800_freeXBases (&xbases);
+  if (tested)
     {
-      symbol *tlbl = NULL;
-
-      pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_A);
-      if (IS_AOP_WITH_A (AOP (left)))
-        mc6800_useReg (mc6800_reg_a);
-      mc6800_setupXBases (&xbases, AOP (left), AOP (right), NULL);
-
-      offset = 0;
-      while (size--)
-        {
-          if (AOP_TYPE (right) == AOP_LIT && mc6800_aopIsLitVal (AOP (right), offset, 1, 0))
-            {
-              /* do nothing */
-            }
-          else if (AOP_TYPE (right) == AOP_LIT && mc6800_aopIsLitVal (AOP (right), offset, 1, 0xff) && !IS_AOP_X (AOP (left)))
-            {
-              mc6800_switchXToAop (&xbases, AOP (left));
-              mc6800_rmwWithAop ("tst", AOP (left), offset);
-              if (size)
-                {
-                  if (!tlbl && !mc6800_regallocDryRun ())
-                    tlbl = newiTempLabel (NULL);
-                  mc6800_emitBranch ("bne", tlbl);
-                }
-            }
-          else if (IS_AOP_D (AOP (left)) && offset == 0)
-            {
-              mc6800_switchXToAop (&xbases, AOP (right));
-              mc6800_accopWithAop ("bit", mc6800_reg_b, AOP (right), offset);
-              if (size)
-                {
-                  if (!tlbl && !mc6800_regallocDryRun ())
-                    tlbl = newiTempLabel (NULL);
-                  mc6800_emitBranch ("bne", tlbl);
-                }
-            }
-          else
-            {
-              mc6800_switchXToAop (&xbases, AOP (left));
-              mc6800_loadRegFromAop (mc6800_reg_a, AOP (left), offset);
-              mc6800_switchXToAop (&xbases, AOP (right));
-              mc6800_accopWithAop ("bit", mc6800_reg_a, AOP (right), offset);
-              mc6800_freeReg (mc6800_reg_a);
-              if (size)
-                {
-                  if (!tlbl && !mc6800_regallocDryRun ())
-                    tlbl = newiTempLabel (NULL);
-                  mc6800_emitBranch ("bne", tlbl);
-                }
-            }
-          offset++;
-        }
-      mc6800_freeXBases (&xbases);
-      if (tlbl)
-        {
-          mc6800_emitLabel (tlbl);
-          mc6800_dirtyReg (mc6800_reg_x, false);
-        }
-
-      mc6800_pullAccs (pushedaccs);
-
-      if (ifx)
-        mc6800_genIfxJump (ifx, "a");
-      goto release;
+      mc6800_emitLabel (tested);
+      mc6800_dirtyReg (mc6800_reg_x, false);
     }
 
-  size = AOP_SIZE (result);
+  mc6800_pullAccs (pushed);
+  mc6800_genIfxJump (ifx, "a");
+}
+
+static void
+genAndToAop (operand *left, operand *right, operand *result, iCode *ic)
+{
+  int offset;
+  int pushedaccs;
+  reg_info *acc;
+  struct xbases xbases;
+  int size = AOP_SIZE (result);
 
   {
     int candidates = MC6800MASK_D & ~(AOP (left)->regmask | AOP (right)->regmask);
@@ -256,6 +287,50 @@ mc6800_genAnd (iCode * ic, iCode * ifx)
 
   mc6800_freeXBases (&xbases);
   mc6800_pullAccs (pushedaccs);
+}
+
+void
+mc6800_genAnd (iCode * ic, iCode * ifx)
+{
+  operand *left, *right, *result;
+
+  D (emitcode (";     genAnd", ""));
+
+  mc6800_aopOp ((left = IC_LEFT (ic)), ic, false);
+  mc6800_aopOp ((right = IC_RIGHT (ic)), ic, false);
+  mc6800_aopOp ((result = IC_RESULT (ic)), ic, true);
+
+  if (IS_AOP_X (AOP (result)) && (AOP_TYPE (left) == AOP_SOF || AOP_TYPE (right) == AOP_SOF))
+    {
+      mc6800_unimplemented (__FILE__, __LINE__);
+      goto release;
+    }
+
+#ifdef DEBUG_TYPE
+  DD (emitcode ("", "; Type res[%d] = l[%d]&r[%d]", AOP_TYPE (result), AOP_TYPE (left), AOP_TYPE (right)));
+  DD (emitcode ("", "; Size res[%d] = l[%d]&r[%d]", AOP_SIZE (result), AOP_SIZE (left), AOP_SIZE (right)));
+#endif
+
+  /* if left is a literal & right is not then exchange them */
+  if (AOP_TYPE (left) == AOP_LIT && AOP_TYPE (right) != AOP_LIT)
+    {
+      operand *tmp = right;
+      right = left;
+      left = tmp;
+    }
+
+  /* if right is in registers & left is not in A then exchange them */
+  if (AOP_TYPE (right) == AOP_REG && ! IS_AOP_WITH_A (AOP (left)))
+    {
+      operand *tmp = right;
+      right = left;
+      left = tmp;
+    }
+
+  if (AOP_TYPE (result) == AOP_CRY)
+    genAndIfx (AOP (left), AOP (right), ic, ifx);
+  else
+    genAndToAop (left, right, result, ic);
 
 release:
   mc6800_freeAsmop (left, NULL, ic, true);
