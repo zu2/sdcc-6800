@@ -75,6 +75,7 @@ public:
   virtual int init(void);
   virtual const char *id_string(void);
   virtual void reset(void);
+  virtual void restore_ccr(u8_t value) { rCC= value; }
 
   virtual double def_xtal(void) { return 8000000; }
   

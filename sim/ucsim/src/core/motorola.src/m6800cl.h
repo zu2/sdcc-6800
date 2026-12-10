@@ -204,6 +204,7 @@ public:
   virtual bool it_enabled(void) { return true; }
   virtual void push_regs(bool inst_part);
   virtual void pull_regs(bool inst_part);
+  virtual void restore_ccr(u8_t value) { cCC.W(value); }
   
   virtual class cl_memory_cell &idx(void);
   virtual class cl_memory_cell &ext(void);
