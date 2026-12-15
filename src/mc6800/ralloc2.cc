@@ -471,8 +471,10 @@ static void merge_spill_locations(const scon_t &SI)
           if(getSize(other->type) != getSize(sloc->type) || SPEC_OCLS(other->etype) != SPEC_OCLS(sloc->etype))
             continue;
 
-          // Treat alignment-only conflicts as conflicts, too.
-          if(std::any_of(vars.begin(), vars.end(), [&](var_t u) { return boost::edge(u, v, SI).second; }))
+          if(std::any_of(vars.begin(), vars.end(), [&](var_t u) {
+               const auto edge = boost::edge(u, v, SI);
+               return edge.second && !SI[edge.first].alignment_conflict_only;
+             }))
             continue;
 
           deleteSetItem(&sloc->usl.itmpStack, sym);
@@ -567,26 +569,26 @@ iCode *mc6800_ralloc2_cc(ebbIndex *ebbi)
 
   set_spilt(control_flow_graph, conflict_graph, stack_conflict_graph);
 
+  std::map<const symbol *, var_t> sindex;
+
+  for(var_t v = 0; v < (var_t)boost::num_vertices(stack_conflict_graph); v++)
+    sindex[stack_conflict_graph[v].sym] = v;
+  for(unsigned int i = 0; i < boost::num_vertices(control_flow_graph); i++)
+    {
+      const iCode *gic = control_flow_graph[i].ic;
+
+      if(gic->op != GETWORD || !IS_SYMOP(IC_RESULT(gic)) || !IS_SYMOP(IC_LEFT(gic)))
+        continue;
+      auto result = sindex.find(OP_SYMBOL(IC_RESULT(gic)));
+      auto left = sindex.find(OP_SYMBOL(IC_LEFT(gic)));
+      if(result == sindex.end() || left == sindex.end())
+        continue;
+      const auto edge = boost::add_edge(result->second, left->second, stack_conflict_graph).first;
+      stack_conflict_graph[edge].alignment_conflict_only = false;
+    }
+
   if(currFunc && (options.stackAuto || IFFUNC_ISREENT(currFunc->type)))
     {
-      std::map<const symbol *, var_t> sindex;
-
-      for(var_t v = 0; v < (var_t)boost::num_vertices(stack_conflict_graph); v++)
-        sindex[stack_conflict_graph[v].sym] = v;
-      for(unsigned int i = 0; i < boost::num_vertices(control_flow_graph); i++)
-        {
-          const iCode *gic = control_flow_graph[i].ic;
-
-          if(gic->op != GETWORD || !IS_SYMOP(IC_RESULT(gic)) || !IS_SYMOP(IC_LEFT(gic)))
-            continue;
-          auto result = sindex.find(OP_SYMBOL(IC_RESULT(gic)));
-          auto left = sindex.find(OP_SYMBOL(IC_LEFT(gic)));
-          if(result == sindex.end() || left == sindex.end())
-            continue;
-          const auto edge = boost::add_edge(result->second, left->second, stack_conflict_graph).first;
-          stack_conflict_graph[edge].alignment_conflict_only = false;
-        }
-
       std::set<var_t, std::greater<var_t> > fixed_vertices;
       for(symbol *sym : fixed_stack_vars)
         {
