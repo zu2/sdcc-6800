@@ -450,6 +450,45 @@ static void make_value_graph(cfg_t &G, con_t &I)
     }
 }
 
+// Share equal-sized spill locations in non-reentrant functions.
+static void merge_spill_locations(const scon_t &SI)
+{
+  std::vector<std::vector<var_t>> spills;
+
+  for(var_t v = 0; v < (var_t)boost::num_vertices(SI); v++)
+    {
+      symbol *sym = SI[v].sym;
+      if(!sym->isspilt || !sym->stackSpil || sym->isreqv || !sym->usl.spillLoc)
+        continue;
+
+      symbol *sloc = sym->usl.spillLoc;
+      if(sloc->allocreq != 1 || sloc->addrtaken || sloc->_isparm || IS_AGGREGATE(sloc->type))
+        continue;
+
+      for(auto &vars : spills)
+        {
+          symbol *other = SI[vars.front()].sym->usl.spillLoc;
+          if(getSize(other->type) != getSize(sloc->type) || SPEC_OCLS(other->etype) != SPEC_OCLS(sloc->etype))
+            continue;
+
+          // Treat alignment-only conflicts as conflicts, too.
+          if(std::any_of(vars.begin(), vars.end(), [&](var_t u) { return boost::edge(u, v, SI).second; }))
+            continue;
+
+          deleteSetItem(&sloc->usl.itmpStack, sym);
+          sloc->allocreq--;
+          sym->usl.spillLoc = other;
+          addSetHead(&other->usl.itmpStack, sym);
+          other->allocreq++;
+          vars.push_back(v);
+          break;
+        }
+
+      if(sym->usl.spillLoc == sloc)
+        spills.push_back({v});
+    }
+}
+
 void mc6800_placeFixedStackVars (void)
 {
   fixed_stack_vars.clear ();
@@ -572,6 +611,8 @@ iCode *mc6800_ralloc2_cc(ebbIndex *ebbi)
       if(options.dump_graphs)
         dump_scon(stack_conflict_graph);
     }
+  else if(currFunc)
+    merge_spill_locations(stack_conflict_graph);
 
   return(ic);
 }
