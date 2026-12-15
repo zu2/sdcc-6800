@@ -278,7 +278,6 @@ testmodes = {
     }
 }
 
-
 def evalQualifier(expr):
     global macrodefs
     tokens = re.split("([^0-9A-Za-z_])", expr)

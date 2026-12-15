@@ -1289,6 +1289,36 @@ findStructField (symbol *fields, symbol *target)
 
 static int aggregateIsAutoVar = 0;
 
+/*-------------------------------------------------------------------*/
+/* zeroInitialisedUnionTail                                          */
+/* Clear the bytes after the selected member of an automatic union.  */
+/* For union { char c; long n; } u = { .c = 1 }, leave u.c intact    */
+/* and zero the remaining bytes using u's address space and volatile */
+/* qualification. This clears storage without initialising u.n.      */
+/*-------------------------------------------------------------------*/
+static ast *
+zeroInitialisedUnionTail (ast *sym, unsigned start, unsigned end, ast *rast, ast *rootValue)
+{
+  if (start >= end)
+    return rast;
+
+  ast *address = decorateType (resolveSymbols (newNode ('&', sym, NULL)), RESULT_TYPE_NONE, true);
+  sym_link *pointer = newLink (DECLARATOR);
+  *pointer = *TTYPE (address);
+  pointer->next = newLink (SPECIFIER);
+  SPEC_NOUN (pointer->next) = V_CHAR;
+  SPEC_USIGN (pointer->next) = 1;
+  SPEC_VOLATILE (pointer->next) = SPEC_VOLATILE (getSpec (TTYPE (address)->next));
+  ast *bytes = decorateType (newNode (CAST, newAst_LINK (pointer), address), RESULT_TYPE_NONE, true);
+  for (unsigned offset = start; offset < end; offset++)
+    {
+      ast *byte = newNode ('[', bytes, newAst_VALUE (valueFromLit (offset)));
+      byte = decorateType (resolveSymbols (byte), RESULT_TYPE_NONE, true);
+      rast = createIval (byte, pointer->next, NULL, rast, rootValue, 0);
+    }
+  return rast;
+}
+
 /*-----------------------------------------------------------------*/
 /* createIvalStruct - generates initial value for structures       */
 /*-----------------------------------------------------------------*/
@@ -1303,6 +1333,56 @@ createIvalStruct (ast *sym, sym_link *type, initList *ilist, ast *rootValue)
     return createIvalType (sym, type, ilist);
 
   initList *iloop = ilist ? ilist->init.deep : NULL;
+
+  /* In struct { struct { int x; }; int y; } s = { .y = 1 }, the
+     omitted member is the anonymous struct. Recurse into it to zero x
+     instead of treating the promoted name x as another member of s. */
+  if (ilist ? ilist->designatorsChecked == INITIALISER_RESOLVED : SPEC_STRUCT (type)->initialiserFields != NULL)
+    {
+      bool isUnion = SPEC_STRUCT (type)->type == UNION;
+      bool preserveOmitted = ilist && ilist->preserveOmitted;
+      /* Match list entries to members in declaration order, skipping
+         unnamed bit-fields. For union { int i; long n; } u = { .n = 1 },
+         the list holds [INIT_HOLE, 1]: skip i and initialise only n. */
+      for (symbol *field = initialiserFields (type); field; field = field->next)
+        {
+          if (IS_BITFIELD (field->type) && SPEC_BUNNAMED (field->etype))
+            continue;
+          if (isUnion && iloop && iloop->type == INIT_HOLE)
+            {
+              iloop = iloop->next;
+              continue;
+            }
+          initList *entry = iloop && iloop->type != INIT_HOLE ? iloop : NULL;
+          /* For { .p = initial, .p.y = 7 }, p has already been copied.
+             Leave p.x alone rather than zeroing it. */
+          if (preserveOmitted && !entry)
+            {
+              if (!iloop)
+                break;
+              iloop = iloop->next;
+              continue;
+            }
+
+          field->implicit = 1;
+          lAst = newNode (PTR_OP, newNode ('&', sym, NULL), newAst_VALUE (symbolVal (field)));
+          lAst = decorateType (resolveSymbols (lAst), RESULT_TYPE_NONE, true);
+          if (entry || (AST_SYMBOL (rootValue)->islocal && !SPEC_STAT (getSpec (field->type))))
+            rast = createIval (lAst, field->type, entry, rast, rootValue, 1);
+          if (isUnion)
+            {
+              /* For { .u = old, .u.s.x = 7 }, updating x must not
+                 trigger tail zeroing on the copied union u. Static
+                 emitters pad their own data image. */
+              if (!preserveOmitted && AST_SYMBOL (rootValue)->islocal && !SPEC_STAT (etype))
+                rast = zeroInitialisedUnionTail (sym, field->offset + getSize (field->type),
+                                                getSize (type), rast, rootValue);
+              break;
+            }
+          iloop = iloop ? iloop->next : NULL;
+        }
+      return rast;
+    }
 
   set *initialized_fields = newSet ();
 
@@ -1525,6 +1605,7 @@ createIvalArray (ast * sym, sym_link * type, initList * ilist, ast * rootValue)
   int lcnt = 0, size = 0, idx = 0;
   literalList *literalL;
   sym_link *etype = getSpec (type);
+  bool preserveOmitted = ilist && ilist->preserveOmitted;
 
   /* take care of the special   case  */
   /* array of characters can be init  */
@@ -1561,7 +1642,7 @@ createIvalArray (ast * sym, sym_link * type, initList * ilist, ast * rootValue)
       return NULL;
     }
 
-  if (port->arrayInitializerSuppported && convertIListToConstList (reorderIlist(type,ilist), &literalL, lcnt))
+  if (!preserveOmitted && port->arrayInitializerSuppported && convertIListToConstList (reorderIlist(type,ilist), &literalL, lcnt))
     {
       ast *aSym;
 
@@ -1632,6 +1713,20 @@ createIvalArray (ast * sym, sym_link * type, initList * ilist, ast * rootValue)
                     }
                 }
             }
+          /* For { .n = initial, .n.pairs[1].y = 9 }, the copy of n
+             already supplies pairs[0] and pairs[2]. Visit only pairs[1]. */
+          if (preserveOmitted)
+            {
+              if (!iloop)
+                break;
+              if (iloop->type == INIT_HOLE)
+                {
+                  idx++;
+                  iloop = iloop->next;
+                  continue;
+                }
+            }
+
           /* track array size based on the initializers seen */
           if (size <= idx)
             {
@@ -1843,6 +1938,12 @@ createIval (ast * sym, sym_link * type, initList * ilist, ast * wid, ast * rootV
   if (ilist && ilist->isempty)
     ilist = NULL;
 
+  if (ilist && ilist->type == INIT_HOLE)
+    {
+      if (!AST_SYMBOL (rootValue)->islocal || (omitStatic && SPEC_STAT (getSpec (type))))
+        return wid;
+      ilist = NULL;
+    }
   if (!ilist && (!AST_SYMBOL (rootValue)->islocal || (omitStatic && SPEC_STAT (getSpec (type)))))
     return wid;
 
@@ -1851,6 +1952,15 @@ createIval (ast * sym, sym_link * type, initList * ilist, ast * wid, ast * rootV
     {
       checkConstexprIntegerInitialiser (type, ilist);
       checkConstexprBoolInitialiser (type, ilist);
+    }
+
+  if (ilist && ilist->baseInitialiser)
+    {
+      /* Evaluate the whole-object expression once, before updating its
+         explicitly designated subobjects. */
+      initList base = {.type = INIT_NODE, .lineno = ilist->lineno, .filename = ilist->filename,
+                       .init.node = ilist->baseInitialiser};
+      wid = createIval (sym, type, &base, wid, rootValue, omitStatic);
     }
 
   /* if structure then    */
@@ -1901,9 +2011,16 @@ gatherAutoInit (symbol * autoChain, ast * block, int *stack)
   ast *work;
   symbol *sym;
   int oldInitMode = inInitMode;
+  symbol *last = autoChain;
+
+  /* Newly appended compound literals are initialised recursively below.
+     Do not visit them again here, even if their constexpr initialiser is
+     retained for compile-time evaluation. */
+  while (last && last->next)
+    last = last->next;
 
   inInitMode = 1;
-  for (sym = autoChain; sym; sym = sym->next)
+  for (sym = autoChain; sym; sym = sym == last ? NULL : sym->next)
     {
       if (sym->ival)
         checkNullInitialiser (sym);
@@ -3891,6 +4008,20 @@ rewriteStructAssignment (ast *tree)
   ast *dest = newNode ('&', tree->left, NULL);
   copyAstLoc (dest, tree->left);
 
+  ast *copyDest = dest;
+  if (tree->initMode && isConst (LTYPE (tree)))
+    {
+      /* Initialisation may write to a const object. Remove const only
+         from the destination pointer passed to the generated copy. */
+      dest = decorateType (dest, RESULT_TYPE_NONE, true);
+      sym_link *destType = copyLinkChain (TTYPE (dest));
+      SPEC_CONST (destType->next) = 0;
+      ast *type = newAst_LINK (destType);
+      copyAstLoc (type, dest);
+      copyDest = newNode (CAST, type, dest);
+      copyAstLoc (copyDest, dest);
+    }
+
   /* prepare remaining arguments */
   ast *src = newNode ('&', tree->right, NULL);
   copyAstLoc (src, tree->right);
@@ -3898,7 +4029,7 @@ rewriteStructAssignment (ast *tree)
   copyAstLoc (size, tree->left);
   ast *srcsize = newNode (PARAM, src, size);
   copyAstLoc (srcsize, tree);
-  ast *params = newNode (PARAM, dest, srcsize);
+  ast *params = newNode (PARAM, copyDest, srcsize);
   copyAstLoc (params, tree);
 
   /* create call to the appropriate memcpy function */
@@ -5588,8 +5719,8 @@ decorateType (ast *tree, RESULT_TYPE resultType, bool reduceTypeAllowed)
       /*         casting            */
       /*----------------------------*/
     case CAST:                 /* change the type   */
-      /* cannot cast to struct / union */
-      if (IS_AGGREGATE (LTYPE (tree)))
+      /* Reject casts to array, structure, union or function types. */
+      if (IS_AGGREGATE (LTYPE (tree)) || IS_FUNC (LTYPE (tree)))
         {
           werrorfl (tree->filename, tree->lineno, E_CAST_ILLEGAL);
           goto errorTreeReturn;
@@ -6208,7 +6339,7 @@ decorateType (ast *tree, RESULT_TYPE resultType, bool reduceTypeAllowed)
 
         dbuf_init (&dbuf, 128);
         dbuf_printf (&dbuf, "%d", length);
-        if (!length && !IS_VOID (tree->right->ftype))
+        if (!length)
           werrorfl (tree->filename, tree->lineno, E_COUNTOF_INVALID_TYPE);
         tree->type = EX_VALUE;
         tree->opval.val = constVal (dbuf_c_str (&dbuf));
@@ -6658,6 +6789,16 @@ decorateType (ast *tree, RESULT_TYPE resultType, bool reduceTypeAllowed)
           goto errorTreeReturn;
         }
 
+      if (IS_INTEGRAL (LTYPE (tree)) && !IS_BOOLEAN (LTYPE (tree)) &&
+          IS_PTR (RTYPE (tree)))
+        {
+          tree->right = newNode (CAST, newAst_LINK (copyLinkChain (LTYPE (tree))), tree->right);
+          tree->right->values.cast.implicitCast = 1;
+          tree->right->lineno = tree->right->left->lineno = tree->lineno;
+          tree->right->filename = tree->right->left->filename = tree->filename;
+          tree->right = decorateType (tree->right, RESULT_TYPE_NONE, reduceTypeAllowed);
+        }
+
       if (IS_STRUCT (LTYPE (tree)))
         tree = rewriteStructAssignment (tree);
       else
@@ -6968,7 +7109,7 @@ countofOp (sym_link *type)
   /* get the element count and convert it to character  */
   dbuf_init (&dbuf, 128);
   dbuf_printf (&dbuf, "%d", count = getElemCount (type));
-  if (!count && !IS_VOID (type))
+  if (!count)
     werror (E_COUNTOF_INVALID_TYPE);
 
   /* now convert into value  */
@@ -7942,6 +8083,11 @@ fixupInlineInDeclarators (struct initList *ival, long level)
           fixupInline (ival->init.node, level);
           break;
         case INIT_DEEP:
+          /* In { .p = make_pair (), .p.y = 7 }, make_pair () is saved
+             separately from the list updating p.y. In { .p = { 1, 2 } },
+             there is no saved expression to visit. */
+          if (ival->baseInitialiser)
+            fixupInline (ival->baseInitialiser, level);
           fixupInlineInDeclarators (ival->init.deep, level);
           break;
         }
@@ -8129,6 +8275,7 @@ expandInlineFuncsInDeclarators (struct initList *ival, ast * block)
           expandInlineFuncs (ival->init.node, block);
           break;
         case INIT_DEEP:
+          expandInlineFuncs (ival->baseInitialiser, block);
           expandInlineFuncsInDeclarators (ival->init.deep, block);
           break;
         }
@@ -8278,7 +8425,14 @@ expandInlineFuncs (ast * tree, ast * block)
           /* {{inline_function_code}}, retsym                         */
           tree->opval.op = ',';
           if (IFFUNC_ISCRITICAL (func->type))
-            inlinetree = newNode (CRITICAL, inlinetree, NULL);
+            {
+              /* The new node must be at the level of the block it wraps:
+                 fixupInline below takes the base level from it. */
+              ast *body = inlinetree;
+
+              inlinetree = newNode (CRITICAL, body, NULL);
+              copyAstLoc (inlinetree, body);
+            }
           tree->left = inlinetree;
           if (retsym)
               tree->right = newAst_VALUE (symbolVal (retsym));

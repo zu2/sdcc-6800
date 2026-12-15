@@ -878,7 +878,8 @@ allocLocal (symbol *sym)
             port->fun_prefix,
             currFunc->name, sym->name, sym->level, sym->block);
 
-  if (!sym->ismyparm && IS_ARRAY(sym->type) && DCL_ARRAY_LENGTH_TYPE (sym->type) != ARRAY_LENGTH_KNOWN_CONST)
+  if (!sym->ismyparm && (isVariableLengthArrayType (sym->type) ||
+                        (IS_ARRAY (sym->type) && DCL_ARRAY_LENGTH_TYPE (sym->type) == ARRAY_LENGTH_UNKNOWN)))
     {
       werrorfl (sym->fileDef, sym->lineDef, E_VLA_OBJECT);
       return;
@@ -1243,7 +1244,10 @@ redoStackOffsets (void)
       if (IS_AGGREGATE (sym->type))
         {
           SPEC_STAK (sym->etype) = sym->stack = (xsPtr + 1);
-          xsPtr += size;
+          /* Initialiser lowering happened after the provisional allocation. */
+          xsPtr += size + sym->flexArrayLength;
+          currFunc->xstack += sym->flexArrayLength;
+          SPEC_STAK (currFunc->etype) += sym->flexArrayLength;
           continue;
         }
 

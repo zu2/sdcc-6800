@@ -3,14 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
-#if defined(__SDCC_pic14) || defined(__SDCC_pic16)
-#include <malloc.h>
-#endif
 #include <testfwk.h>
-
-#if defined(__SDCC_pic14) || defined(__SDCC_pic16)
-_MALLOC_SPEC char heap[100];
-#endif
 
 void mallocfree(void)
 {
@@ -135,10 +128,6 @@ testMalloc (void)
   char *p;
   unsigned char i;
 
-
-#if defined(__SDCC_pic14) || defined(__SDCC_pic16)
-  __sdcc_heapinit(heap, sizeof heap);
-#endif
 
 #ifndef PORT_HOST
   p1 = malloc (0xFFFF);
