@@ -458,7 +458,7 @@ static void merge_spill_locations(const scon_t &SI)
   for(var_t v = 0; v < (var_t)boost::num_vertices(SI); v++)
     {
       symbol *sym = SI[v].sym;
-      if(!sym->isspilt || !sym->stackSpil || sym->isreqv || !sym->usl.spillLoc)
+      if(!sym->isspilt || !sym->stackSpil || !sym->usl.spillLoc)
         continue;
 
       symbol *sloc = sym->usl.spillLoc;

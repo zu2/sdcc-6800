@@ -985,7 +985,7 @@ serialRegMark (eBBlock ** ebbs, int count)
                   continue;
                 }
 
-              if (sym->usl.spillLoc && !sym->isreqv && !sym->stackSpil)
+              if (sym->usl.spillLoc && !sym->usl.spillLoc->_isparm && !sym->stackSpil)
                 sym->usl.spillLoc = NULL;
 
               if (max_alloc_bytes >= sym->nRegs)
