@@ -467,14 +467,14 @@ void mc6800_placeFixedStackVars (void)
         continue;
 
       fixed_stack_vars.push_back (sym);
-      fixed_stack_size += getSize (sym->type);
+      fixed_stack_size += getSize (sym->type) + sym->flexArrayLength;
     }
 
   int kpos = 0;
   for (symbol *sym : fixed_stack_vars)
     {
       SPEC_STAK (sym->etype) = sym->stack = kpos - fixed_stack_size;
-      kpos += getSize (sym->type);
+      kpos += getSize (sym->type) + sym->flexArrayLength;
     }
   mc6800_stack_base = fixed_stack_size;
 }
