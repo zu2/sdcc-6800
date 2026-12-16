@@ -585,40 +585,34 @@ genXorIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
 
   mc6800_setupXBases (&xbases, left, right, NULL);
 
-  if (!mc6800_regallocDryRun ())
-    tested = newiTempLabel (NULL);
   for (int offset = 0; offset < size; ++offset)
     {
+      reg_info *acc;
+
       if (IS_AOP_D (left) && offset == 0)
-        {
-          if (right->type == AOP_LIT && mc6800_aopIsLitVal (right, offset, 1, 0))
-            {
-              mc6800_emitOp ("tstb", MODE_INH, "");
-            }
-          else
-            {
-              mc6800_switchXToAop (&xbases, right);
-              mc6800_accopWithAop ("eor", mc6800_reg_b, right, offset);
-              mc6800_dirtyReg (mc6800_reg_b, false);
-            }
-        }
+        acc = mc6800_reg_b;
       else
         {
+          acc = mc6800_reg_a;
           mc6800_switchXToAop (&xbases, left);
-          mc6800_loadRegFromAop (mc6800_reg_a, left, offset);
-          if (right->type == AOP_LIT && mc6800_aopIsLitVal (right, offset, 1, 0))
-            {
-              mc6800_emitOp ("tsta", MODE_INH, "");
-            }
-          else
-            {
-              mc6800_switchXToAop (&xbases, right);
-              mc6800_accopWithAop ("eor", mc6800_reg_a, right, offset);
-            }
+          mc6800_loadRegFromAop (acc, left, offset);
+        }
+
+      if (right->type == AOP_LIT && mc6800_aopIsLitVal (right, offset, 1, 0))
+        mc6800_emitOpWithAcc ("tst", acc, MODE_INH, "");
+      else
+        {
+          mc6800_switchXToAop (&xbases, right);
+          mc6800_accopWithAop ("eor", acc, right, offset);
+          mc6800_dirtyReg (acc, false);
         }
 
       if (offset + 1 < size)
-        mc6800_emitBranch ("bne", tested);
+        {
+          if (!tested && !mc6800_regallocDryRun ())
+            tested = newiTempLabel (NULL);
+          mc6800_emitBranch ("bne", tested);
+        }
     }
 
   mc6800_freeXBases (&xbases);
