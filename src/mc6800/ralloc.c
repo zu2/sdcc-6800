@@ -28,8 +28,6 @@
 #include "gen.h"
 #include "dbuf_string.h"
 
-extern void genmc6800Code (iCode *);
-
 /* Shared with gen.c */
 bool mc6800_far_frame;
 static int mc6800_call_stack_size;
@@ -66,8 +64,6 @@ reg_info *mc6800_reg_xh;
 reg_info *mc6800_reg_x;
 reg_info *mc6800_reg_d;
 reg_info *mc6800_reg_sp;
-
-static void freeAllRegs ();
 
 /*-----------------------------------------------------------------*/
 /* mc6800_regWithIdx - returns pointer to register with index number */
@@ -308,19 +304,6 @@ regTypeNum (void)
         /* see how things go                  */
         sym->nRegs = 0;
     }
-}
-
-/*-----------------------------------------------------------------*/
-/* freeAllRegs - mark all registers as free                        */
-/*-----------------------------------------------------------------*/
-static void
-freeAllRegs ()
-{
-  int i;
-
-  for (i = 0; i < mc6800_nRegs; i++)
-    regsmc6800[i].isFree = 1;
-  mc6800_reg_x->aop = NULL;
 }
 
 /*-----------------------------------------------------------------*/
@@ -1039,10 +1022,5 @@ mc6800_assignRegisters (ebbIndex * ebbi)
     }
 
   genmc6800Code (ic);
-
-  /* mark all registers as free */
-  freeAllRegs ();
-
-  return;
 }
 

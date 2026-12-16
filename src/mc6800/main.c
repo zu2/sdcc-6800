@@ -34,8 +34,6 @@ static char _mc6800_defaultRules[] =
 #include "peeph.rul"
 };
 
-MC6800_OPTS mc6800_opts;
-
 static const mc6800opcodedata mc6800opcodeDataTable[] =
 {
   { ".db",   {{0, 0}, {0, 0}, {0, 0}, {0, 0}, {1, 0}, {0, 0}}, 0, 0, 0      , 0      ,  0, "......", OP_SPECIAL },
@@ -199,7 +197,6 @@ static struct sym_link *regParmFuncType;
 static void
 _mc6800_init (void)
 {
-  mc6800_opts.sub = SUB_MC6800;
   asm_addTree (&asm_asxxxx_mapping);
 }
 

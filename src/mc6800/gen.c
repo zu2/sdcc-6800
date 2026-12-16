@@ -43,7 +43,6 @@
 extern int allocInfo;
 static int pushReg (reg_info * reg, bool freereg);
 static void pullReg (reg_info * reg);
-static void adjustStack (int n);
 
 static const char *zero = "#0x00";
 
@@ -458,16 +457,6 @@ pullReg (reg_info * reg)
       break;
     }
   mc6800_useReg (reg);
-}
-
-/*--------------------------------------------------------------------------*/
-/* pullNull - Discard n bytes off the top of the stack                      */
-/*--------------------------------------------------------------------------*/
-static void
-pullNull (int n)
-{
-  wassert (n >= 0);
-  adjustStack (n);
 }
 
 /*--------------------------------------------------------------------------*/
@@ -2877,8 +2866,8 @@ genCall (iCode * ic)
       mc6800_freeAsmop (IC_RESULT (ic), NULL);
     }
 
-  if (ic->parmBytes + bigreturn * 2)
-    pullNull (ic->parmBytes + bigreturn * 2);
+  wassert (ic->parmBytes + bigreturn * 2 >= 0);
+  adjustStack (ic->parmBytes + bigreturn * 2);
 
   if ((ic->regsSaved || regalloc_dry_run) && !IFFUNC_CALLEESAVES (dtype))
     unsaveRegisters (ic);
@@ -3109,7 +3098,7 @@ genEndFunction (iCode * ic)
           mc6800_emitOp ("tap", MODE_INH, "");
           mc6800_reg_x->aop = NULL;
           pullReg (mc6800_reg_a);
-          pullNull (1);
+          adjustStack (1);
         }
       else
         {
