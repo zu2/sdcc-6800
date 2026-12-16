@@ -84,7 +84,6 @@ extern reg_info *mc6800_reg_sp;
 reg_info *mc6800_regWithIdx (int);
 void mc6800_useReg (reg_info * reg);
 void mc6800_freeReg (reg_info * reg);
-void mc6800_dirtyReg (reg_info * reg, bool freereg);
 
 iCode *mc6800_ralloc2_cc(ebbIndex *ebbi);
 void mc6800_placeFixedStackVars (void);

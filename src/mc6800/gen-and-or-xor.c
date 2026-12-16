@@ -214,7 +214,7 @@ genAndIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
   if (tested)
     {
       mc6800_emitLabel (tested);
-      mc6800_dirtyReg (mc6800_reg_x, false);
+      mc6800_reg_x->aop = NULL;
     }
 
   mc6800_pullAccs (pushedaccs);
@@ -394,7 +394,7 @@ genOrIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
   if (tested)
     {
       mc6800_emitLabel (tested);
-      mc6800_dirtyReg (mc6800_reg_x, false);
+      mc6800_reg_x->aop = NULL;
     }
 
   mc6800_pullAccs (pushedaccs);
@@ -612,7 +612,7 @@ genXorIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
   if (tested)
     mc6800_emitLabel (tested);
   if (size > 1)
-    mc6800_dirtyReg (mc6800_reg_x, false);
+    mc6800_reg_x->aop = NULL;
   mc6800_pullAccs (pushedaccs);
   mc6800_genIfxJump (ifx, "a");
 }

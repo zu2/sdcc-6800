@@ -171,26 +171,6 @@ mc6800_useReg (reg_info * reg)
 }
 
 /*-----------------------------------------------------------------*/
-/* mc6800_dirtyReg - marks a register as dirty                       */
-/*-----------------------------------------------------------------*/
-void
-mc6800_dirtyReg (reg_info * reg, bool freereg)
-{
-  switch (reg->rIdx)
-    {
-      case XL_IDX:
-      case XH_IDX:
-      case X_IDX:
-        mc6800_reg_x->aop = NULL;
-        break;
-      default:
-        break;
-    }
-  if (freereg)
-    mc6800_freeReg(reg);
-}
-
-/*-----------------------------------------------------------------*/
 /* createStackSpil - create a location on the stack to spil        */
 /*-----------------------------------------------------------------*/
 static symbol *
