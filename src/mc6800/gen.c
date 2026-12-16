@@ -6344,9 +6344,9 @@ genLeftShift (iCode *ic)
 
       if (count >= (AOP_TYPE (result) == AOP_DIR ? 2 : 3))
         {
-          if (mc6800_reg_b->isFree)
+          if (mc6800_regDead (B_IDX, ic))
             acc = mc6800_reg_b;
-          else if (mc6800_reg_a->isFree)
+          else if (mc6800_regDead (A_IDX, ic))
             acc = mc6800_reg_a;
         }
 
@@ -6689,9 +6689,9 @@ genRightShift (iCode *ic)
 
       if (count >= (AOP_TYPE (result) == AOP_DIR ? 2 : 3))
         {
-          if (mc6800_reg_b->isFree)
+          if (mc6800_regDead (B_IDX, ic))
             acc = mc6800_reg_b;
-          else if (mc6800_reg_a->isFree)
+          else if (mc6800_regDead (A_IDX, ic))
             acc = mc6800_reg_a;
         }
 
@@ -9261,8 +9261,8 @@ genmc6800iCode (iCode *ic, bool emitGenerated)
             }
           else
             {
-              reg_info *acc = (mc6800_reg_a->isFree || !mc6800_reg_b->isFree) ? mc6800_reg_a : mc6800_reg_b;
-              bool needpullacc = pushRegIfUsed (acc);
+              reg_info *acc = mc6800_chooseAcc (ic, MC6800MASK_D);
+              int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
 
               mc6800_setupXForAop (destaop);
               for (int offset = destaop->size - 1; offset >= 0; offset--)
@@ -9270,7 +9270,7 @@ genmc6800iCode (iCode *ic, bool emitGenerated)
                   mc6800_loadRegFromAop (acc, tmpaop[1], offset);
                   mc6800_storeRegToAop (acc, destaop, offset);
                 }
-              pullOrFreeReg (acc, needpullacc);
+              mc6800_pullAccs (pushedaccs);
             }
           if (xsave)
             restoreX (xsave);
