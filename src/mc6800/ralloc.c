@@ -1043,13 +1043,13 @@ mc6800_assignRegisters (ebbIndex * ebbi)
   serialRegMark (ebbs, count);
 
   /* The new register allocator invokes its magic */
-  mc6800_ralloc2_cc (ebbi);
+  ic = mc6800_ralloc2_cc (ebbi);
 
   if (currFunc && currFunc->stack + mc6800_call_stack_size > 255)
     {
       mc6800_far_frame = true;
       serialRegMark (ebbs, count);
-      mc6800_ralloc2_cc (ebbi);
+      ic = mc6800_ralloc2_cc (ebbi);
     }
 
   if (options.dump_i_code)
@@ -1060,9 +1060,6 @@ mc6800_assignRegisters (ebbIndex * ebbi)
 
   /* do the overlaysegment stuff SDCCmem.c */
   doOverlays (ebbs, count);
-
-  /* now get back the chain */
-  ic = iCodeLabelOptimize (iCodeFromeBBlock (ebbs, count));
 
   genmc6800Code (ic);
 
