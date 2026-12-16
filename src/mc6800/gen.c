@@ -2824,7 +2824,7 @@ genCall (iCode * ic)
 static int
 resultRemat (iCode * ic)
 {
-  if (SKIP_IC (ic) || ic->op == IFX)
+  if (SKIP_IC (ic))
     return 0;
 
   if (IC_RESULT (ic) && IS_ITEMP (IC_RESULT (ic)))
@@ -8868,11 +8868,7 @@ genmc6800iCode (iCode *ic, bool emitGenerated)
         _G.xIsStackTop = false;
       }
 
-    if (ic->op == IFX)
-      updateiTempRegisterUse (IC_COND (ic));
-    else if (ic->op == JUMPTABLE)
-      updateiTempRegisterUse (IC_JTCOND (ic));
-    else if (ic->op == RECEIVE)
+    if (ic->op == RECEIVE)
       {
         mc6800_useReg (mc6800_reg_a);
         mc6800_useReg (mc6800_reg_b);
@@ -9246,7 +9242,7 @@ drymc6800iCode (iCode *ic)
   init_aop_pass();
 
   iCode *ifx = mc6800DecIfx (ic);
-  if (!ifx && ic->op != IFX && ic->op != JUMPTABLE && IC_RESULT (ic))
+  if (!ifx && IC_RESULT (ic))
     ifx = ifxForOp (IC_RESULT (ic), ic);
   bool ifxgenerated = ifx && ifx->generated;
   if (ifx)

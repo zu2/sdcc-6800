@@ -335,61 +335,48 @@ packRegsForAssign (iCode * ic, eBBlock * ebp)
       if (SKIP_IC2 (dic))
         continue;
 
-      if (dic->op == IFX)
+      if (IS_TRUE_SYMOP (IC_RESULT (dic)) &&
+          IS_OP_VOLATILE (IC_RESULT (dic)))
         {
-          if (IS_SYMOP (IC_COND (dic)) &&
-              (IC_COND (dic)->key == IC_RESULT (ic)->key ||
-               IC_COND (dic)->key == IC_RIGHT (ic)->key))
-            {
-              dic = NULL;
-              break;
-            }
+          dic = NULL;
+          break;
         }
-      else
+
+      if (IS_SYMOP (IC_RESULT (dic)) &&
+          IC_RESULT (dic)->key == IC_RIGHT (ic)->key)
         {
-          if (IS_TRUE_SYMOP (IC_RESULT (dic)) &&
-              IS_OP_VOLATILE (IC_RESULT (dic)))
-            {
-              dic = NULL;
-              break;
-            }
+          if (POINTER_SET (dic))
+            dic = NULL;
+          break;
+        }
 
-          if (IS_SYMOP (IC_RESULT (dic)) &&
-              IC_RESULT (dic)->key == IC_RIGHT (ic)->key)
-            {
-              if (POINTER_SET (dic))
-                dic = NULL;
-              break;
-            }
+      if (IS_SYMOP (IC_RIGHT (dic)) &&
+          (IC_RIGHT (dic)->key == IC_RESULT (ic)->key ||
+           IC_RIGHT (dic)->key == IC_RIGHT (ic)->key))
+        {
+          dic = NULL;
+          break;
+        }
 
-          if (IS_SYMOP (IC_RIGHT (dic)) &&
-              (IC_RIGHT (dic)->key == IC_RESULT (ic)->key ||
-               IC_RIGHT (dic)->key == IC_RIGHT (ic)->key))
-            {
-              dic = NULL;
-              break;
-            }
+      if (IS_SYMOP (IC_LEFT (dic)) &&
+          (IC_LEFT (dic)->key == IC_RESULT (ic)->key ||
+           IC_LEFT (dic)->key == IC_RIGHT (ic)->key))
+        {
+          dic = NULL;
+          break;
+        }
 
-          if (IS_SYMOP (IC_LEFT (dic)) &&
-              (IC_LEFT (dic)->key == IC_RESULT (ic)->key ||
-               IC_LEFT (dic)->key == IC_RIGHT (ic)->key))
-            {
-              dic = NULL;
-              break;
-            }
+      if (POINTER_SET (dic) &&
+          IC_RESULT (dic)->key == IC_RESULT (ic)->key)
+        {
+          dic = NULL;
+          break;
+        }
 
-          if (POINTER_SET (dic) &&
-              IC_RESULT (dic)->key == IC_RESULT (ic)->key)
-            {
-              dic = NULL;
-              break;
-            }
-
-          if (dic->op == CALL || dic->op == PCALL)
-            {
-              dic = NULL;
-              break;
-            }
+      if (dic->op == CALL || dic->op == PCALL)
+        {
+          dic = NULL;
+          break;
         }
     }
 
@@ -912,16 +899,13 @@ serialRegMark (eBBlock ** ebbs, int count)
             mc6800_call_stack_size = ic->parmBytes + 2;
 
           /* if result is present && is a true symbol */
-          if (IC_RESULT (ic) && ic->op != IFX &&
-              IS_TRUE_SYMOP (IC_RESULT (ic)))
+          if (IS_TRUE_SYMOP (IC_RESULT (ic)))
             {
               OP_SYMBOL (IC_RESULT (ic))->allocreq++;
             }
 
           /* some don't need registers */
           if (SKIP_IC2 (ic) ||
-              ic->op == JUMPTABLE ||
-              ic->op == IFX ||
               ic->op == IPUSH ||
               (IC_RESULT (ic) && POINTER_SET (ic)))
             {
