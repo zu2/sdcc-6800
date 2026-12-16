@@ -178,10 +178,8 @@ genAndIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
 
   struct xbases xbases;
   symbol *tested = NULL;
-  int pushed = mc6800_pushLiveAccs (ic, MC6800MASK_A);
+  int pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_A);
 
-  if (IS_AOP_WITH_A (left))
-    mc6800_useReg (mc6800_reg_a);
   mc6800_setupXBases (&xbases, left, right, NULL);
 
   for (int offset = 0; offset < size; ++offset)
@@ -206,7 +204,6 @@ genAndIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
           mc6800_loadRegFromAop (mc6800_reg_a, left, offset);
           mc6800_switchXToAop (&xbases, right);
           mc6800_accopWithAop ("bit", mc6800_reg_a, right, offset);
-          mc6800_freeReg (mc6800_reg_a);
         }
 
       if (offset + 1 < size)
@@ -224,7 +221,7 @@ genAndIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
       mc6800_dirtyReg (mc6800_reg_x, false);
     }
 
-  mc6800_pullAccs (pushed);
+  mc6800_pullAccs (pushedaccs);
   mc6800_genIfxJump (ifx, "a");
 }
 
@@ -364,12 +361,8 @@ genOrIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
   int size = max (left->size, right->size);
   struct xbases xbases;
   symbol *tested = NULL;
-  int pushed = mc6800_pushLiveAccs (ic, IS_AOP_D (left) ? MC6800MASK_D : MC6800MASK_A);
+  int pushedaccs = mc6800_pushLiveAccs (ic, IS_AOP_D (left) ? MC6800MASK_D : MC6800MASK_A);
 
-  if (IS_AOP_WITH_A (left))
-    mc6800_useReg (mc6800_reg_a);
-  if (IS_AOP_D (left))
-    mc6800_useReg (mc6800_reg_b);
   mc6800_setupXBases (&xbases, left, right, NULL);
 
   for (int offset = 0; offset < size; ++offset)
@@ -391,7 +384,6 @@ genOrIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
           mc6800_loadRegFromAop (mc6800_reg_a, left, offset);
           mc6800_switchXToAop (&xbases, right);
           mc6800_accopWithAop ("ora", mc6800_reg_a, right, offset);
-          mc6800_freeReg (mc6800_reg_a);
         }
 
       if (offset + 1 < size)
@@ -409,7 +401,7 @@ genOrIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
       mc6800_dirtyReg (mc6800_reg_x, false);
     }
 
-  mc6800_pullAccs (pushed);
+  mc6800_pullAccs (pushedaccs);
   if (ifx)
     mc6800_genIfxJump (ifx, "a");
 }
@@ -589,12 +581,8 @@ genXorIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
   int size = max (left->size, right->size);
   struct xbases xbases;
   symbol *tested = NULL;
-  int pushed = mc6800_pushLiveAccs (ic, IS_AOP_D (left) ? MC6800MASK_D : MC6800MASK_A);
+  int pushedaccs = mc6800_pushLiveAccs (ic, IS_AOP_D (left) ? MC6800MASK_D : MC6800MASK_A);
 
-  if (IS_AOP_WITH_A (left))
-    mc6800_useReg (mc6800_reg_a);
-  if (IS_AOP_D (left))
-    mc6800_useReg (mc6800_reg_b);
   mc6800_setupXBases (&xbases, left, right, NULL);
 
   if (!mc6800_regallocDryRun ())
@@ -627,8 +615,6 @@ genXorIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
               mc6800_switchXToAop (&xbases, right);
               mc6800_accopWithAop ("eor", mc6800_reg_a, right, offset);
             }
-
-          mc6800_freeReg (mc6800_reg_a);
         }
 
       if (offset + 1 < size)
@@ -640,7 +626,7 @@ genXorIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
     mc6800_emitLabel (tested);
   if (size > 1)
     mc6800_dirtyReg (mc6800_reg_x, false);
-  mc6800_pullAccs (pushed);
+  mc6800_pullAccs (pushedaccs);
   if (ifx)
     mc6800_genIfxJump (ifx, "a");
 }
