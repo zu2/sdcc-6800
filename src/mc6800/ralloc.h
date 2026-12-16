@@ -69,7 +69,6 @@ typedef struct reg_info
     short bytes[2];
     struct asmop *aop;
     unsigned isFree:1;		/* is currently unassigned */
-    unsigned isDead:1;      /* does not need to survive current instruction */
     int xStackBase;
   }
 reg_info;

@@ -38,24 +38,24 @@ static int mc6800_call_stack_size;
 reg_info regsmc6800[] =
 {
 
-  {A_IDX,   "a",  MC6800MASK_A,  1, {A_IDX}, NULL, 0, 1},
-  {B_IDX,   "b",  MC6800MASK_B,  1, {B_IDX}, NULL, 0, 1},
-  {XL_IDX,  "xl", MC6800MASK_XL, 1, {XL_IDX}, NULL, 0, 1},
-  {XH_IDX,  "xh", MC6800MASK_XH, 1, {XH_IDX}, NULL, 0, 1},
-  {TEMP0L_IDX, "REGTEMP0+1", 0, 1, {TEMP0L_IDX}, NULL, 0, 1},
-  {TEMP0H_IDX, "REGTEMP0", 0, 1, {TEMP0H_IDX}, NULL, 0, 1},
-  {TEMP1L_IDX, "REGTEMP1+1", 0, 1, {TEMP1L_IDX}, NULL, 0, 1},
-  {TEMP1H_IDX, "REGTEMP1", 0, 1, {TEMP1H_IDX}, NULL, 0, 1},
-  {TEMPXL_IDX, "REGTEMPX+1", 0, 1, {TEMPXL_IDX}, NULL, 0, 1},
-  {TEMPXH_IDX, "REGTEMPX", 0, 1, {TEMPXH_IDX}, NULL, 0, 1},
-  {X_IDX,   "x",  MC6800MASK_X,  2, {XL_IDX, XH_IDX}, NULL, 0, 1},
-  {D_IDX,   "d",  MC6800MASK_D,  2, {B_IDX, A_IDX}, NULL, 0, 1},
-  {TEMP0_IDX, "temp0", 0, 2, {TEMP0L_IDX, TEMP0H_IDX}, NULL, 0, 1},
-  {TEMP1_IDX, "temp1", 0, 2, {TEMP1L_IDX, TEMP1H_IDX}, NULL, 0, 1},
-  {TEMPX_IDX, "tempx", 0, 2, {TEMPXL_IDX, TEMPXH_IDX}, NULL, 0, 1},
+  {A_IDX,   "a",  MC6800MASK_A,  1, {A_IDX}, NULL, 0},
+  {B_IDX,   "b",  MC6800MASK_B,  1, {B_IDX}, NULL, 0},
+  {XL_IDX,  "xl", MC6800MASK_XL, 1, {XL_IDX}, NULL, 0},
+  {XH_IDX,  "xh", MC6800MASK_XH, 1, {XH_IDX}, NULL, 0},
+  {TEMP0L_IDX, "REGTEMP0+1", 0, 1, {TEMP0L_IDX}, NULL, 0},
+  {TEMP0H_IDX, "REGTEMP0", 0, 1, {TEMP0H_IDX}, NULL, 0},
+  {TEMP1L_IDX, "REGTEMP1+1", 0, 1, {TEMP1L_IDX}, NULL, 0},
+  {TEMP1H_IDX, "REGTEMP1", 0, 1, {TEMP1H_IDX}, NULL, 0},
+  {TEMPXL_IDX, "REGTEMPX+1", 0, 1, {TEMPXL_IDX}, NULL, 0},
+  {TEMPXH_IDX, "REGTEMPX", 0, 1, {TEMPXH_IDX}, NULL, 0},
+  {X_IDX,   "x",  MC6800MASK_X,  2, {XL_IDX, XH_IDX}, NULL, 0},
+  {D_IDX,   "d",  MC6800MASK_D,  2, {B_IDX, A_IDX}, NULL, 0},
+  {TEMP0_IDX, "temp0", 0, 2, {TEMP0L_IDX, TEMP0H_IDX}, NULL, 0},
+  {TEMP1_IDX, "temp1", 0, 2, {TEMP1L_IDX, TEMP1H_IDX}, NULL, 0},
+  {TEMPX_IDX, "tempx", 0, 2, {TEMPXL_IDX, TEMPXH_IDX}, NULL, 0},
 
-  {CND_IDX, "C",  0, 1, {CND_IDX}, NULL, 0, 1},
-  {SP_IDX,  "sp", 0, 1, {SP_IDX}, NULL, 0, 1},
+  {CND_IDX, "C",  0, 1, {CND_IDX}, NULL, 0},
+  {SP_IDX,  "sp", 0, 1, {SP_IDX}, NULL, 0},
 };
 static const int mc6800_nRegs = TEMPX_IDX + 1;
 

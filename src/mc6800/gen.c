@@ -488,22 +488,6 @@ pushRegIfUsed (reg_info *reg)
 }
 
 /*--------------------------------------------------------------------------*/
-/* pushRegIfSurv - Push register reg if marked surviving. Returns true if   */
-/*                 the push was performed, false otherwise.                 */
-/*--------------------------------------------------------------------------*/
-static bool
-pushRegIfSurv (reg_info *reg)
-{
-  if (!reg->isDead)
-    {
-      pushReg (reg, true);
-      return true;
-    }
-  else
-    return false;
-}
-
-/*--------------------------------------------------------------------------*/
 /* pullOrFreeReg - If needpull is true, register reg is pulled from the     */
 /*                 stack. Otherwise register reg is marked as free.         */
 /*--------------------------------------------------------------------------*/
@@ -967,11 +951,11 @@ mc6800_storeRegToAop (reg_info *reg, asmop * aop, int loffset)
 /*               the temporary, or NULL if X was not saved.                 */
 /*--------------------------------------------------------------------------*/
 static asmop *
-saveXIfSurv (void)
+saveXIfSurv (const iCode *ic)
 {
   asmop *xsave = NULL;
 
-  if (!mc6800_reg_x->isDead)
+  if (!mc6800_regDead (X_IDX, ic))
     {
       xsave = allocTempAop (2);
       mc6800_storeRegToAop (mc6800_reg_x, xsave, 0);
@@ -2726,7 +2710,7 @@ genPointerPush (iCode *ic)
       accsave = allocTempAop (1);
       mc6800_storeRegToAop (acc, accsave, 0);
     }
-  asmop *xsave = saveXIfSurv ();
+  asmop *xsave = saveXIfSurv (ic);
 
   int size = getSize (operandType (IC_LEFT (ic))->next);
   asmop *derefaop = aopDerefAop (left->aop, 0);
@@ -5339,7 +5323,7 @@ genCmpEQorNE (iCode * ic, iCode * ifx)
   symbol *jlbl = NULL;
   symbol *tlbl_NE = NULL;
   symbol *tlbl_EQ = NULL;
-  bool needpulla = false;
+  int pushed_a = 0;
   bool loaded;
   reg_info *acc = mc6800_reg_a;
   struct xbases xbases = {0};
@@ -5545,8 +5529,8 @@ genCmpEQorNE (iCode * ic, iCode * ifx)
       if (!ifx
           || AOP_TYPE (left) != AOP_REG
           || (AOP (left)->regmask & ~MC6800MASK_D))
-        needpulla = mc6800_pushLiveAccs (ic, MC6800MASK_A);
-      if (ifx && needpulla && !regalloc_dry_run)
+        pushed_a = mc6800_pushLiveAccs (ic, MC6800MASK_A);
+      if (ifx && pushed_a && !regalloc_dry_run)
         tlbl_pull = newiTempLabel (NULL);
       mc6800_setupXBases (&xbases, AOP (left), AOP (right), ifx ? NULL : AOP (result));
       offset = 0;
@@ -5600,11 +5584,11 @@ genCmpEQorNE (iCode * ic, iCode * ifx)
             }
           offset++;
           }
-      if (ifx && needpulla)
+      if (ifx && pushed_a)
         {
           if (!regalloc_dry_run)
             mc6800_emitLabel (tlbl_pull);
-          pullReg (mc6800_reg_a);
+          mc6800_pullAccs (pushed_a);
         }
     }
   mc6800_freeAsmop (right, NULL, ic, false);
@@ -5642,8 +5626,8 @@ genCmpEQorNE (iCode * ic, iCode * ifx)
     {
       symbol *tlbl = (regalloc_dry_run ? 0 : newiTempLabel (NULL));
 
-      if (acc == mc6800_reg_a && !needpulla)
-        needpulla = pushRegIfSurv (mc6800_reg_a);
+      if (acc == mc6800_reg_a && !pushed_a)
+        pushed_a = mc6800_pushLiveAccs (ic, MC6800MASK_A);
       if (opcode == EQ_OP)
         {
           if (!tlbl_EQ && !regalloc_dry_run)
@@ -5678,7 +5662,7 @@ genCmpEQorNE (iCode * ic, iCode * ifx)
       mc6800_reg_x->aop = NULL;
       mc6800_switchXToAop (&xbases, AOP (result));
       storeRegToFullAop (acc, AOP (result), false);
-      pullOrFreeReg (mc6800_reg_a, needpulla);
+      mc6800_pullAccs (pushed_a);
       mc6800_freeAsmop (result, NULL, ic, true);
     }
   mc6800_freeXBases (&xbases);
@@ -6188,10 +6172,9 @@ AccRsh (reg_info *reg, int shCount, bool sign)
 /* genLeftShift2 - left shift two bytes by known amount != 0    */
 /*-----------------------------------------------------------------*/
 static void
-genLeftShift2 (operand *result, operand *left, int shCount)
+genLeftShift2 (operand *result, operand *left, int shCount, const iCode *ic)
 {
   int i;
-  bool needpulla, needpullb;
 
   sym_link *resulttype = operandType (result);
   unsigned topbytemask = (IS_BITINT (resulttype) && SPEC_USIGN (resulttype) && (SPEC_BITINTWIDTH (resulttype) % 8)) ?
@@ -6206,7 +6189,7 @@ genLeftShift2 (operand *result, operand *left, int shCount)
     {
       shCount -= 8;
 
-      needpulla = pushRegIfSurv (mc6800_reg_a);
+      int pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_A);
       if (AOP_SIZE (result) > 1)
         {
           mc6800_loadRegFromAop (mc6800_reg_a, AOP (left), 0);
@@ -6218,14 +6201,13 @@ genLeftShift2 (operand *result, operand *left, int shCount)
           mc6800_storeRegToAop (mc6800_reg_a, AOP (result), 1);
         }
       mc6800_storeConstToAop (0, AOP (result), LSB, mc6800_reg_a);
-      pullOrFreeReg (mc6800_reg_a, needpulla);
+      mc6800_pullAccs (pushedaccs);
     }
 
   /*  1 <= shCount <= 7 */
   else
     {
-      needpulla = pushRegIfSurv (mc6800_reg_a);
-      needpullb = pushRegIfSurv (mc6800_reg_b);
+      int pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_D);
       mc6800_loadRegFromAop (mc6800_reg_d, AOP (left), 0);
       for (i = 0; i < shCount; i++)
         {
@@ -6237,8 +6219,7 @@ genLeftShift2 (operand *result, operand *left, int shCount)
           mc6800_emitOp ("anda", MODE_IMM, "#0x%02x", topbytemask);
         }
       storeRegToFullAop (mc6800_reg_d, AOP (result), 0);
-      pullOrFreeReg (mc6800_reg_b, needpullb);
-      pullOrFreeReg (mc6800_reg_a, needpulla);
+      mc6800_pullAccs (pushedaccs);
     }
 }
 
@@ -6390,7 +6371,7 @@ genLeftShift (iCode *ic)
     {
       reg_info *acc = AOP (result)->aopu.aop_reg[0];
 
-      assert (acc->isDead);
+      assert (mc6800_regDead (acc->rIdx, ic));
       mc6800_loadRegFromAop (acc, AOP (left), 0);
       AccLsh (acc, count);
       if (topbytemask != 0xff)
@@ -6405,14 +6386,14 @@ genLeftShift (iCode *ic)
        AOP_TYPE (result) == AOP_SOF))
     {
       mc6800_setupXForAop (AOP (result));
-      genLeftShift2 (result, left, count);
+      genLeftShift2 (result, left, count, ic);
       goto release;
     }
   if (IS_AOP_D (AOP (left)) && IS_AOP_D (AOP (result)) && topbytemask == 0xff &&
       (count <= 4 || (count >= 8 && count < 16)))
     {
       if (count >= 8)
-        genLeftShift2 (result, left, count);
+        genLeftShift2 (result, left, count, ic);
       else
         while (count--)
           {
@@ -6613,16 +6594,15 @@ release:
 /* genRightShift2 - right shift two bytes by known amount != 0  */
 /*-----------------------------------------------------------------*/
 static void
-genRightShift2 (operand * result, operand * left, int shCount, int sign)
+genRightShift2 (operand * result, operand * left, int shCount, int sign, const iCode *ic)
 {
   int i;
-  bool needpulla, needpullb;
 
   D (emitcode (";     genRightShift2", ""));
 
   if (shCount >= 8)
     {
-      needpulla = pushRegIfSurv (mc6800_reg_a);
+      int pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_A);
       mc6800_loadRegFromAop (mc6800_reg_a, AOP (left), 1);
       if (sign && shCount >= 11 && IS_AOP_D (AOP (result)))
         {
@@ -6650,12 +6630,11 @@ genRightShift2 (operand * result, operand * left, int shCount, int sign)
           AccRsh (mc6800_reg_a, shCount - 8, sign);
           storeRegToFullAop (mc6800_reg_a, AOP (result), sign);
         }
-      pullOrFreeReg (mc6800_reg_a, needpulla);
+      mc6800_pullAccs (pushedaccs);
     }
   else
     {
-      needpulla = pushRegIfSurv (mc6800_reg_a);
-      needpullb = pushRegIfSurv (mc6800_reg_b);
+      int pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_D);
       mc6800_loadRegFromAop (mc6800_reg_d, AOP (left), 0);
       for (i = 0; i < shCount; i++)
         {
@@ -6663,8 +6642,7 @@ genRightShift2 (operand * result, operand * left, int shCount, int sign)
           mc6800_emitOpWithAcc ("ror", mc6800_reg_b, MODE_INH, "");
         }
       mc6800_storeRegToAop (mc6800_reg_d, AOP (result), 0);
-      pullOrFreeReg (mc6800_reg_b, needpullb);
-      pullOrFreeReg (mc6800_reg_a, needpulla);
+      mc6800_pullAccs (pushedaccs);
     }
 }
 
@@ -6738,7 +6716,7 @@ genRightShift (iCode *ic)
     {
       reg_info *acc = AOP (result)->aopu.aop_reg[0];
 
-      assert (acc->isDead);
+      assert (mc6800_regDead (acc->rIdx, ic));
       mc6800_loadRegFromAop (acc, AOP (left), 0);
       AccRsh (acc, count, sign);
       storeRegToFullAop (acc, AOP (result), sign);
@@ -6751,13 +6729,13 @@ genRightShift (iCode *ic)
        AOP_TYPE (result) == AOP_SOF))
     {
       mc6800_setupXForAop (AOP (result));
-      genRightShift2 (result, left, count, sign);
+      genRightShift2 (result, left, count, sign, ic);
       goto release;
     }
   if (IS_AOP_D (AOP (left)) && IS_AOP_D (AOP (result)) &&
       (count <= 4 || (count >= 8 && count < 16)))
     {
-      genRightShift2 (result, left, count, sign);
+      genRightShift2 (result, left, count, sign, ic);
       goto release;
     }
 
@@ -6995,7 +6973,7 @@ genUnpackBitsImmed (operand * left, operand *right, operand * result, iCode * ic
 
   if ((derefaop->type == AOP_SOF || (derefaop->type == AOP_XPTR && !IS_AOP_XPTR_IN_X (derefaop)))
       && !IS_AOP_X (AOP (result)))
-    xsave = saveXIfSurv ();
+    xsave = saveXIfSurv (ic);
   etype = getSpec (operandType (result));
   blen = SPEC_BLEN (etype);
   bstr = SPEC_BSTR (etype);
@@ -7275,7 +7253,7 @@ genDataPointerGet (operand * left, operand * right, operand * result, iCode * ic
 
   if ((derefaop->type == AOP_SOF || (derefaop->type == AOP_XPTR && !IS_AOP_XPTR_IN_X (derefaop)))
       && !IS_AOP_X (AOP (result)))
-    xsave = saveXIfSurv ();
+    xsave = saveXIfSurv (ic);
 
   if (ifx)
     {
@@ -7403,7 +7381,7 @@ genPackBitsImmed (operand * result, operand * left, sym_link * etype, operand * 
     }
   else if ((derefaop->type == AOP_SOF || (derefaop->type == AOP_XPTR && !IS_AOP_XPTR_IN_X (derefaop)))
            && !IS_AOP_X (rightaop))
-    xsave = saveXIfSurv ();
+    xsave = saveXIfSurv (ic);
 
   if ((IS_AOP_A (rightaop) || IS_AOP_B (rightaop)) && mc6800_regDead (rightaop->aopu.aop_reg[0]->rIdx, ic))
     reg = rightaop->aopu.aop_reg[0];
@@ -7850,7 +7828,7 @@ genDataPointerSet (operand * left, operand * right, operand * result, iCode * ic
 
   if ((derefaop->type == AOP_SOF || (derefaop->type == AOP_XPTR && !IS_AOP_XPTR_IN_X (derefaop)))
       && !IS_AOP_X (AOP (right)))
-    xsave = saveXIfSurv ();
+    xsave = saveXIfSurv (ic);
 
   genDataPointerStore (derefaop, AOP (right), ic);
 
@@ -9051,20 +9029,11 @@ genmc6800iCode (iCode *ic, bool emitGenerated)
       }
 
     for (i = A_IDX; i <= XH_IDX; i++)
-      {
-        if (bitVectBitValue (ic->rSurv, i))
-          {
-            mc6800_regWithIdx (i)->isDead = false;
-            mc6800_regWithIdx (i)->isFree = false;
-          }
-        else
-          mc6800_regWithIdx (i)->isDead = true;
-      }
+      if (bitVectBitValue (ic->rSurv, i))
+        mc6800_regWithIdx (i)->isFree = false;
 
     mc6800_reg_d->isFree = mc6800_reg_a->isFree && mc6800_reg_b->isFree;
-    mc6800_reg_d->isDead = mc6800_reg_a->isDead && mc6800_reg_b->isDead;
     mc6800_reg_x->isFree = mc6800_reg_xl->isFree && mc6800_reg_xh->isFree;
-    mc6800_reg_x->isDead = mc6800_reg_xl->isDead && mc6800_reg_xh->isDead;
   }
 
   int savedtemp = _G.tempOfs;
@@ -9277,7 +9246,7 @@ genmc6800iCode (iCode *ic, bool emitGenerated)
               destaop->size = tmpaop[1]->size;
               mc6800_freeAsmop (IC_RESULT (ic), NULL, ic, true);
               if (destaop->type == AOP_SOF || (destaop->type == AOP_XPTR && !IS_AOP_XPTR_IN_X (destaop)))
-                xsave = saveXIfSurv ();
+                xsave = saveXIfSurv (ic);
             }
           else
             destaop = AOP (IC_RESULT (ic));
