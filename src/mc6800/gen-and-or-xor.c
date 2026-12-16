@@ -355,7 +355,9 @@ genOrLitIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
 static void
 genOrIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
 {
-  if (ifx && genOrLitIfx (left, right, ic, ifx))
+  assert (ifx);
+
+  if (genOrLitIfx (left, right, ic, ifx))
     return;
 
   int size = max (left->size, right->size);
@@ -402,8 +404,7 @@ genOrIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
     }
 
   mc6800_pullAccs (pushedaccs);
-  if (ifx)
-    mc6800_genIfxJump (ifx, "a");
+  mc6800_genIfxJump (ifx, "a");
 }
 
 static void
@@ -575,7 +576,9 @@ genXorMemLitIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
 static void
 genXorIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
 {
-  if (ifx && genXorMemLitIfx (left, right, ic, ifx))
+  assert (ifx);
+
+  if (genXorMemLitIfx (left, right, ic, ifx))
     return;
 
   int size = max (left->size, right->size);
@@ -621,8 +624,7 @@ genXorIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
   if (size > 1)
     mc6800_dirtyReg (mc6800_reg_x, false);
   mc6800_pullAccs (pushedaccs);
-  if (ifx)
-    mc6800_genIfxJump (ifx, "a");
+  mc6800_genIfxJump (ifx, "a");
 }
 
 static void
