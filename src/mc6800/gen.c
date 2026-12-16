@@ -25,9 +25,6 @@
 
 /* Use the D macro for basic (unobtrusive) debugging messages */
 #define D(x) do if (options.verboseAsm) { x; } while (0)
-/* Use the DD macro for detailed debugging messages */
-#define DD(x)
-//#define DD(x) x
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -629,52 +626,6 @@ adjustStackFrame (int n, bool aFree, bool bFree)
   updateCFA ();
 }
 
-#if DD(1) -1 == 0
-/*--------------------------------------------------------------------------*/
-/* aopName - Return a string with debugging information about an asmop.     */
-/*--------------------------------------------------------------------------*/
-static char *
-aopName (asmop * aop)
-{
-  static char buffer[256];
-  char *buf = buffer;
-
-  if (!aop)
-    return "(asmop*)NULL";
-
-  switch (aop->type)
-    {
-    case AOP_IMMD:
-      sprintf (buf, "IMMD(%s)", aop->aopu.aop_immd);
-      return buf;
-    case AOP_LIT:
-      sprintf (buf, "LIT(%s)", aopLiteral (aop->aopu.aop_lit, 0));
-      return buf;
-    case AOP_DIR:
-      sprintf (buf, "DIR(%s)", aop->aopu.aop_dir);
-      return buf;
-    case AOP_EXT:
-      sprintf (buf, "EXT(%s)", aop->aopu.aop_dir);
-      return buf;
-    case AOP_SOF:
-      sprintf (buf, "SOF(%s)", OP_SYMBOL (aop->op)->name);
-      return buf;
-    case AOP_REG:
-      sprintf (buf, "REG(%s,%s,%s,%s)",
-               aop->aopu.aop_reg[3] ? aop->aopu.aop_reg[3]->name : "-",
-               aop->aopu.aop_reg[2] ? aop->aopu.aop_reg[2]->name : "-",
-               aop->aopu.aop_reg[1] ? aop->aopu.aop_reg[1]->name : "-",
-               aop->aopu.aop_reg[0] ? aop->aopu.aop_reg[0]->name : "-");
-      return buf;
-    default:
-      sprintf (buf, "?%d", aop->type);
-      return buf;
-    }
-
-  return "?";
-}
-#endif
-
 static void
 loadDFromX (void)
 {
@@ -725,9 +676,6 @@ mc6800_loadRegFromAop (reg_info * reg, asmop * aop, int loffset)
       return;
     }
   wassertl (aop->type != AOP_STL, "AOP_STL into a register other than D");
-
-
-  DD (emitcode ("", ";     loadRegFromAop (%s, %s, %d)", reg->name, aopName (aop), loffset));
 
   switch (regidx)
     {
@@ -827,8 +775,6 @@ mc6800_storeRegToAop (reg_info *reg, asmop * aop, int loffset)
   int regidx = reg->rIdx;
 
   D (emitcode (";     storeRegToAop", ""));
-  DD (emitcode ("", ";     storeRegToAop (%s, %s, %d)",
-                reg->name, aopName (aop), loffset));
 
   if (aop->type == AOP_DUMMY)
     return;
@@ -2077,7 +2023,6 @@ aopDerefAop (asmop * aop, int offset)
   struct dbuf_s dbuf;
 
   D (emitcode (";     aopDerefAop", ""));
-  DD (emitcode ("", ";     aopDerefAop(%s)", aopName (aop)));
   if (aop->op)
     {
 
@@ -9398,15 +9343,6 @@ genmc6800Code (iCode *lic)
       genmc6800iCode (ic, false);
       //if (options.verboseAsm)
       //  emitcode (";", "iCode %d (key %d) total cost: %d\n", ic->seq, ic->key, (int) regalloc_dry_run_cost);
-
-      if (!mc6800_reg_a->isFree)
-        DD (emitcode ("", "; forgot to free a"));
-      if (!mc6800_reg_b->isFree)
-        DD (emitcode ("", "; forgot to free b"));
-      if (!mc6800_reg_x->isFree)
-        DD (emitcode ("", "; forgot to free x"));
-      if (!mc6800_reg_d->isFree)
-        DD (emitcode ("", "; forgot to free d"));
     }
 
   if (options.debug)

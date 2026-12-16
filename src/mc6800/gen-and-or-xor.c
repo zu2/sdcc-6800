@@ -25,9 +25,6 @@
 
 /* Use the D macro for basic (unobtrusive) debugging messages */
 #define D(x) do if (options.verboseAsm) { x; } while (0)
-/* Use the DD macro for detailed debugging messages */
-#define DD(x)
-//#define DD(x) x
 
 #include <string.h>
 
@@ -301,11 +298,6 @@ mc6800_genAnd (iCode * ic, iCode * ifx)
       goto release;
     }
 
-#ifdef DEBUG_TYPE
-  DD (emitcode ("", "; Type res[%d] = l[%d]&r[%d]", AOP_TYPE (result), AOP_TYPE (left), AOP_TYPE (right)));
-  DD (emitcode ("", "; Size res[%d] = l[%d]&r[%d]", AOP_SIZE (result), AOP_SIZE (left), AOP_SIZE (right)));
-#endif
-
   /* if left is a literal & right is not then exchange them */
   if (AOP_TYPE (left) == AOP_LIT && AOP_TYPE (right) != AOP_LIT)
     {
@@ -480,11 +472,6 @@ mc6800_genOr (iCode * ic, iCode * ifx)
       mc6800_unimplemented (__FILE__, __LINE__);
       goto release;
     }
-
-#ifdef DEBUG_TYPE
-  DD (emitcode ("", "; Type res[%d] = l[%d]|r[%d]", AOP_TYPE (result), AOP_TYPE (left), AOP_TYPE (right)));
-  DD (emitcode ("", "; Size res[%d] = l[%d]|r[%d]", AOP_SIZE (result), AOP_SIZE (left), AOP_SIZE (right)));
-#endif
 
   /* if left is a literal & right is not then exchange them */
   if (AOP_TYPE (left) == AOP_LIT && AOP_TYPE (right) != AOP_LIT)
@@ -693,11 +680,6 @@ mc6800_genXor (iCode * ic, iCode * ifx)
       mc6800_unimplemented (__FILE__, __LINE__);
       goto release;
     }
-
-#ifdef DEBUG_TYPE
-  DD (emitcode ("", "; Type res[%d] = l[%d]^r[%d]", AOP_TYPE (result), AOP_TYPE (left), AOP_TYPE (right)));
-  DD (emitcode ("", "; Size res[%d] = l[%d]^r[%d]", AOP_SIZE (result), AOP_SIZE (left), AOP_SIZE (right)));
-#endif
 
   /* if left is a literal & right is not then exchange them */
   if (AOP_TYPE (left) == AOP_LIT && AOP_TYPE (right) != AOP_LIT)
