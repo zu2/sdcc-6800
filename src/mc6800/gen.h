@@ -37,24 +37,15 @@ typedef enum
   }
 AOP_TYPE;
 
-enum
-  {
-    ACCUSE_D = 1,
-    ACCUSE_X
-  };
-
 /* type asmop : a homogenised type for
    all the different spaces an operand can be
    in */
 typedef struct asmop
   {
     AOP_TYPE type;
-    short coff;			/* current offset */
     short size;			/* total size */
     short regmask;              /* register mask if AOP_REG */
     operand *op;		/* originating operand */
-    unsigned code:1;		/* is in Code space */
-    unsigned freed:1;		/* already freed    */
     union
       {
 	value *aop_lit;		/* if literal */
@@ -111,7 +102,7 @@ reg_info *mc6800_chooseAcc (const iCode *ic, unsigned candidates);
 void mc6800_emitBranch (char *branchop, symbol * tlbl);
 void mc6800_emitOp (const char *inst, int mode, const char *fmt, ...);
 void mc6800_emitOpWithAcc (const char *inst, reg_info *acc, int mode, const char *fmt, ...);
-void mc6800_freeAsmop (operand * op, asmop * aaop, iCode * ic, bool pop);
+void mc6800_freeAsmop (operand *op, asmop *aaop);
 void mc6800_freeXBases (struct xbases *xbases);
 void mc6800_genIfxJump (iCode * ic, char *jval);
 void mc6800_loadRegFromAop (reg_info * reg, asmop * aop, int loffset);

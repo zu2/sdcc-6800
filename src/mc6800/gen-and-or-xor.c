@@ -333,9 +333,9 @@ mc6800_genAnd (iCode * ic, iCode * ifx)
     genAndToAop (AOP (left), AOP (right), AOP (result), ic);
 
 release:
-  mc6800_freeAsmop (left, NULL, ic, true);
-  mc6800_freeAsmop (right, NULL, ic, true);
-  mc6800_freeAsmop (result, NULL, ic, true);
+  mc6800_freeAsmop (left, NULL);
+  mc6800_freeAsmop (right, NULL);
+  mc6800_freeAsmop (result, NULL);
 }
 
 static bool
@@ -515,9 +515,9 @@ mc6800_genOr (iCode * ic, iCode * ifx)
     genOrToAop (AOP (left), AOP (right), AOP (result), ic);
 
 release:
-  mc6800_freeAsmop (left, NULL, ic, true);
-  mc6800_freeAsmop (right, NULL, ic, true);
-  mc6800_freeAsmop (result, NULL, ic, true);
+  mc6800_freeAsmop (left, NULL);
+  mc6800_freeAsmop (right, NULL);
+  mc6800_freeAsmop (result, NULL);
 }
 
 static bool
@@ -730,7 +730,7 @@ mc6800_genXor (iCode * ic, iCode * ifx)
     genXorToAop (AOP (left), AOP (right), AOP (result), ic);
 
 release:
-  mc6800_freeAsmop (left, NULL, ic, true);
-  mc6800_freeAsmop (right, NULL, ic, true);
-  mc6800_freeAsmop (result, NULL, ic, true);
+  mc6800_freeAsmop (left, NULL);
+  mc6800_freeAsmop (right, NULL);
+  mc6800_freeAsmop (result, NULL);
 }
