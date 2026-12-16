@@ -78,7 +78,6 @@ genAndMemLitIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
             {
               while (offset + 1 < size && byteOfVal (mask, offset + 1) == 0xff)
                 mc6800_accopWithAop ("ora", acc, left, ++offset);
-              mc6800_dirtyReg (acc, false);
             }
           else
             mc6800_emitOpWithAcc ("bit", acc, MODE_IMM, "#0x%02x", (unsigned) byte);
@@ -94,7 +93,6 @@ genAndMemLitIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
           mc6800_emitBranch ("jmp", IC_TRUE (ifx));
           if (!dryRun)
             mc6800_emitLabel (next);
-          mc6800_dirtyReg (acc, false);
           return true;
         }
 
@@ -105,8 +103,6 @@ genAndMemLitIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
     mc6800_emitBranch ("jmp", IC_FALSE (ifx));
   if (ifTrue)
     mc6800_emitLabel (ifTrue);
-  if (size != 0)
-    mc6800_dirtyReg (acc, false);
   return true;
 }
 
@@ -276,7 +272,6 @@ genAndToAop (asmop *left, asmop *right, asmop *result, iCode *ic)
         {
           mc6800_switchXToAop (&xbases, right);
           mc6800_accopWithAop ("and", reg, right, offset);
-          mc6800_dirtyReg (reg, false);
         }
 
       mc6800_switchXToAop (&xbases, result);
@@ -378,7 +373,6 @@ genOrIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
         {
           mc6800_switchXToAop (&xbases, right);
           mc6800_accopWithAop ("ora", mc6800_reg_b, right, offset);
-          mc6800_dirtyReg (mc6800_reg_b, false);
         }
       else
         {
@@ -458,7 +452,6 @@ genOrToAop (asmop *left, asmop *right, asmop *result, iCode *ic)
         {
           mc6800_switchXToAop (&xbases, right);
           mc6800_accopWithAop ("ora", reg, right, offset);
-          mc6800_dirtyReg (reg, false);
         }
 
       mc6800_switchXToAop (&xbases, result);
@@ -558,7 +551,6 @@ genXorMemLitIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
           mc6800_emitBranch ("jmp", IC_TRUE (ifx));
           if (!dryRun)
             mc6800_emitLabel (next);
-          mc6800_dirtyReg (acc, false);
           return true;
         }
 
@@ -569,7 +561,6 @@ genXorMemLitIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
     mc6800_emitBranch ("jmp", IC_FALSE (ifx));
   if (ifTrue)
     mc6800_emitLabel (ifTrue);
-  mc6800_dirtyReg (acc, false);
   return true;
 }
 
@@ -607,7 +598,6 @@ genXorIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
         {
           mc6800_switchXToAop (&xbases, right);
           mc6800_accopWithAop ("eor", acc, right, offset);
-          mc6800_dirtyReg (acc, false);
         }
 
       if (offset + 1 < size)
@@ -673,7 +663,6 @@ genXorToAop (asmop *left, asmop *right, asmop *result, iCode *ic)
         {
           mc6800_switchXToAop (&xbases, right);
           mc6800_accopWithAop ("eor", reg, right, offset);
-          mc6800_dirtyReg (reg, false);
         }
 
       mc6800_switchXToAop (&xbases, result);

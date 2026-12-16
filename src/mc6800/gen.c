@@ -458,7 +458,6 @@ pullReg (reg_info * reg)
       break;
     }
   mc6800_useReg (reg);
-  mc6800_dirtyReg (reg, false);
 }
 
 /*--------------------------------------------------------------------------*/
@@ -637,8 +636,6 @@ adjustStackFrame (int n, bool aFree, bool bFree)
       freeTemp (savedAcc);
     }
   freeTemp (spTemp);
-  if (!savedAcc)
-    mc6800_dirtyReg (acc, false);
   _G.stackPushes -= n;
   updateCFA ();
 }
@@ -753,7 +750,6 @@ mc6800_loadRegFromAop (reg_info * reg, asmop * aop, int loffset)
           mc6800_emitOp ("stx", MODE_DIR, "*%s", tmp);
           mc6800_emitOp ("ldaa", MODE_DIR, loffset ? "*%s" : "*%s+1", tmp);
           freeTemp (tmp);
-          mc6800_dirtyReg (reg, false);
           break;
         }
       if (aop->type == AOP_REG)
@@ -768,7 +764,6 @@ mc6800_loadRegFromAop (reg_info * reg, asmop * aop, int loffset)
       else
         {
           emitOp_o ("ldaa", aop, loffset);
-          mc6800_dirtyReg (reg, false);
         }
       break;
     case B_IDX:
@@ -779,7 +774,6 @@ mc6800_loadRegFromAop (reg_info * reg, asmop * aop, int loffset)
           mc6800_emitOp ("stx", MODE_DIR, "*%s", tmp);
           mc6800_emitOp ("ldab", MODE_DIR, loffset ? "*%s" : "*%s+1", tmp);
           freeTemp (tmp);
-          mc6800_dirtyReg (reg, false);
           break;
         }
       if (aop->type == AOP_REG)
@@ -794,7 +788,6 @@ mc6800_loadRegFromAop (reg_info * reg, asmop * aop, int loffset)
       else
         {
           emitOp_o ("ldab", aop, loffset);
-          mc6800_dirtyReg (reg, false);
         }
       break;
     case X_IDX:
@@ -921,7 +914,6 @@ mc6800_storeRegToAop (reg_info *reg, asmop * aop, int loffset)
           mc6800_emitOp ("stx", MODE_DIR, "*%s", tmp);
           mc6800_emitOpWithAcc ("lda", aop->aopu.aop_reg[loffset], MODE_DIR, "*%s+1", tmp);
           freeTemp (tmp);
-          mc6800_dirtyReg (aop->aopu.aop_reg[loffset], false);
           break;
         }
       wassertl (aop->type != AOP_SOF && (aop->type != AOP_XPTR || IS_AOP_XPTR_IN_X (aop)), "X to AOP_SOF needs storeXToSof");
@@ -1355,7 +1347,6 @@ makeAopFromStl (asmop *dest, asmop *stl, reg_info *acc)
   mc6800_emitOpWithAcc ("adc", acc, MODE_IMM, "#%d", (delta >> 8) & 0xff);
   mc6800_storeRegToAop (acc, dest, 1);
   freeTempAop (tmpaop);
-  mc6800_dirtyReg (acc, false);
 }
 
 static bool
@@ -2335,7 +2326,6 @@ genNot (iCode * ic)
       mc6800_emitOpWithAcc ("lda", reg, MODE_IMM, "#0x00");
       mc6800_emitOpWithAcc ("sbc", reg, MODE_IMM, "#0xff");
     }
-  mc6800_dirtyReg (reg, false);
   if (IS_AOP_X (aop) && mc6800_regDead (X_IDX, ic))
     mc6800_freeReg (mc6800_reg_x);
   mc6800_switchXToAop (&xbases, AOP (IC_RESULT (ic)));
@@ -2466,11 +2456,9 @@ genUminus (iCode * ic)
           loadRegFromConst (mc6800_reg_b, 0);
           emitOp_o ("subb", AOP (IC_LEFT (ic)), 0);
           emitOp_o ("sbca", AOP (IC_LEFT (ic)), 1);
-          mc6800_dirtyReg (mc6800_reg_b, false);
         }
       if (maskedtopbyte)
         mc6800_emitOp ("anda", MODE_IMM, "#0x%02x", topbytemask);
-      mc6800_dirtyReg (mc6800_reg_a, false);
       mc6800_switchXToAop (&xbases, AOP (IC_RESULT (ic)));
       mc6800_storeRegToAop (mc6800_reg_d, AOP (IC_RESULT (ic)), 0);
       mc6800_freeXBases (&xbases);
@@ -2487,7 +2475,6 @@ genUminus (iCode * ic)
       if (offset)
         {
           mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
-          mc6800_dirtyReg (acc, false);
         }
       else
         loadRegFromConst (acc, 0);
@@ -2650,12 +2637,10 @@ genIpush (iCode * ic)
       mc6800_emitOp ("sts", MODE_DIR, "*%s", tmp);
       mc6800_emitOpWithAcc ("lda", acc, MODE_DIR, "*%s+1", tmp);
       mc6800_emitOpWithAcc ("add", acc, MODE_IMM, "#%d", delta & 0xff);
-      mc6800_dirtyReg (acc, false);
       mc6800_useReg (acc);
       pushReg (acc, true);
       mc6800_emitOpWithAcc ("lda", acc, MODE_DIR, "*%s", tmp);
       mc6800_emitOpWithAcc ("adc", acc, MODE_IMM, "#%d", (delta >> 8) & 0xff);
-      mc6800_dirtyReg (acc, false);
       mc6800_useReg (acc);
       pushReg (acc, true);
       freeTemp (tmp);
@@ -2985,7 +2970,6 @@ genFunction (iCode * ic)
       mc6800_emitOp ("inx", MODE_INH, "");
       mc6800_emitOp ("cpx", MODE_IMM, "#___SDCC_mc6800_regs_end");
       mc6800_emitBranch ("bne", tlbl);
-      mc6800_dirtyReg (mc6800_reg_a, false);
       mc6800_dirtyReg (mc6800_reg_x, false);
       _G.stackPushes += 26;
       updateCFA ();
@@ -3682,8 +3666,6 @@ genPlus2 (iCode *ic)
       accopwWithAop ("add", "adc", tmpaop);
       mc6800_emitOp ("addb", MODE_IMM, "#%d", delta & 0xff);
       mc6800_emitOp ("adca", MODE_IMM, "#%d", (delta >> 8) & 0xff);
-      mc6800_dirtyReg (mc6800_reg_a, false);
-      mc6800_dirtyReg (mc6800_reg_b, false);
       if (IS_AOP_X (result))
         {
           mc6800_storeRegToAop (mc6800_reg_d, tmpaop, 0);
@@ -3769,7 +3751,6 @@ genPlusMANY (iCode *ic)
       if (!mayskip && mc6800_aopIsLitVal (leftOp, offset, 1, 0x00))
         {
           mc6800_emitOpWithAcc ("lda", reg, MODE_IMM, "#0x00");
-          mc6800_dirtyReg (reg, false);
         }
       else
         {
@@ -4061,7 +4042,6 @@ genMinus1 (iCode *ic)
         {
           mc6800_emitOp ("nega", MODE_INH, "");
           mc6800_emitOp ("aba", MODE_INH, "");
-          mc6800_dirtyReg (mc6800_reg_a, false);
           if (maskedtopbyte)
             {
               mc6800_emitOp ("anda", MODE_IMM, "#0x%02x", topbytemask);
@@ -4080,7 +4060,6 @@ genMinus1 (iCode *ic)
       mc6800_switchXToAop (&xbases, leftOp);
       mc6800_loadRegFromAop (mc6800_reg_a, leftOp, 0);
       mc6800_emitOp ("sba", MODE_INH, "");
-      mc6800_dirtyReg (mc6800_reg_a, false);
       if (maskedtopbyte)
         {
           mc6800_emitOp ("anda", MODE_IMM, "#0x%02x", topbytemask);
@@ -4265,7 +4244,6 @@ genMinusMANY (iCode *ic)
       if (!mayskip && mc6800_aopIsLitVal (AOP (IC_LEFT (ic)), offset, 1, 0x00))
         {
           mc6800_emitOpWithAcc ("lda", reg, MODE_IMM, "#0x00");
-          mc6800_dirtyReg (reg, false);
         }
       else
         {
@@ -4582,12 +4560,10 @@ genCmp1 (iCode * ic, iCode * ifx, int opcode, int sign)
           mc6800_emitBranch ("bra", tlbl2);
           if (!regalloc_dry_run)
             mc6800_emitLabel (tlbl1);
-          mc6800_dirtyReg (reg, false);
           loadRegFromConst (reg, 1);
           if (!regalloc_dry_run)
             mc6800_emitLabel (tlbl2);
         }
-      mc6800_dirtyReg (reg, false);
       mc6800_setupXForAop (AOP (IC_RESULT (ic)));
       storeRegToFullAop (reg, AOP (IC_RESULT (ic)), false);
       mc6800_pullAccs (pushedaccs);
@@ -5104,7 +5080,6 @@ value_from_branches:
     mc6800_emitBranch ("bra", end);
     if (!regalloc_dry_run)
       mc6800_emitLabel (if_true);
-    mc6800_dirtyReg (acc, false);
     loadRegFromConst (acc, 1);
     if (!regalloc_dry_run)
       mc6800_emitLabel (end);
@@ -5132,7 +5107,6 @@ constant_result:
   loadRegFromConst (acc, cond);
 
 store_value:
-  mc6800_dirtyReg (acc, false);
   mc6800_setupXForAop (AOP (result));
   storeRegToFullAop (acc, AOP (result), false);
   mc6800_pullAccs (pushedaccs);
@@ -5258,11 +5232,9 @@ genCmpMANY (iCode * ic, iCode * ifx, int opcode, int sign)
       mc6800_emitBranch ("bra", tlbl2);
       if (!regalloc_dry_run)
         mc6800_emitLabel (tlbl1);
-      mc6800_dirtyReg (reg, false);
       loadRegFromConst (reg, 1);
       if (!regalloc_dry_run)
         mc6800_emitLabel (tlbl2);
-      mc6800_dirtyReg (reg, false);
       mc6800_switchXToAop (&xbases, AOP (IC_RESULT (ic)));
       storeRegToFullAop (reg, AOP (IC_RESULT (ic)), false);
       mc6800_pullAccs (pushedaccs);
@@ -5628,12 +5600,10 @@ genCmpEQorNE (iCode * ic, iCode * ifx)
           mc6800_emitBranch ("beq", tlbl_EQ);
           if (tlbl_NE)
             mc6800_emitLabel (tlbl_NE);
-          mc6800_dirtyReg (acc, false);
           loadRegFromConst (acc, 0);
           mc6800_emitBranch ("bra", tlbl);
           if (!regalloc_dry_run)
             mc6800_emitLabel (tlbl_EQ);
-          mc6800_dirtyReg (acc, false);
           loadRegFromConst (acc, 1);
         }
       else
@@ -5645,13 +5615,11 @@ genCmpEQorNE (iCode * ic, iCode * ifx)
           mc6800_emitBranch ("bra", tlbl);
           if (!regalloc_dry_run)
             mc6800_emitLabel (tlbl_NE);
-          mc6800_dirtyReg (acc, false);
           loadRegFromConst (acc, 1);
         }
 
       if (!regalloc_dry_run)
         mc6800_emitLabel (tlbl);
-      mc6800_dirtyReg (acc, false);
       mc6800_reg_x->aop = NULL;
       mc6800_switchXToAop (&xbases, AOP (result));
       storeRegToFullAop (acc, AOP (result), false);
@@ -5707,7 +5675,6 @@ genRRC (iCode * ic)
       mc6800_emitOp ("oraa", MODE_IMM, "#0x80");
       if (!regalloc_dry_run)
         mc6800_emitLabel (tlbl);
-      mc6800_dirtyReg (mc6800_reg_d, false);
       mc6800_switchXToAop (&xbases, AOP (result));
       mc6800_storeRegToAop (mc6800_reg_d, AOP (result), 0);
       mc6800_freeXBases (&xbases);
@@ -5720,13 +5687,11 @@ genRRC (iCode * ic)
       mc6800_switchXToAop (&xbases, AOP (left));
       mc6800_loadRegFromAop (mc6800_reg_a, AOP (left), 0);
       mc6800_emitOp ("lsra", MODE_INH, "");
-      mc6800_dirtyReg (mc6800_reg_a, false);
       for (offset = size - 1; offset >= 0; offset--)
         {
           mc6800_switchXToAop (&xbases, AOP (left));
           mc6800_loadRegFromAop (mc6800_reg_a, AOP (left), offset);
           mc6800_emitOp ("rora", MODE_INH, "");
-          mc6800_dirtyReg (mc6800_reg_a, false);
           mc6800_switchXToAop (&xbases, AOP (result));
           mc6800_storeRegToAop (mc6800_reg_a, AOP (result), offset);
         }
@@ -5779,7 +5744,6 @@ genRLC (iCode * ic)
       mc6800_emitOp ("aslb", MODE_INH, "");
       mc6800_emitOp ("rola", MODE_INH, "");
       mc6800_emitOp ("adcb", MODE_IMM, "#0x00");
-      mc6800_dirtyReg (mc6800_reg_d, false);
       mc6800_switchXToAop (&xbases, AOP (result));
       mc6800_storeRegToAop (mc6800_reg_d, AOP (result), 0);
       mc6800_freeXBases (&xbases);
@@ -5792,13 +5756,11 @@ genRLC (iCode * ic)
       mc6800_switchXToAop (&xbases, AOP (left));
       mc6800_loadRegFromAop (mc6800_reg_a, AOP (left), size - 1);
       mc6800_emitOp ("asla", MODE_INH, "");
-      mc6800_dirtyReg (mc6800_reg_a, false);
       for (offset = 0; offset < size; offset++)
         {
           mc6800_switchXToAop (&xbases, AOP (left));
           mc6800_loadRegFromAop (mc6800_reg_a, AOP (left), offset);
           mc6800_emitOp ("rola", MODE_INH, "");
-          mc6800_dirtyReg (mc6800_reg_a, false);
           mc6800_switchXToAop (&xbases, AOP (result));
           mc6800_storeRegToAop (mc6800_reg_a, AOP (result), offset);
         }
@@ -5851,7 +5813,6 @@ genGetAbit (iCode * ic)
       while (shCount--)
         mc6800_emitOpWithAcc ("lsr", reg, MODE_INH, "");
       mc6800_emitOpWithAcc ("and", reg, MODE_IMM, "#0x01");
-      mc6800_dirtyReg (reg, false);
       mc6800_switchXToAop (&xbases, AOP (result));
       storeRegToFullAop (reg, AOP (result), false);
     }
@@ -6002,7 +5963,6 @@ genSwap (iCode * ic)
       mc6800_loadRegFromAop (mc6800_reg_a, AOP (left), 0);
       mc6800_loadRegFromAop (mc6800_reg_b, AOP (left), 1);
     }
-  mc6800_dirtyReg (mc6800_reg_d, false);
   mc6800_switchXToAop (&xbases, AOP (result));
   mc6800_storeRegToAop (mc6800_reg_d, AOP (result), 0);
   mc6800_freeXBases (&xbases);
@@ -6051,7 +6011,6 @@ AccRol (reg_info *reg, int shCount)
             }
         }
     }
-  mc6800_dirtyReg (reg, false);
 }
 
 /*-----------------------------------------------------------------*/
@@ -6073,14 +6032,12 @@ AccLsh (reg_info *reg, int shCount)
       mc6800_emitOpWithAcc ("ror", reg, MODE_INH, "");
       mc6800_emitOpWithAcc ("and", reg, MODE_IMM, "#0xc0");
       /* total: 8 cycles, 5 bytes */
-      mc6800_dirtyReg (reg, false);
       return;
     case 7:
       mc6800_emitOpWithAcc ("ror", reg, MODE_INH, "");
       mc6800_emitOpWithAcc ("lda", reg, MODE_IMM, "#0");
       mc6800_emitOpWithAcc ("ror", reg, MODE_INH, "");
       /* total: 6 cycles, 4 bytes */
-      mc6800_dirtyReg (reg, false);
       return;
     }
 
@@ -6088,7 +6045,6 @@ AccLsh (reg_info *reg, int shCount)
   /* loop is used for the shift counts below 6.                   */
   for (i = 0; i < shCount; i++)
     mc6800_emitOpWithAcc ("asl", reg, MODE_INH, "");
-  mc6800_dirtyReg (reg, false);
 }
 
 
@@ -6108,13 +6064,11 @@ AccSRsh (reg_info *reg, int shCount)
       mc6800_emitOpWithAcc ("lda", reg, MODE_IMM, "#0x00");
       mc6800_emitOpWithAcc ("sbc", reg, MODE_IMM, "#0x00");
       /* total: 6 cycles, 5 bytes */
-      mc6800_dirtyReg (reg, false);
       return;
     }
 
   for (i = 0; i < shCount; i++)
     mc6800_emitOpWithAcc ("asr", reg, MODE_INH, "");
-  mc6800_dirtyReg (reg, false);
 }
 
 /*-----------------------------------------------------------------*/
@@ -6142,14 +6096,12 @@ AccRsh (reg_info *reg, int shCount, bool sign)
       mc6800_emitOpWithAcc ("rol", reg, MODE_INH, "");
       mc6800_emitOpWithAcc ("and", reg, MODE_IMM, "#0x03");
       /* total: 8 cycles, 5 bytes */
-      mc6800_dirtyReg (reg, false);
       return;
     case 7:
       mc6800_emitOpWithAcc ("rol", reg, MODE_INH, "");
       mc6800_emitOpWithAcc ("rol", reg, MODE_INH, "");
       mc6800_emitOpWithAcc ("and", reg, MODE_IMM, "#0x01");
       /* total: 6 cycles, 4 bytes */
-      mc6800_dirtyReg (reg, false);
       return;
     }
 
@@ -6157,7 +6109,6 @@ AccRsh (reg_info *reg, int shCount, bool sign)
   /* loop is used for the shift counts below 6.                   */ /* TODO */
   for (i = 0; i < shCount; i++)
     mc6800_emitOpWithAcc ("lsr", reg, MODE_INH, "");
-  mc6800_dirtyReg (reg, false);
 }
 
 
@@ -6393,7 +6344,6 @@ genLeftShift (iCode *ic)
             mc6800_emitOp ("aslb", MODE_INH, "");
             mc6800_emitOp ("rola", MODE_INH, "");
           }
-      mc6800_dirtyReg (mc6800_reg_d, false);
       goto release;
     }
 
@@ -6517,7 +6467,6 @@ genLeftShift (iCode *ic)
     {
       mc6800_emitOp ("aslb", MODE_INH, "");
       mc6800_emitOp ("rol", MODE_EXT, "%s", tmp);
-      mc6800_dirtyReg (mc6800_reg_b, false);
     }
   else
     {
@@ -6546,7 +6495,6 @@ genLeftShift (iCode *ic)
   else if (valueind)
     {
       mc6800_emitOp ("ldaa", MODE_DIR, "*%s", tmp);
-      mc6800_dirtyReg (mc6800_reg_a, false);
     }
 
   if (topbytemask != 0xff)
@@ -6616,7 +6564,6 @@ genRightShift2 (operand * result, operand * left, int shCount, int sign, const i
               mc6800_emitOp ("tab", MODE_INH, "");
               AccSRsh (mc6800_reg_a, 15 - shCount);
             }
-          mc6800_dirtyReg (mc6800_reg_d, false);
         }
       else
         {
@@ -6848,7 +6795,6 @@ genRightShift (iCode *ic)
     {
       mc6800_emitOp (sign ? "asr" : "lsr", MODE_EXT, "%s", tmp);
       mc6800_emitOp ("rorb", MODE_INH, "");
-      mc6800_dirtyReg (mc6800_reg_b, false);
     }
   else
     {
@@ -6877,7 +6823,6 @@ genRightShift (iCode *ic)
   else if (valueind)
     {
       mc6800_emitOp ("ldaa", MODE_DIR, "*%s", tmp);
-      mc6800_dirtyReg (mc6800_reg_a, false);
     }
 
   if (valueind && AOP_TYPE (result) != AOP_REG)
@@ -6996,7 +6941,6 @@ genUnpackBitsImmed (operand * left, operand *right, operand * result, iCode * ic
         {
           AccRsh (reg, bstr, false);
           mc6800_emitOpWithAcc ("and", reg, MODE_IMM, "#0x%02x", ((unsigned char) - 1) >> (8 - blen));
-          mc6800_dirtyReg (reg, false);
           if (!SPEC_USIGN (etype) && !IS_BOOLEAN (etype))
             {
               /* signed bitfield */
@@ -7014,7 +6958,6 @@ genUnpackBitsImmed (operand * left, operand *right, operand * result, iCode * ic
       else
         {
           mc6800_emitOpWithAcc ("and", reg, MODE_IMM, "#0x%02x", (((unsigned char) - 1) >> (8 - blen)) << bstr);
-          mc6800_dirtyReg (reg, false);
         }
       goto finish;
     }
@@ -7031,7 +6974,6 @@ genUnpackBitsImmed (operand * left, operand *right, operand * result, iCode * ic
           mc6800_switchXToAop (&xbases, derefaop);
           mc6800_accopWithAop ("ora", reg, derefaop, size - offset - 1);
         }
-      mc6800_dirtyReg (reg, false);
       goto finish;
     }
 
@@ -7415,7 +7357,6 @@ genPackBitsImmed (operand * result, operand * left, sym_link * etype, operand * 
             mc6800_emitOpWithAcc ("and", reg, MODE_IMM, "#0x%02x", mask);
           if (litval)
             mc6800_emitOpWithAcc ("ora", reg, MODE_IMM, "#0x%02llx", litval);
-          mc6800_dirtyReg (reg, false);
           mc6800_storeRegToAop (reg, derefaop, 0);
           goto release;
         }
@@ -7441,7 +7382,6 @@ genPackBitsImmed (operand * result, operand * left, sym_link * etype, operand * 
           mc6800_emitOpWithAcc ("and", reg, MODE_IMM, "#0x%02x", (~mask) & 0xff);
           mc6800_accopWithAop ("eor", reg, derefaop, 0);
         }
-      mc6800_dirtyReg (reg, false);
       mc6800_storeRegToAop (reg, derefaop, 0);
       goto release;
     }
@@ -7490,7 +7430,6 @@ genPackBitsImmed (operand * result, operand * left, sym_link * etype, operand * 
             mc6800_emitOpWithAcc ("and", reg, MODE_IMM, "#0x%02x", mask);
           if (litval)
             mc6800_emitOpWithAcc ("ora", reg, MODE_IMM, "#0x%02llx", litval);
-          mc6800_dirtyReg (reg, false);
           mc6800_storeRegToAop (reg, derefaop, size - offset - 1);
           goto release;
         }
@@ -7515,7 +7454,6 @@ genPackBitsImmed (operand * result, operand * left, sym_link * etype, operand * 
           mc6800_emitOpWithAcc ("and", reg, MODE_IMM, "#0x%02x", (~mask) & 0xff);
           mc6800_accopWithAop ("eor", reg, derefaop, size - offset - 1);
         }
-      mc6800_dirtyReg (reg, false);
       mc6800_storeRegToAop (reg, derefaop, size - offset - 1);
     }
 
@@ -7930,8 +7868,6 @@ genIfx (iCode * ic)
             mc6800_emitOpWithAcc ("and", reg, MODE_IMM, "#0x7F");
           while (offset >= 0)
             mc6800_accopWithAop ("ora", reg, aop, offset--);
-          if (aop->size > 1)
-            mc6800_dirtyReg (reg, false);
           mc6800_pullAccs (pushedaccs);
         }
     }
@@ -8416,7 +8352,6 @@ genCast2 (operand *result, operand *right, bool fixtopbyte, iCode *ic)
               mc6800_emitOp ("rola", MODE_INH, "");
               mc6800_emitOp ("ldaa", MODE_IMM, "#0x00");
               mc6800_emitOp ("sbca", MODE_IMM, "#0x00");
-              mc6800_dirtyReg (mc6800_reg_a, false);
               mc6800_useReg (mc6800_reg_a);
             }
           else
@@ -8470,7 +8405,6 @@ genCast2 (operand *result, operand *right, bool fixtopbyte, iCode *ic)
           mc6800_emitOpWithAcc ("rol", acc, MODE_INH, "");
           mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
           mc6800_emitOpWithAcc ("sbc", acc, MODE_IMM, "#0x00");
-          mc6800_dirtyReg (acc, false);
           if (fixtopbyte)
             fixTopByte (acc, resulttype);
           mc6800_storeRegToAop (acc, AOP (result), 1);
@@ -8495,7 +8429,6 @@ genCast2 (operand *result, operand *right, bool fixtopbyte, iCode *ic)
           mc6800_emitOpWithAcc ("rol", acc, MODE_INH, "");
           mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
           mc6800_emitOpWithAcc ("sbc", acc, MODE_IMM, "#0x00");
-          mc6800_dirtyReg (acc, false);
           if (fixtopbyte)
             fixTopByte (acc, resulttype);
           mc6800_storeRegToAop (acc, AOP (result), 1);
@@ -8608,7 +8541,6 @@ genCastMANY (operand *result, operand *right, bool fixtopbyte, const iCode *ic)
           mc6800_emitOpWithAcc ("rol", acc, MODE_INH, "");
           mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
           mc6800_emitOpWithAcc ("sbc", acc, MODE_IMM, "#0x00");
-          mc6800_dirtyReg (acc, false);
           for (offset = AOP_SIZE (right); offset <= top; offset++)
             {
               if (offset == top && fixtopbyte)
@@ -8649,7 +8581,6 @@ genCastMANY (operand *result, operand *right, bool fixtopbyte, const iCode *ic)
       mc6800_emitOpWithAcc ("rol", acc, MODE_INH, "");
       mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
       mc6800_emitOpWithAcc ("sbc", acc, MODE_IMM, "#0x00");
-      mc6800_dirtyReg (acc, false);
       for (offset = AOP_SIZE (right); offset <= top; offset++)
         {
           if (offset == top && fixtopbyte)
@@ -8766,7 +8697,6 @@ genCast (iCode * ic)
           mc6800_emitOpWithAcc ("lda", reg, MODE_IMM, "#0x00");
           mc6800_emitOpWithAcc ("rol", reg, MODE_INH, "");
         }
-      mc6800_dirtyReg (reg, false);
       mc6800_switchXToAop (&xbases, AOP (result));
       mc6800_storeRegToAop (reg, AOP (result), 0);
       mc6800_freeXBases (&xbases);
@@ -8900,7 +8830,6 @@ genCritical (iCode * ic)
     }
 
   mc6800_emitOp ("tpa", MODE_INH, "");
-  mc6800_dirtyReg (mc6800_reg_a, false);
   mc6800_emitOp ("sei", MODE_INH, "");
 
   if (IC_RESULT (ic))
@@ -9414,10 +9343,7 @@ genmc6800Code (iCode *lic)
   _G.xPointer = NULL;
   _G.xIsStackTop = false;
 
-  mc6800_dirtyReg (mc6800_reg_a, false);
-  mc6800_dirtyReg (mc6800_reg_b, false);
   mc6800_dirtyReg (mc6800_reg_x, false);
-  mc6800_dirtyReg (mc6800_reg_d, false);
 
   /* print the allocation information */
   if (allocInfo && currFunc)
