@@ -128,6 +128,7 @@ static void set_surviving_regs(const assignment &a, unsigned short int i, const 
 {
   iCode *ic = G[i].ic;
 
+  bitVectClear(ic->rMask);
   bitVectClear(ic->rSurv);
 
   cfg_alive_t::const_iterator v, v_end;
@@ -135,10 +136,14 @@ static void set_surviving_regs(const assignment &a, unsigned short int i, const 
     {
       if(a.global[*v] < 0)
         continue;
+      const reg_info *reg = mc6800_regWithIdx(places[a.global[*v]]);
+      for(int k = 0; k < I[*v].size; k++)
+        ic->rMask = bitVectSetBit(ic->rMask, reg->bytes[k]);
+
       if(G[i].dying.find(*v) == G[i].dying.end())
         if(!((IC_RESULT(ic) && !POINTER_SET(ic)) && IS_SYMOP(IC_RESULT(ic)) && OP_SYMBOL_CONST(IC_RESULT(ic))->key == I[*v].v))
           for(int k = 0; k < I[*v].size; k++)
-            ic->rSurv = bitVectSetBit(ic->rSurv, mc6800_regWithIdx(places[a.global[*v]])->bytes[k]);
+            ic->rSurv = bitVectSetBit(ic->rSurv, reg->bytes[k]);
     }
 }
 
