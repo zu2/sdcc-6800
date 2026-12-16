@@ -1058,9 +1058,6 @@ mc6800_assignRegisters (ebbIndex * ebbi)
       dumpLiveRanges (DUMP_LRANGE, liveRanges);
     }
 
-  /* do the overlaysegment stuff SDCCmem.c */
-  doOverlays (ebbs, count);
-
   genmc6800Code (ic);
 
   /* mark all registers as free */
