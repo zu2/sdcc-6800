@@ -122,7 +122,6 @@ freeTempAop (asmop *aop)
 
 static const char *aopGet (asmop * aop, int loffset);
 static bool stackBasedOffset (operand * opOffset);
-static void updateiTempRegisterUse (operand * op);
 static void genAssign1 (operand *result, operand *right, const iCode *ic);
 static void genAssign2 (operand *result, operand *right, iCode *ic);
 static void genAssignMANY (operand *result, operand *right, const iCode *ic);
@@ -454,35 +453,6 @@ pullReg (reg_info * reg)
       break;
     }
   mc6800_useReg (reg);
-}
-
-/*--------------------------------------------------------------------------*/
-/* pushRegIfUsed - Push register reg if marked in use. Returns true if the  */
-/*                 push was performed, false otherwise.                     */
-/*--------------------------------------------------------------------------*/
-static bool
-pushRegIfUsed (reg_info *reg)
-{
-  if (!reg->isFree)
-    {
-      pushReg (reg, true);
-      return true;
-    }
-  else
-    return false;
-}
-
-/*--------------------------------------------------------------------------*/
-/* pullOrFreeReg - If needpull is true, register reg is pulled from the     */
-/*                 stack. Otherwise register reg is marked as free.         */
-/*--------------------------------------------------------------------------*/
-static void
-pullOrFreeReg (reg_info * reg, bool needpull)
-{
-  if (needpull)
-    pullReg (reg);
-  else
-    mc6800_freeReg (reg);
 }
 
 bool
@@ -2677,6 +2647,26 @@ release:
   mc6800_freeAsmop (IC_LEFT (ic), NULL);
 }
 
+static unsigned
+rUmaskForOp (const operand *op)
+{
+  const symbol *sym;
+  unsigned mask = 0;
+
+  if (!IS_ITEMP (op))
+    return 0;
+
+  sym = OP_SYMBOL_CONST (op);
+  if (sym->isspilt)
+    return 0;
+
+  for (int i = 0; i < sym->nRegs; i++)
+    if (sym->regs[i])
+      mask |= sym->regs[i]->mask;
+
+  return mask;
+}
+
 /*-----------------------------------------------------------------*/
 /* pushbigreturn - emit code to push hidden pointer for struct return */
 /*-----------------------------------------------------------------*/
@@ -2700,10 +2690,8 @@ pushbigreturn (iCode *ic, bool regssaved)
   for (arg = FUNC_ARGS (ftype); arg; arg = arg->next)
     if (IS_REGPARM (arg->etype))
       keep |= getSize (arg->type) == 2 ? MC6800MASK_D : mc6800_aop_pass[SPEC_ARGREG (arg->etype) - 1]->aopu.aop_reg[0]->mask;
-  if (ic->op == PCALL && IS_ITEMP (IC_LEFT (ic)) && !OP_SYMBOL (IC_LEFT (ic))->isspilt)
-    for (int i = 0; i < OP_SYMBOL (IC_LEFT (ic))->nRegs; i++)
-      if (OP_SYMBOL (IC_LEFT (ic))->regs[i])
-        keep |= OP_SYMBOL (IC_LEFT (ic))->regs[i]->mask;
+  if (ic->op == PCALL)
+    keep |= rUmaskForOp (IC_LEFT (ic));
 
   acc = mc6800_chooseAcc (ic, (MC6800MASK_D & ~keep) ? (MC6800MASK_D & ~keep) : MC6800MASK_B);
   if ((acc->mask & keep) || !regssaved && !mc6800_regDead (acc->rIdx, ic))
@@ -8819,24 +8807,6 @@ genEndCritical (iCode * ic)
     }
 }
 
-static void
-updateiTempRegisterUse (operand * op)
-{
-  symbol *sym;
-
-  if (IS_ITEMP (op))
-    {
-      sym = OP_SYMBOL (op);
-      /* If only used by IFX, there might not be any register assigned */
-      if (!sym->isspilt && sym->regs[0])
-        {
-          int i;
-          for(i = 0; i < sym->nRegs; i++)
-            mc6800_useReg (sym->regs[i]);
-        }
-    }
-}
-
 /*---------------------------------------------------------------------------------------*/
 /* genmc6800iCode - generate code for MC6800 based controllers for a single iCode instruction */
 /*---------------------------------------------------------------------------------------*/
@@ -8850,44 +8820,22 @@ genmc6800iCode (iCode *ic, bool emitGenerated)
   if (resultRemat (ic) || (ic->generated && !emitGenerated))
     return;
 
-  {
-    int i;
-    reg_info *reg;
+  initGenLineElement ();
+  genLine.lineElement.ic = ic;
 
-    initGenLineElement ();
-    genLine.lineElement.ic = ic;
+  if (regalloc_dry_run)
+    {
+      mc6800_reg_x->aop = NULL;
+      _G.xIsStackTop = false;
+    }
 
-    for (i = A_IDX; i <= D_IDX; i++)
-      {
-        reg = mc6800_regWithIdx (i);
-        reg->isFree = true;
-      }
-    if (regalloc_dry_run)
-      {
-        mc6800_reg_x->aop = NULL;
-        _G.xIsStackTop = false;
-      }
+  unsigned keep = rUmaskForOp (IC_LEFT (ic)) | rUmaskForOp (IC_RIGHT (ic));
+  if (POINTER_SET (ic))
+    keep |= rUmaskForOp (IC_RESULT (ic));
 
-    if (ic->op == RECEIVE)
-      {
-        mc6800_useReg (mc6800_reg_a);
-        mc6800_useReg (mc6800_reg_b);
-      }
-    else
-      {
-        if (POINTER_SET (ic))
-          updateiTempRegisterUse (IC_RESULT (ic));
-        updateiTempRegisterUse (IC_LEFT (ic));
-        updateiTempRegisterUse (IC_RIGHT (ic));
-      }
-
-    for (i = A_IDX; i <= XH_IDX; i++)
-      if (bitVectBitValue (ic->rSurv, i))
-        mc6800_regWithIdx (i)->isFree = false;
-
-    mc6800_reg_d->isFree = mc6800_reg_a->isFree && mc6800_reg_b->isFree;
-    mc6800_reg_x->isFree = mc6800_reg_xl->isFree && mc6800_reg_xh->isFree;
-  }
+  if (keep & MC6800MASK_X)
+    mc6800_reg_x->aop = NULL;
+  mc6800_reg_x->isFree = mc6800_regDead (X_IDX, ic) && !(keep & MC6800MASK_X);
 
   int savedtemp = _G.tempOfs;
   operand *vop[2] = { IC_LEFT (ic), IC_RIGHT (ic) };
@@ -8943,8 +8891,16 @@ genmc6800iCode (iCode *ic, bool emitGenerated)
         }
       else
         {
-          reg_info *acc = (mc6800_reg_a->isFree || !mc6800_reg_b->isFree) ? mc6800_reg_a : mc6800_reg_b;
-          bool needpullacc = pushRegIfUsed (acc);
+          bool a_free = mc6800_regDead (A_IDX, ic) && !(keep & MC6800MASK_A);
+          bool b_free = mc6800_regDead (B_IDX, ic) && !(keep & MC6800MASK_B);
+          reg_info *acc = mc6800_reg_a;
+
+          if (!a_free && b_free)
+            acc = mc6800_reg_b;
+
+          if (!a_free && !b_free)
+            pushReg (acc, false);
+
           if (AOP_TYPE (vop[i]) == AOP_STL)
             makeAopFromStl (aop, AOP (vop[i]), acc);
           else
@@ -8953,7 +8909,9 @@ genmc6800iCode (iCode *ic, bool emitGenerated)
                 mc6800_loadRegFromAop (acc, AOP (vop[i]), offset);
                 mc6800_storeRegToAop (acc, aop, offset);
               }
-          pullOrFreeReg (acc, needpullacc);
+
+          if (!a_free && !b_free)
+            pullReg (acc);
         }
       mc6800_freeAsmop (vop[i], NULL);
       vop[i]->aop = aop;
