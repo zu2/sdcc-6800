@@ -2734,7 +2734,6 @@ genFunction (iCode * ic)
   sym_link *ftype;
   iCode *ric = (ic->next && ic->next->op == RECEIVE) ? ic->next : NULL;
   int stackAdjust = sym->stack;
-  int accIsFree = sym->recvSize == 0;
   bool aFree = true;
   bool bFree = true;
 
@@ -2823,10 +2822,7 @@ genFunction (iCode * ic)
               reg_info *reg = mc6800_aop_pass[ofs + (ric->argreg - 1)]->aopu.aop_reg[0];
               pushReg (reg);
               if (reg->rIdx == A_IDX)
-                {
-                  accIsFree = 1;
-                  aFree = true;
-                }
+                aFree = true;
               else if (reg->rIdx == B_IDX)
                 bFree = true;
               stackAdjust--;
@@ -2870,9 +2866,8 @@ genFunction (iCode * ic)
   /* if critical function then turn interrupts off */
   if (IFFUNC_ISCRITICAL (ftype))
     {
-      if (!accIsFree)
+      if (!aFree)
         {
-          /* Function was passed parameters, so make sure A is preserved */
           asmop *ccslot = newAsmop (AOP_SOF);
 
           pushReg (mc6800_reg_a);
@@ -2889,7 +2884,6 @@ genFunction (iCode * ic)
         }
       else
         {
-          /* No passed parameters, so A can be freely modified */
           mc6800_emitOp ("tpa", MODE_INH, "");
           pushReg (mc6800_reg_a);
           mc6800_emitOp ("sei", MODE_INH, "");
@@ -2914,11 +2908,12 @@ genEndFunction (iCode * ic)
       return;
     }
 
+  int returnSize = IS_VOID (sym->type->next) || IS_STRUCT (sym->type->next) ? 0 : getSize (sym->type->next);
+
   if (IFFUNC_ISCRITICAL (sym->type))
     {
-      if (!IS_VOID (sym->type->next))
+      if (returnSize == 2)
         {
-          /* Function has return value, so make sure A is preserved */
           asmop *ccslot = newAsmop (AOP_SOF);
 
           pushReg (mc6800_reg_a);
@@ -2934,7 +2929,6 @@ genEndFunction (iCode * ic)
         }
       else
         {
-          /* Function returns void, so A can be freely modified */
           pullReg (mc6800_reg_a);
           mc6800_emitOp ("tap", MODE_INH, "");
         }
@@ -2950,10 +2944,7 @@ genEndFunction (iCode * ic)
       if (IFFUNC_ISISR (sym->type))
         adjustStack (sym->stack);
       else
-        {
-          int returnSize = IS_VOID (sym->type->next) || IS_STRUCT (sym->type->next) ? 0 : getSize (sym->type->next);
-          adjustStackFrame (sym->stack, returnSize != 2, returnSize != 1 && returnSize != 2);
-        }
+        adjustStackFrame (sym->stack, returnSize != 2, returnSize != 1 && returnSize != 2);
     }
 
 
