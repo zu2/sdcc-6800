@@ -2324,54 +2324,41 @@ release:
   mc6800_freeAsmop (IC_LEFT (ic), NULL);
 }
 
-/*-----------------------------------------------------------------*/
-/* saveRegisters - will look for a call and save the registers     */
-/*-----------------------------------------------------------------*/
 static void
-saveRegisters (iCode *lic)
+saveRegsForCall (iCode *ic)
 {
-  int i;
-  iCode *ic;
+  iCode *call;
 
-  /* look for call */
-  for (ic = lic; ic; ic = ic->next)
-    if (ic->op == CALL || ic->op == PCALL)
+  for (call = ic; call; call = call->next)
+    if (call->op == CALL || call->op == PCALL)
       break;
 
-  if (!ic)
+  if (!call)
     {
       fprintf (stderr, "found parameter push with no function call\n");
       return;
     }
 
-  if (ic->regsSaved)
+  if (call->regsSaved)
     return;
 
+  if (!mc6800_regDead (B_IDX, call))
+    pushReg (mc6800_reg_b);
+  if (!mc6800_regDead (A_IDX, call))
+    pushReg (mc6800_reg_a);
+
   if (!regalloc_dry_run)
-    ic->regsSaved = 1;
-  for (i = A_IDX; i <= B_IDX; i++)
-    {
-      if (bitVectBitValue (ic->rSurv, i))
-        pushReg (mc6800_regWithIdx (i));
-    }
+    call->regsSaved = 1;
 }
 
-/*-----------------------------------------------------------------*/
-/* unsaveRegisters - pop the pushed registers                      */
-/*-----------------------------------------------------------------*/
 static void
-unsaveRegisters (iCode *ic)
+restoreRegsAfterCall (const iCode *call)
 {
-  int i;
-
-  for (i = B_IDX; i >= A_IDX; i--)
-    {
-      if (bitVectBitValue (ic->rSurv, i))
-        pullReg (mc6800_regWithIdx (i));
-    }
-
+  if (!mc6800_regDead (A_IDX, call))
+    pullReg (mc6800_reg_a);
+  if (!mc6800_regDead (B_IDX, call))
+    pullReg (mc6800_reg_b);
 }
-
 
 /*-----------------------------------------------------------------*/
 /* assignResultValue - store the return value of a call to oper   */
@@ -2415,11 +2402,8 @@ genIpush (iCode * ic)
       return;
     }
 
-  /* this is a parameter push: in this case we call
-     the routine to find the call and save those
-     registers that need to be saved */
   if (!regalloc_dry_run) /* Cost for saving registers is counted at CALL or PCALL */
-    saveRegisters (ic);
+    saveRegsForCall (ic);
 
   /* then do the push */
   mc6800_aopOp (IC_LEFT (ic), ic, false);
@@ -2494,7 +2478,7 @@ genPointerPush (iCode *ic)
   D (emitcode (";     genPointerPush", ""));
 
   if (!regalloc_dry_run)
-    saveRegisters (ic);
+    saveRegsForCall (ic);
 
   mc6800_aopOp (left, ic, false);
 
@@ -2546,7 +2530,7 @@ genSend (iCode *ic)
   D (emitcode (";", "genSend"));
 
   if (!regalloc_dry_run)
-    saveRegisters (ic);
+    saveRegsForCall (ic);
 
   mc6800_aopOp (IC_LEFT (ic), ic, false);
   wassert (AOP_SIZE (IC_LEFT (ic)) <= 2);
@@ -2667,7 +2651,7 @@ genCall (iCode * ic)
 
   D (emitcode (";", pcall ? "genPcall" : "genCall"));
 
-  saveRegisters (ic);
+  saveRegsForCall (ic);
 
   const bool bigreturn = IS_STRUCT (dtype->next);
 
@@ -2718,7 +2702,7 @@ genCall (iCode * ic)
   wassert (ic->parmBytes + bigreturn * 2 >= 0);
   adjustStack (ic->parmBytes + bigreturn * 2);
 
-  unsaveRegisters (ic);
+  restoreRegsAfterCall (ic);
 }
 
 /*-----------------------------------------------------------------*/
