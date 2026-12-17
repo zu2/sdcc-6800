@@ -38,8 +38,6 @@
 #include "dbuf_string.h"
 
 extern int allocInfo;
-static int pushReg (reg_info * reg);
-static void pullReg (reg_info * reg);
 
 static const char *zero = "#0x00";
 
@@ -382,73 +380,20 @@ mc6800_aopIsLitVal (const asmop *aop, int offset, int size, unsigned long long i
   return (true);
 }
 
-/*--------------------------------------------------------------------------*/
-/* pushReg - Push register reg onto the stack.                             */
-/*--------------------------------------------------------------------------*/
-static int
-pushReg (reg_info * reg)
+static void
+pushReg (reg_info *reg)
 {
-  switch (reg->rIdx)
-    {
-    case A_IDX:
-      mc6800_emitOp ("psha", MODE_INH, "");
-      _G.stackPushes++;
-      updateCFA ();
-      break;
-    case B_IDX:
-      mc6800_emitOp ("pshb", MODE_INH, "");
-      _G.stackPushes++;
-      updateCFA ();
-      break;
-    case X_IDX:
-      wassertl (0, "X is saved by saveXIfSurv");
-      break;
-    case D_IDX:
-      mc6800_emitOp ("pshb", MODE_INH, "");
-      updateCFA ();
-      _G.stackPushes++;
-      mc6800_emitOp ("psha", MODE_INH, "");
-      updateCFA ();
-      _G.stackPushes++;
-      break;
-    default:
-      break;
-    }
-  return -_G.stackOfs - _G.stackPushes;
+  mc6800_emitOpWithAcc ("psh", reg, MODE_INH, "");
+  _G.stackPushes++;
+  updateCFA ();
 }
 
-/*--------------------------------------------------------------------------*/
-/* pullReg - Pull register reg off the stack.                               */
-/*--------------------------------------------------------------------------*/
 static void
-pullReg (reg_info * reg)
+pullReg (reg_info *reg)
 {
-  switch (reg->rIdx)
-    {
-    case A_IDX:
-      mc6800_emitOp ("pula", MODE_INH, "");
-      _G.stackPushes--;
-      updateCFA ();
-      break;
-    case B_IDX:
-      mc6800_emitOp ("pulb", MODE_INH, "");
-      _G.stackPushes--;
-      updateCFA ();
-      break;
-    case X_IDX:
-      wassertl (0, "X is restored by restoreX");
-      break;
-    case D_IDX:
-      mc6800_emitOp ("pula", MODE_INH, "");
-      _G.stackPushes--;
-      updateCFA ();
-      mc6800_emitOp ("pulb", MODE_INH, "");
-      _G.stackPushes--;
-      updateCFA ();
-      break;
-    default:
-      break;
-    }
+  mc6800_emitOpWithAcc ("pul", reg, MODE_INH, "");
+  _G.stackPushes--;
+  updateCFA ();
 }
 
 bool
