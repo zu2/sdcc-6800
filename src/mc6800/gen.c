@@ -2327,7 +2327,7 @@ release:
 /*-----------------------------------------------------------------*/
 /* saveRegisters - will look for a call and save the registers     */
 /*-----------------------------------------------------------------*/
-static bool
+static void
 saveRegisters (iCode *lic)
 {
   int i;
@@ -2341,16 +2341,11 @@ saveRegisters (iCode *lic)
   if (!ic)
     {
       fprintf (stderr, "found parameter push with no function call\n");
-      return false;
+      return;
     }
 
-  /* if the registers have been saved already or don't need to be then
-     do nothing */
   if (ic->regsSaved)
-    return true;
-  if (IS_SYMOP (IC_LEFT (ic)) &&
-      (IFFUNC_CALLEESAVES (OP_SYMBOL (IC_LEFT (ic))->type) || IFFUNC_ISNAKED (OP_SYM_TYPE (IC_LEFT (ic)))))
-    return false;
+    return;
 
   if (!regalloc_dry_run)
     ic->regsSaved = 1;
@@ -2359,7 +2354,6 @@ saveRegisters (iCode *lic)
       if (bitVectBitValue (ic->rSurv, i))
         pushReg (mc6800_regWithIdx (i));
     }
-  return true;
 }
 
 /*-----------------------------------------------------------------*/
@@ -2601,7 +2595,7 @@ rUmaskForOp (const operand *op)
 /* pushbigreturn - emit code to push hidden pointer for struct return */
 /*-----------------------------------------------------------------*/
 static void
-pushbigreturn (iCode *ic, bool regssaved)
+pushbigreturn (iCode *ic)
 {
   operand *result = IC_RESULT (ic);
   sym_link *ftype = ic->op == PCALL ? operandType (IC_LEFT (ic))->next : operandType (IC_LEFT (ic));
@@ -2624,7 +2618,7 @@ pushbigreturn (iCode *ic, bool regssaved)
     keep |= rUmaskForOp (IC_LEFT (ic));
 
   acc = mc6800_chooseAcc (ic, (MC6800MASK_D & ~keep) ? (MC6800MASK_D & ~keep) : MC6800MASK_B);
-  if ((acc->mask & keep) || !regssaved && !mc6800_regDead (acc->rIdx, ic))
+  if (acc->mask & keep)
     {
       save = allocTemp ();
       mc6800_emitOpWithAcc ("sta", acc, MODE_DIR, "*%s", save);
@@ -2673,11 +2667,12 @@ genCall (iCode * ic)
 
   D (emitcode (";", pcall ? "genPcall" : "genCall"));
 
-  const bool regssaved = ic->regsSaved || saveRegisters (ic);
+  saveRegisters (ic);
+
   const bool bigreturn = IS_STRUCT (dtype->next);
 
   if (bigreturn)
-    pushbigreturn (ic, regssaved);
+    pushbigreturn (ic);
 
   if (IS_LITERAL (getSpec (dtype)))
     mc6800_emitOp ("jsr", MODE_EXT, "0x%04X", (unsigned int) operandLitValueUll (callee));
@@ -2723,8 +2718,7 @@ genCall (iCode * ic)
   wassert (ic->parmBytes + bigreturn * 2 >= 0);
   adjustStack (ic->parmBytes + bigreturn * 2);
 
-  if ((ic->regsSaved || regalloc_dry_run) && !IFFUNC_CALLEESAVES (dtype))
-    unsaveRegisters (ic);
+  unsaveRegisters (ic);
 }
 
 /*-----------------------------------------------------------------*/
