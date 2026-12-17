@@ -59,8 +59,6 @@ static const int mc6800_nRegs = TEMPX_IDX + 1;
 
 reg_info *mc6800_reg_a;
 reg_info *mc6800_reg_b;
-reg_info *mc6800_reg_xl;
-reg_info *mc6800_reg_xh;
 reg_info *mc6800_reg_x;
 reg_info *mc6800_reg_d;
 reg_info *mc6800_reg_sp;
@@ -80,90 +78,6 @@ mc6800_regWithIdx (int idx)
   werror (E_INTERNAL_ERROR, __FILE__, __LINE__,
           "regWithIdx not found");
   exit (1);
-}
-
-/*-----------------------------------------------------------------*/
-/* mc6800_freeReg - frees a register                                 */
-/*-----------------------------------------------------------------*/
-void
-mc6800_freeReg (reg_info * reg)
-{
-  if (!reg)
-    {
-      werror (E_INTERNAL_ERROR, __FILE__, __LINE__,
-              "mc6800_freeReg - Freeing NULL register");
-      exit (1);
-    }
-
-  reg->isFree = 1;
-
-  switch (reg->rIdx)
-    {
-      case A_IDX:
-        if (mc6800_reg_b->isFree)
-          mc6800_reg_d->isFree = 1;
-        break;
-      case B_IDX:
-        if (mc6800_reg_a->isFree)
-          mc6800_reg_d->isFree = 1;
-        break;
-      case XL_IDX:
-        if (mc6800_reg_xh->isFree)
-          mc6800_reg_x->isFree = 1;
-        break;
-      case XH_IDX:
-        if (mc6800_reg_xl->isFree)
-          mc6800_reg_x->isFree = 1;
-        break;
-      case X_IDX:
-        mc6800_reg_xl->isFree = 1;
-        mc6800_reg_xh->isFree = 1;
-        break;
-      case D_IDX:
-        mc6800_reg_a->isFree = 1;
-        mc6800_reg_b->isFree = 1;
-        break;
-      default:
-        break;
-    }
-}
-
-
-/*-----------------------------------------------------------------*/
-/* mc6800_useReg - marks a register  as used                         */
-/*-----------------------------------------------------------------*/
-void
-mc6800_useReg (reg_info * reg)
-{
-  reg->isFree = 0;
-
-  switch (reg->rIdx)
-    {
-      case A_IDX:
-        mc6800_reg_d->isFree = 0;
-        break;
-      case B_IDX:
-        mc6800_reg_d->isFree = 0;
-        break;
-      case XL_IDX:
-        mc6800_reg_x->aop = NULL;
-        mc6800_reg_x->isFree = 0;
-        break;
-      case XH_IDX:
-        mc6800_reg_x->aop = NULL;
-        mc6800_reg_x->isFree = 0;
-        break;
-      case X_IDX:
-        mc6800_reg_xl->isFree = 0;
-        mc6800_reg_xh->isFree = 0;
-        break;
-      case D_IDX:
-        mc6800_reg_a->isFree = 0;
-        mc6800_reg_b->isFree = 0;
-        break;
-      default:
-        break;
-    }
 }
 
 /*-----------------------------------------------------------------*/
@@ -964,8 +878,6 @@ mc6800_assignRegisters (ebbIndex * ebbi)
   mc6800_placeFixedStackVars ();
   mc6800_reg_a = mc6800_regWithIdx(A_IDX);
   mc6800_reg_b = mc6800_regWithIdx(B_IDX);
-  mc6800_reg_xl = mc6800_regWithIdx(XL_IDX);
-  mc6800_reg_xh = mc6800_regWithIdx(XH_IDX);
   mc6800_reg_x = mc6800_regWithIdx(X_IDX);
   mc6800_reg_d = mc6800_regWithIdx(D_IDX);
   mc6800_reg_sp = &regsmc6800[SP_IDX];

@@ -231,11 +231,7 @@ genAndToAop (asmop *left, asmop *right, asmop *result, iCode *ic)
     if (candidates)
       acc = mc6800_chooseAcc (ic, candidates);
     else
-      {
-        acc = IS_AOP_WITH_B (right) ? mc6800_reg_a : mc6800_reg_b;
-        if (left->regmask & acc->mask)
-          mc6800_useReg (acc);
-      }
+      acc = IS_AOP_WITH_B (right) ? mc6800_reg_a : mc6800_reg_b;
   }
   int pushed = mc6800_pushLiveAccs (ic, acc->mask);
   mc6800_setupXBases (&xbases, left, right, result);
@@ -273,8 +269,6 @@ genAndToAop (asmop *left, asmop *right, asmop *result, iCode *ic)
 
       mc6800_switchXToAop (&xbases, result);
       mc6800_storeRegToAop (reg, result, offset);
-      if (!(result->regmask & reg->mask))
-        mc6800_freeReg (reg);
     }
 
   mc6800_freeXBases (&xbases);
@@ -406,11 +400,7 @@ genOrToAop (asmop *left, asmop *right, asmop *result, iCode *ic)
     if (candidates)
       acc = mc6800_chooseAcc (ic, candidates);
     else
-      {
-        acc = IS_AOP_WITH_B (right) ? mc6800_reg_a : mc6800_reg_b;
-        if (left->regmask & acc->mask)
-          mc6800_useReg (acc);
-      }
+      acc = IS_AOP_WITH_B (right) ? mc6800_reg_a : mc6800_reg_b;
   }
   int pushed = mc6800_pushLiveAccs (ic, acc->mask);
   mc6800_setupXBases (&xbases, left, right, result);
@@ -448,8 +438,6 @@ genOrToAop (asmop *left, asmop *right, asmop *result, iCode *ic)
 
       mc6800_switchXToAop (&xbases, result);
       mc6800_storeRegToAop (reg, result, offset);
-      if (!(result->regmask & reg->mask))
-        mc6800_freeReg (reg);
     }
 
   mc6800_freeXBases (&xbases);
@@ -619,11 +607,7 @@ genXorToAop (asmop *left, asmop *right, asmop *result, iCode *ic)
     if (candidates)
       acc = mc6800_chooseAcc (ic, candidates);
     else
-      {
-        acc = IS_AOP_WITH_B (right) ? mc6800_reg_a : mc6800_reg_b;
-        if (left->regmask & acc->mask)
-          mc6800_useReg (acc);
-      }
+      acc = IS_AOP_WITH_B (right) ? mc6800_reg_a : mc6800_reg_b;
   }
   int pushed = mc6800_pushLiveAccs (ic, acc->mask);
   mc6800_setupXBases (&xbases, left, right, result);
@@ -656,8 +640,6 @@ genXorToAop (asmop *left, asmop *right, asmop *result, iCode *ic)
 
       mc6800_switchXToAop (&xbases, result);
       mc6800_storeRegToAop (reg, result, offset);
-      if (!(result->regmask & reg->mask))
-        mc6800_freeReg (reg);
     }
 
   mc6800_freeXBases (&xbases);
