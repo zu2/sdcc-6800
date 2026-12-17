@@ -9167,7 +9167,6 @@ genmc6800iCode (iCode *ic, bool emitGenerated)
         genReceive (ic);
       break;
 
-  _G.param_offset = (currFunc && IS_STRUCT (currFunc->type->next)) ? 2 : 0;
     case SEND:
       genSend (ic);
       break;
@@ -9236,6 +9235,7 @@ drymc6800iCode (iCode *ic)
   regalloc_dry_run = true;
   regalloc_dry_run_cost = 0;
   regalloc_dry_run_cost_cycles = 0;
+  _G.param_offset = (currFunc && IS_STRUCT (currFunc->type->next)) ? 2 : 0;
   _G.stackOfs = mc6800_stack_base;
   _G.stackPushes = 0;
 
