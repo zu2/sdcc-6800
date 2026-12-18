@@ -190,15 +190,6 @@ regTypeNum (void)
           if (sym->regType == REG_CND)
             continue;
 
-          /* if used in return only then we don't
-             need registers */
-          if (sym->ruonly || sym->accuse)
-            {
-              if (IS_AGGREGATE (sym->type) || sym->isptr)
-                sym->type = aggrToPtr (sym->type, false);
-              continue;
-            }
-
           /* if not then we require registers */
           sym->nRegs = ((IS_AGGREGATE (sym->type) || sym->isptr) ?
                         getSize (sym->type = aggrToPtr (sym->type, false)) :

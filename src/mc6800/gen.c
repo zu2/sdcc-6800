@@ -1791,8 +1791,6 @@ mc6800_aopOp (operand *op, iCode * ic, bool result)
           return;
         }
 
-       wassertl (!sym->ruonly, "sym->ruonly not supported");
-
        if (regalloc_dry_run)     // Todo: Handle dummy iTemp correctly
         {
           if (options.stackAuto || (currFunc && IFFUNC_ISREENT (currFunc->type)))
@@ -2801,8 +2799,6 @@ genFunction (iCode * ic)
       if (rsym->isitmp)
         {
           if (rsym && rsym->regType == REG_CND)
-            rsym = NULL;
-          if (rsym && (/*rsym->accuse ||*/ rsym->ruonly))
             rsym = NULL;
           if (rsym && (rsym->isspilt || rsym->nRegs == 0) && rsym->usl.spillLoc)
             rsym = rsym->usl.spillLoc;
