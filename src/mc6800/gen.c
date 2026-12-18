@@ -2899,7 +2899,7 @@ genEndFunction (iCode * ic)
 {
   symbol *sym = OP_SYMBOL (IC_LEFT (ic));
 
-  D (emitcode (";     genReceive", ""));
+  D (emitcode (";     genEndFunction", ""));
   if (IFFUNC_ISNAKED (sym->type))
     {
       emitcode (";", "naked function: no epilogue.");
@@ -2934,10 +2934,6 @@ genEndFunction (iCode * ic)
         }
     }
 
-  if (IFFUNC_ISREENT (sym->type) || options.stackAuto)
-    {
-    }
-
   if (sym->stack)
     {
       _G.stackPushes += sym->stack;
@@ -2945,11 +2941,6 @@ genEndFunction (iCode * ic)
         adjustStack (sym->stack);
       else
         adjustStackFrame (sym->stack, returnSize != 2, returnSize != 1 && returnSize != 2);
-    }
-
-
-  if ((IFFUNC_ISREENT (sym->type) || options.stackAuto))
-    {
     }
 
   if (IFFUNC_ISISR (sym->type))
@@ -2964,25 +2955,15 @@ genEndFunction (iCode * ic)
       mc6800_emitOp ("cpx", MODE_IMM, "#___SDCC_mc6800_ret0");
       mc6800_emitBranch ("bne", tlbl);
       _G.stackPushes -= 26;
-
-      /* if debug then send end of function */
-      if (options.debug && currFunc && !regalloc_dry_run)
-        {
-          debugFile->writeEndFunction (currFunc, ic, 1);
-        }
-
-      mc6800_emitOp ("rti", MODE_INH, "");
     }
+
+  if (options.debug && currFunc && !regalloc_dry_run)
+    debugFile->writeEndFunction (currFunc, ic, 1);
+
+  if (IFFUNC_ISISR (sym->type))
+    mc6800_emitOp ("rti", MODE_INH, "");
   else
-    {
-      /* if debug then send end of function */
-      if (options.debug && currFunc && !regalloc_dry_run)
-        {
-          debugFile->writeEndFunction (currFunc, ic, 1);
-        }
-
-      mc6800_emitOp ("rts", MODE_INH, "");
-    }
+    mc6800_emitOp ("rts", MODE_INH, "");
 }
 
 /* Pass the source in REGTEMP2, destination in X and byte count in D. */
