@@ -2729,7 +2729,7 @@ static void
 genFunction (iCode * ic)
 {
   symbol *sym = OP_SYMBOL (IC_LEFT (ic));
-  sym_link *ftype;
+  sym_link *ftype = operandType (IC_LEFT (ic));
   iCode *ric = (ic->next && ic->next->op == RECEIVE) ? ic->next : NULL;
   int stackAdjust = sym->stack;
   bool aFree = true;
@@ -2757,11 +2757,9 @@ genFunction (iCode * ic)
   _G.xPointer = NULL;
   emitcode ("", "%s:", sym->rname);
   genLine.lineCurr->isLabel = 1;
-  ftype = operandType (IC_LEFT (ic));
 
   _G.param_offset = IS_STRUCT (ftype->next) ? 2 : 0;
   _G.stackOfs = 0;
-  _G.stackPushes = 0;
   if (options.debug && !regalloc_dry_run)
     debugFile->writeFrameAddress (NULL, mc6800_reg_sp, 0);
 
@@ -2794,19 +2792,14 @@ genFunction (iCode * ic)
   while (ric && IC_RESULT (ric))
     {
       symbol *rsym = OP_SYMBOL (IC_RESULT (ric));
-      int rsymSize = rsym ? getSize (rsym->type) : 0;
+      int rsymSize = getSize (rsym->type);
 
-      if (rsym->isitmp)
-        {
-          if (rsym && rsym->regType == REG_CND)
-            rsym = NULL;
-          if (rsym && (rsym->isspilt || rsym->nRegs == 0) && rsym->usl.spillLoc)
-            rsym = rsym->usl.spillLoc;
-        }
+      if (rsym->isitmp && (rsym->isspilt || !rsym->nRegs) && rsym->usl.spillLoc)
+        rsym = rsym->usl.spillLoc;
 
       /* If the RECEIVE operand immediately spills to the first entry on the  */
       /* stack, we can push it directly rather than use an sp relative store. */
-      if (rsym && rsym->onStack && rsym->stack == -_G.stackPushes - rsymSize &&
+      if (rsym->onStack && rsym->stack == -_G.stackPushes - rsymSize &&
           !isOperandVolatile (IC_RESULT (ric), false))
         {
           int ofs;
