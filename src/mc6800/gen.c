@@ -7755,7 +7755,10 @@ genAssign2 (operand *result, operand *right, iCode *ic)
 
   if (IS_AOP_X (AOP (right)) && AOP_TYPE (result) == AOP_SOF)
     {
-      UNIMPLEMENTED;
+      acc = mc6800_chooseAcc (ic, MC6800MASK_D);
+      pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
+      storeXToSof (AOP (result), 0, acc);
+      mc6800_pullAccs (pushedaccs);
       return;
     }
   if (IS_AOP_X (AOP (result)) && AOP_SIZE (right) == 1)
