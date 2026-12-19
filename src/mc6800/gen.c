@@ -7985,6 +7985,8 @@ genJumpTab (iCode * ic)
   symbol *jtab;
   symbol *jtablbl = (regalloc_dry_run ? 0 : newiTempLabel (NULL));
   asmop *tmpaop;
+  asmop *cond;
+  int n = elementsInSet (IC_JTLABELS (ic));
   int pushedaccs;
   reg_info *reg;
 
@@ -7992,17 +7994,32 @@ genJumpTab (iCode * ic)
 
   mc6800_aopOp (IC_JTCOND (ic), ic, false);
 
-  mc6800_setupXForAop (AOP (IC_JTCOND (ic)));
+  cond = AOP (IC_JTCOND (ic));
 
-  reg = (IS_AOP_A (AOP (IC_JTCOND (ic))) || IS_AOP_B (AOP (IC_JTCOND (ic)))) ?
-    AOP (IC_JTCOND (ic))->aopu.aop_reg[0] : mc6800_chooseAcc (ic, MC6800MASK_D);
-  if (elementsInSet (IC_JTLABELS (ic)) <= 4 && mc6800_regDead (reg->rIdx, ic))
+  reg = mc6800_chooseAcc (ic, MC6800MASK_D);
+  if ((IS_AOP_B (cond) || IS_AOP_D (cond)) && mc6800_regDead (B_IDX, ic))
+    reg = mc6800_reg_b;
+
+  if ((n <= 4 || !mc6800_regDead (X_IDX, ic)) && mc6800_regDead (reg->rIdx, ic))
     {
-      int count = elementsInSet (IC_JTLABELS (ic));
+      int count = n;
 
-      mc6800_loadRegFromAop (reg, AOP (IC_JTCOND (ic)), 0);
+      if (cond->type == AOP_REG && cond->aopu.aop_reg[0] == reg)
+        mc6800_emitOpWithAcc ("tst", reg, MODE_INH, "");
+      else
+        {
+          asmop *xsave = cond->type == AOP_SOF ? saveXIfSurv (ic) : NULL;
+
+          mc6800_setupXForAop (cond);
+          mc6800_loadRegFromAop (reg, cond, 0);
+          if (xsave)
+            {
+              restoreX (xsave);
+              mc6800_emitOpWithAcc ("tst", reg, MODE_INH, "");
+            }
+        }
       mc6800_freeAsmop (IC_JTCOND (ic), NULL);
-      mc6800_emitOpWithAcc ("tst", reg, MODE_INH, "");
+
       for (jtab = setFirstItem (IC_JTLABELS (ic)); jtab; jtab = setNextItem (IC_JTLABELS (ic)))
         {
           symbol *tlbl;
@@ -8012,7 +8029,7 @@ genJumpTab (iCode * ic)
               mc6800_emitBranch ("jmp", jtab);
               break;
             }
-          if (count + 1 < elementsInSet (IC_JTLABELS (ic)))
+          if (count + 1 < n)
             mc6800_emitOpWithAcc ("dec", reg, MODE_INH, "");
           tlbl = (regalloc_dry_run ? 0 : newiTempLabel (NULL));
           mc6800_emitBranch ("bne", tlbl);
@@ -8020,14 +8037,20 @@ genJumpTab (iCode * ic)
           if (!regalloc_dry_run)
             mc6800_emitLabel (tlbl);
         }
+      if (regalloc_dry_run)
+        {
+          /* Skipped comparisons and jumps, assuming equally likely entries. */
+          regalloc_dry_run_cost_cycles -= 6.0f * (n - 1) * (n - 1) / n;
+        }
       return;
     }
 
   if (!mc6800_regDead (X_IDX, ic))
     UNIMPLEMENTED;
 
+  mc6800_setupXForAop (cond);
   pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_D);
-  mc6800_loadRegFromAop (mc6800_reg_b, AOP (IC_JTCOND (ic)), 0);
+  mc6800_loadRegFromAop (mc6800_reg_b, cond, 0);
   mc6800_freeAsmop (IC_JTCOND (ic), NULL);
   mc6800_emitOp ("clra", MODE_INH, "");
   mc6800_emitOp ("aslb", MODE_INH, "");
