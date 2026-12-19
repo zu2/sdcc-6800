@@ -8962,11 +8962,13 @@ genmc6800iCode (iCode *ic, bool emitGenerated)
               destaop = aopDerefAop (AOP (IC_RESULT (ic)), decodePointerOffset (IC_LEFT (ic)));
               destaop->size = tmpaop[1]->size;
               mc6800_freeAsmop (IC_RESULT (ic), NULL);
-              if (destaop->type == AOP_SOF || (destaop->type == AOP_XPTR && !IS_AOP_XPTR_IN_X (destaop)))
-                xsave = saveXIfSurv (ic);
             }
           else
             destaop = AOP (IC_RESULT (ic));
+
+          if (destaop->type == AOP_SOF || (destaop->type == AOP_XPTR && !IS_AOP_XPTR_IN_X (destaop)))
+            xsave = saveXIfSurv (ic);
+
           if ((destaop->type == AOP_DIR || destaop->type == AOP_EXT) && destaop->size % 2 == 0 && mc6800_regDead (X_IDX, ic))
             {
               for (int offset = destaop->size - 2; offset >= 0; offset -= 2)
