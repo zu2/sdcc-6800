@@ -8070,7 +8070,7 @@ genCast1 (operand *result, operand *right, bool fixtopbyte, const iCode *ic)
       return;
     }
 
-  if (AOP_TYPE (right) == AOP_REG)
+  if (AOP_TYPE (right) == AOP_REG && !IS_AOP_X (AOP (right)))
     {
       acc = AOP (right)->aopu.aop_reg[0];
       if (fixtopbyte)
@@ -8423,6 +8423,7 @@ genCast (iCode * ic)
   bool resultsigned = IS_SPEC (resulttype) && !SPEC_USIGN (resulttype);
   bool rightvaluesfit;
   struct xbases xbases;
+  asmop *xsave = NULL;
 
   D (emitcode (";     genCast", ""));
 
@@ -8443,10 +8444,10 @@ genCast (iCode * ic)
   mc6800_aopOp (right, ic, false);
   mc6800_aopOp (result, ic, false);
 
-  if (IS_AOP_X (AOP (right)) && AOP_SIZE (result) == 1)
+  if (IS_AOP_X (AOP (right)) && AOP_SIZE (result) == 1 && AOP_TYPE (result) == AOP_SOF)
     {
-      UNIMPLEMENTED;
-      goto release;
+      xsave = saveXIfSurv (ic);
+      mc6800_reg_x->isFree = true;
     }
 
   if (IS_BOOL (resulttype))
@@ -8473,6 +8474,16 @@ genCast (iCode * ic)
         loadRegFromConst (reg, !!ullFromVal (aop->aopu.aop_lit));
       else if (aop->type == AOP_STL)
         loadRegFromConst (reg, 1);
+      else if (IS_AOP_X (aop))
+        {
+          symbol *tlbl = regalloc_dry_run ? 0 : newiTempLabel (0);
+
+          mc6800_emitOpWithAcc ("clr", reg, MODE_INH, "");
+          mc6800_emitOp ("cpx", MODE_IMM, "#0");
+          mc6800_emitBranch ("beq", tlbl);
+          mc6800_emitOpWithAcc ("inc", reg, MODE_INH, "");
+          mc6800_emitLabel (tlbl);
+        }
       else if (aop->size == 1)
         {
           if (aop->type != AOP_REG ||
@@ -8533,6 +8544,8 @@ genCast (iCode * ic)
     genCastMANY (result, right, fixtopbyte, ic);
 
 release:
+  if (xsave)
+    restoreX (xsave);
   mc6800_freeAsmop (right, NULL);
   mc6800_freeAsmop (result, NULL);
 
