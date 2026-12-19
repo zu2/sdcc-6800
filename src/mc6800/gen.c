@@ -6097,17 +6097,11 @@ genLeftShift (iCode *ic)
       genLeftShift2 (result, left, count, ic);
       goto release;
     }
-  if (IS_AOP_D (AOP (left)) && IS_AOP_D (AOP (result)) && topbytemask == 0xff &&
+  if (AOP_SIZE (left) == 2 && IS_AOP_D (AOP (result)) && topbytemask == 0xff &&
       (count <= 4 || (count >= 8 && count < 16)))
     {
-      if (count >= 8)
-        genLeftShift2 (result, left, count, ic);
-      else
-        while (count--)
-          {
-            mc6800_emitOp ("aslb", MODE_INH, "");
-            mc6800_emitOp ("rola", MODE_INH, "");
-          }
+      mc6800_setupXForAop (AOP (left));
+      genLeftShift2 (result, left, count, ic);
       goto release;
     }
 
@@ -6433,9 +6427,10 @@ genRightShift (iCode *ic)
       genRightShift2 (result, left, count, sign, ic);
       goto release;
     }
-  if (IS_AOP_D (AOP (left)) && IS_AOP_D (AOP (result)) &&
+  if (AOP_SIZE (left) == 2 && IS_AOP_D (AOP (result)) &&
       (count <= 4 || (count >= 8 && count < 16)))
     {
+      mc6800_setupXForAop (AOP (left));
       genRightShift2 (result, left, count, sign, ic);
       goto release;
     }
