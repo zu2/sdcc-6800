@@ -208,6 +208,12 @@ static float instruction_cost(const assignment &a, unsigned short int i, const G
       (survives_in (ic, A_IDX) || survives_in (ic, B_IDX)))
     return std::numeric_limits<float>::infinity();
 
+  if (ic->op == PCALL && ic->prev && ic->prev->op == SEND && operand_reg (IC_LEFT (ic), a, i, G) == D_IDX)
+    return std::numeric_limits<float>::infinity();
+
+  if (ic->op == SEND && ic->prev && ic->prev->op == SEND)
+    return 0.0f;
+
   if(ic->op == RECEIVE && ic->next && ic->next->op == RECEIVE && operand_reg(IC_RESULT(ic), a, i, G) == A_IDX)
     return(std::numeric_limits<float>::infinity());
 

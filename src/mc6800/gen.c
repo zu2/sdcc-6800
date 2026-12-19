@@ -2519,6 +2519,42 @@ genPointerPush (iCode *ic)
   mc6800_freeAsmop (IC_LEFT (ic), NULL);
 }
 
+static void
+genSendPair (iCode *icb, iCode *ica)
+{
+  asmop *srcB, *srcA;
+
+  wassert (icb->argreg == 1 && ica->argreg == 2);
+  mc6800_aopOp (IC_LEFT (icb), icb, false);
+  mc6800_aopOp (IC_LEFT (ica), ica, false);
+  srcB = AOP (IC_LEFT (icb));
+  srcA = AOP (IC_LEFT (ica));
+  wassert (srcB->size == 1 && srcA->size == 1);
+
+  if (IS_AOP_A (srcB) && IS_AOP_B (srcA))
+    {
+      pushReg (mc6800_reg_a);
+      mc6800_emitOp ("tba", MODE_INH, "");
+      pullReg (mc6800_reg_b);
+    }
+  else if (IS_AOP_B (srcA))
+    {
+      mc6800_emitOp ("tba", MODE_INH, "");
+      mc6800_setupXForAop (srcB);
+      mc6800_loadRegFromAop (mc6800_reg_b, srcB, 0);
+    }
+  else
+    {
+      mc6800_setupXForAop (srcB);
+      mc6800_loadRegFromAop (mc6800_reg_b, srcB, 0);
+      mc6800_setupXForAop (srcA);
+      mc6800_loadRegFromAop (mc6800_reg_a, srcA, 0);
+    }
+
+  mc6800_freeAsmop (IC_LEFT (icb), NULL);
+  mc6800_freeAsmop (IC_LEFT (ica), NULL);
+}
+
 /*-----------------------------------------------------------------*/
 /* genSend - gen code for SEND                                     */
 /*-----------------------------------------------------------------*/
@@ -2526,33 +2562,30 @@ static void
 genSend (iCode *ic)
 {
   reg_info *reg;
-  iCode *walk;
 
   D (emitcode (";", "genSend"));
 
   if (!regalloc_dry_run)
     saveRegsForCall (ic);
 
+  if (ic->next && ic->next->op == SEND)
+    {
+      if (ic->argreg == 1)
+        genSendPair (ic, ic->next);
+      else
+        genSendPair (ic->next, ic);
+
+      if (!regalloc_dry_run)
+        ic->next->generated = true;
+      return;
+    }
+
   mc6800_aopOp (IC_LEFT (ic), ic, false);
   wassert (AOP_SIZE (IC_LEFT (ic)) <= 2);
   reg = AOP_SIZE (IC_LEFT (ic)) == 2 ? mc6800_reg_d : mc6800_aop_pass[ic->argreg - 1]->aopu.aop_reg[0];
 
-  if (!mc6800_regDead (reg->rIdx, ic))
-    for (walk = ic->next; walk && walk->op != CALL; walk = walk->next)
-      {
-        if (IC_LEFT (walk) && !IS_OP_LITERAL (IC_LEFT (walk)))
-          {
-            UNIMPLEMENTED;
-            goto release;
-          }
-        if (walk->op == PCALL)
-          break;
-      }
-
   mc6800_setupXForAop (AOP (IC_LEFT (ic)));
   mc6800_loadRegFromAop (reg, AOP (IC_LEFT (ic)), 0);
-
-release:
   mc6800_freeAsmop (IC_LEFT (ic), NULL);
 }
 
