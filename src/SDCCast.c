@@ -180,16 +180,32 @@ newIfxNode (ast * condAst, symbol * trueLabel, symbol * falseLabel)
   return ifxNode;
 }
 
+static ast *copyAstWithInlineStatics (ast *src, bool markInlineStatics);
+
 /*-----------------------------------------------------------------*/
 /* copyAstValues - copies value portion of ast if needed           */
 /*-----------------------------------------------------------------*/
-void
-copyAstValues (ast * dest, ast * src)
+static void
+copyAstValues (ast *dest, ast *src, bool markInlineStatics)
 {
   switch (src->opval.op)
     {
     case BLOCK:
       dest->values.sym = copySymbolChain (src->values.sym);
+      if (markInlineStatics)
+        {
+          symbol *original = src->values.sym;
+          symbol *copy = dest->values.sym;
+
+          for (; original; original = original->next, copy = copy->next)
+            if (IS_STATIC (original->etype) && !IS_FUNC (original->type))
+              {
+                if (!original->inlineStatic)
+                  original->inlineStatic = original;
+                copy->inlineStatic = original->inlineStatic;
+                copy->ival = NULL;
+              }
+        }
       break;
 
     case SWITCH:
@@ -212,9 +228,9 @@ copyAstValues (ast * dest, ast * src)
       AST_FOR (dest, continueLabel) = copySymbol (AST_FOR (src, continueLabel));
       AST_FOR (dest, falseLabel) = copySymbol (AST_FOR (src, falseLabel));
       AST_FOR (dest, condLabel) = copySymbol (AST_FOR (src, condLabel));
-      AST_FOR (dest, initExpr) = copyAst (AST_FOR (src, initExpr));
-      AST_FOR (dest, condExpr) = copyAst (AST_FOR (src, condExpr));
-      AST_FOR (dest, loopExpr) = copyAst (AST_FOR (src, loopExpr));
+      AST_FOR (dest, initExpr) = copyAstWithInlineStatics (AST_FOR (src, initExpr), markInlineStatics);
+      AST_FOR (dest, condExpr) = copyAstWithInlineStatics (AST_FOR (src, condExpr), markInlineStatics);
+      AST_FOR (dest, loopExpr) = copyAstWithInlineStatics (AST_FOR (src, loopExpr), markInlineStatics);
       break;
 
     case CAST:
@@ -226,10 +242,11 @@ copyAstValues (ast * dest, ast * src)
 }
 
 /*-----------------------------------------------------------------*/
-/* copyAst - makes a copy of a given astession                     */
+/* copyAstWithInlineStatics - copy an AST, optionally marking      */
+/*                            static declarations for inlining    */
 /*-----------------------------------------------------------------*/
-ast *
-copyAst (ast * src)
+static ast *
+copyAstWithInlineStatics (ast *src, bool markInlineStatics)
 {
   ast *dest = NULL;
   static long level = -1;
@@ -282,12 +299,12 @@ copyAst (ast * src)
   dest->opval.op = src->opval.op;
 
   /* if this is a node that has special values */
-  copyAstValues (dest, src);
+  copyAstValues (dest, src, markInlineStatics);
 
   dest->trueLabel = copySymbol (src->trueLabel);
   dest->falseLabel = copySymbol (src->falseLabel);
-  dest->left = copyAst (src->left);
-  dest->right = copyAst (src->right);
+  dest->left = copyAstWithInlineStatics (src->left, markInlineStatics);
+  dest->right = copyAstWithInlineStatics (src->right, markInlineStatics);
 
 exit:
   if (pset != NULL && isinSet (pset, src))
@@ -297,6 +314,15 @@ exit_1:
     if (pset != NULL)
       deleteSet (&pset);
   return dest;
+}
+
+/*-----------------------------------------------------------------*/
+/* copyAst - copy an AST without marking static declarations       */
+/*-----------------------------------------------------------------*/
+ast *
+copyAst (ast *src)
+{
+  return copyAstWithInlineStatics (src, false);
 }
 
 #if 0
@@ -708,7 +734,17 @@ resolveSymbols (ast *tree)
   /* do only for leafs */
   if (IS_AST_VALUE (tree) && tree->opval.val->sym && !tree->opval.val->sym->implicit)
     {
-      symbol *csym = findSymWithLevel (SymbolTab, tree->opval.val->sym);
+      symbol *sym = tree->opval.val->sym;
+      symbol *csym = sym->inlineStatic ? sym->inlineStatic : findSymWithLevel (SymbolTab, sym);
+
+      if (csym && csym->inlineStatic && csym != csym->inlineStatic)
+        {
+          /* A copied declaration supplies scope, but never owns storage. */
+          csym = csym->inlineStatic;
+          csym->allocreq = 1;
+        }
+      else if (sym->inlineStatic && sym != csym)
+        csym->allocreq = 1;
 
       /* if found in the symbol table & they are not the same */
       if (csym && tree->opval.val->sym != csym)
@@ -1952,6 +1988,7 @@ createIval (ast * sym, sym_link * type, initList * ilist, ast * wid, ast * rootV
     {
       checkConstexprIntegerInitialiser (type, ilist);
       checkConstexprBoolInitialiser (type, ilist);
+      checkConstexprIntToFloatInitialiser (type, ilist);
     }
 
   if (ilist && ilist->baseInitialiser)
@@ -1999,6 +2036,36 @@ initAggregates (symbol *sym, initList *ival, ast *wid)
 }
 
 /*-----------------------------------------------------------------*/
+/* prepareInitTemporaries - allocate backing objects for literals  */
+/*                          exposed by lowering INIT and prepend   */
+/*                          any initialisers that must run before  */
+/*                          INIT.                                  */
+/*-----------------------------------------------------------------*/
+/* Lowering an initialiser exposes any compound literals hidden in its
+   initialiser list. Allocate their backing objects in the enclosing block.
+   Any initialisation that still belongs to gatherAutoInit must precede this
+   initialiser, not run at the start of the block. */
+static ast *
+prepareInitTemporaries (ast *init, ast *block, int *stack)
+{
+  symbol **decl = &block->values.sym;
+  while (*decl)
+    decl = &(*decl)->next;
+
+  gatherImplicitVariables (init, block);
+  if (*decl)
+    {
+      ast *prefix;
+
+      *stack += allocVariables (*decl);
+      prefix = gatherAutoInit (*decl, block, stack);
+      if (prefix)
+        return newNode (NULLOP, prefix, init);
+    }
+  return init;
+}
+
+/*-----------------------------------------------------------------*/
 /* gatherAutoInit - creates assignment expressions for initial     */
 /*                  values. BLOCK is the block AUTOCHAIN belongs   */
 /*                  to, or NULL, and takes the temporary symbols   */
@@ -2022,6 +2089,9 @@ gatherAutoInit (symbol * autoChain, ast * block, int *stack)
   inInitMode = 1;
   for (sym = autoChain; sym; sym = sym == last ? NULL : sym->next)
     {
+      /* The literal's expression will initialise its backing object. */
+      if (sym->complitAtUse)
+        continue;
       if (sym->ival)
         checkNullInitialiser (sym);
       if (!sym->ival)
@@ -2036,6 +2106,7 @@ gatherAutoInit (symbol * autoChain, ast * block, int *stack)
         {
           checkConstexprIntegerInitialiser (sym->type, sym->ival);
           checkConstexprBoolInitialiser (sym->type, sym->ival);
+          checkConstexprIntToFloatInitialiser (sym->type, sym->ival);
         }
 
 #if 1
@@ -2104,31 +2175,8 @@ gatherAutoInit (symbol * autoChain, ast * block, int *stack)
             }
           setAstFileLine (work, sym->fileDef, sym->lineDef);
 
-          /* The initializer may hold a compound literal. Its temporary
-             symbol only becomes reachable now that the initializer list
-             has been turned into a tree, which is after the pass that puts
-             such symbols into their block has run, so it would otherwise
-             be left with neither storage nor a name. Attach it here, and
-             put its own initializer in front of the one that reads it -
-             not in front of the whole block, which would run it before a
-             variable of this block its initializer may name. */
           if (block)
-            {
-              symbol **decl = &(block->values.sym);
-
-              while (*decl)
-                decl = &((*decl)->next);
-              gatherImplicitVariables (work, block);
-              if (*decl)
-                {
-                  ast *litInit;
-
-                  *stack += allocVariables (*decl);
-                  litInit = gatherAutoInit (*decl, block, stack);
-                  if (litInit)
-                    work = newNode (NULLOP, litInit, work);
-                }
-            }
+            work = prepareInitTemporaries (work, block, stack);
 
           // if this is a constexpr, keep the ival for compile-time evaluation
           if (!(IS_CONSTEXPR (sym->etype)))
@@ -2223,12 +2271,55 @@ stringToSymbol (value *val)
 }
 
 /*-----------------------------------------------------------------*/
+/* lowerCompoundLiteral - initialise the backing object at the     */
+/*                        point of use, then yield its lvalue.     */
+/*-----------------------------------------------------------------*/
+/* Keep the object in its declaring block, but initialise it each time
+   execution reaches the literal. Taking its address or assigning to it
+   must still refer to the original object, so this cannot be a C comma
+   expression. */
+static void
+lowerCompoundLiteral (ast *tree, ast *block, int *stack)
+{
+  /* Inlining can leave a copy of the symbol at the use site. Read and
+     clear the initialiser on the declaration, not on that copy. */
+  symbol *sym = findSymWithLevel (SymbolTab, AST_SYMBOL (tree));
+  int oldInitMode = inInitMode;
+  ast *init, *object;
+
+  if (!sym || !sym->ival)
+    return;
+
+  inInitMode = 1;
+  resolveIvalSym (sym->ival, sym->type);
+  /* initAggregates also handles scalar compound literals via createIval. */
+  init = initAggregates (sym, sym->ival, NULL);
+  inInitMode = oldInitMode;
+  /* The initialiser now lives in the expression tree. Clearing ival
+     prevents lowering it again, not re-running it at runtime. */
+  sym->ival = NULL;
+  if (!init)
+    return;
+
+  init = prepareInitTemporaries (init, block, stack);
+  setAstFileLine (init, sym->fileDef, sym->lineDef);
+
+  object = newAst_VALUE (symbolVal (sym));
+  copyAstLoc (object, tree);
+  tree->type = EX_OP;
+  tree->opval.op = COMPLIT_EVAL;
+  tree->left = init;
+  tree->right = object;
+  tree->decorated = 0;
+}
+
+/*-----------------------------------------------------------------*/
 /* processBlockVars - will go thru the ast looking for block if    */
 /*                    a block is found then will allocate the syms */
 /*                    will also gather the auto inits present      */
 /*-----------------------------------------------------------------*/
 ast *
-processBlockVars (ast * tree, int *stack, int action)
+processBlockVars (ast * tree, ast *block, int *stack, int action)
 {
   if (!tree)
     return NULL;
@@ -2238,6 +2329,7 @@ processBlockVars (ast * tree, int *stack, int action)
     {
       ast *autoInit;
       symbol * sym = tree->values.sym;
+      block = tree;
 
       while (sym)
         {
@@ -2260,14 +2352,20 @@ processBlockVars (ast * tree, int *stack, int action)
         }
     }
 
+  if (action == ALLOCATE && block && IS_AST_SYM_VALUE (tree) && AST_SYMBOL (tree)->complitAtUse)
+    lowerCompoundLiteral (tree, block, stack);
+
+  /* The for header is not part of the normal left/right traversal. */
   if (IS_FOR_STMT (tree))
     {
-      processBlockVars (AST_FOR (tree, initExpr), stack, action);
-      processBlockVars (AST_FOR (tree, condExpr), stack, action);
-      processBlockVars (AST_FOR (tree, loopExpr), stack, action);
+      processBlockVars (AST_FOR (tree, initExpr), block, stack, action);
+      processBlockVars (AST_FOR (tree, condExpr), block, stack, action);
+      processBlockVars (AST_FOR (tree, loopExpr), block, stack, action);
     }
-  processBlockVars (tree->left, stack, action);
-  processBlockVars (tree->right, stack, action);
+  /* Walk the rewritten tree too: the initialiser can itself contain
+     compound literals that still need lowering. */
+  processBlockVars (tree->left, block, stack, action);
+  processBlockVars (tree->right, block, stack, action);
 
   /* if this is a block */
   if (tree->type == EX_OP && tree->opval.op == BLOCK)
@@ -2408,8 +2506,8 @@ constExprValue (ast * cexpr, int check)
           return valCastLiteral (cexpr->ftype, floatFromVal (cexpr->right->opval.val), (TYPE_TARGET_ULONGLONG) ullFromVal (cexpr->right->opval.val));
         }
 
-      /* if this is a C23 constexpr, use its value */
-      if (IS_CONSTEXPR (cexpr->ftype))
+      /* If this names a C23 constexpr object, use its value. */
+      if (IS_AST_SYM_VALUE (cexpr) && IS_CONSTEXPR (cexpr->ftype))
         {
           /* Evaluation may replace the initialiser root (e.g. _Generic). */
           value *ivalAsVal = list2val (copyIlist (AST_SYMBOL (cexpr)->ival), check);
@@ -3142,6 +3240,26 @@ searchLitOp (ast * tree, ast ** parent, const char *ops)
   return NULL;
 }
 
+/*-----------------------------------------------------------------*/
+/* litOpSign - sign with which target enters the value of tree:    */
+/* +1, -1 below the right operand of a '-', 0 if not found         */
+/*-----------------------------------------------------------------*/
+static int
+litOpSign (ast * tree, ast * target)
+{
+  int s;
+
+  if (tree == target)
+    return 1;
+  if (!tree || !IS_AST_OP (tree))
+    return 0;
+  if ((s = litOpSign (tree->left, target)))
+    return s;
+  if ((s = litOpSign (tree->right, target)))
+    return tree->opval.op == '-' ? -s : s;
+  return 0;
+}
+
 const char *
 getResultTypeName (RESULT_TYPE resultType)
 {
@@ -3418,8 +3536,24 @@ gatherImplicitVariables (ast *tree, ast *block)
           *decl = tempsym;
           /* Check the supplied initialiser before lowering the compound literal. */
           checkNullInitialiser (tempsym);
-          AST_SYMBOL (tree)->iscomplit = false;
+          /* Storage is allocated with the block, but ordinary automatic
+             literals are initialised where they appear in the expression.
+             Leave static, code-space and explicit constexpr objects on
+             the existing initialisation path. */
+          tempsym->complitAtUse = !IS_STATIC (tempsym->etype) &&
+                                  !IS_EXTERN (tempsym->type) &&
+                                  SPEC_SCLS (tempsym->etype) != S_CODE &&
+                                  (!IS_CONSTEXPR (tempsym->etype) ||
+                                   SPEC_IMPLICIT_CONSTEXPR (tempsym->etype));
+          tempsym->iscomplit = false;
         }
+    }
+
+  if (IS_FOR_STMT (tree))
+    {
+      gatherImplicitVariables (AST_FOR (tree, initExpr), block);
+      gatherImplicitVariables (AST_FOR (tree, condExpr), block);
+      gatherImplicitVariables (AST_FOR (tree, loopExpr), block);
     }
 
   /* If entering a block with symbols defined, mark the symbols in-scope */
@@ -3744,7 +3878,7 @@ copyAstNode (ast *tree)
   else
     {
       newtree->opval.op = tree->opval.op;
-      copyAstValues (newtree, tree);
+      copyAstValues (newtree, tree, false);
       newtree->left = tree->left;
       newtree->right = tree->right;
 
@@ -4067,7 +4201,12 @@ rewriteStructAssignment (ast *tree)
 void
 propagateConstExpr (ast **ptree, RESULT_TYPE resultType, bool reduceTypeAllowed)
 {
-  if (ptree && *ptree && SPEC_CONSTEXPR ((*ptree)->etype))
+  /* Only a symbol names a constexpr object with an initialiser. A computed
+     expression can inherit the marker through its type without naming one.
+     Keep structures and unions in their backing objects: the scalar constant
+     evaluator cannot represent an aggregate as a single literal. */
+  if (ptree && *ptree && IS_AST_SYM_VALUE (*ptree) && SPEC_CONSTEXPR ((*ptree)->etype) &&
+      !IS_STRUCT ((*ptree)->ftype))
     {
       ast *newAst = newAst_VALUE (constExprValue (*ptree, true));
       copyAstLoc (newAst, *ptree);
@@ -4783,13 +4922,19 @@ decorateType (ast *tree, RESULT_TYPE resultType, bool reduceTypeAllowed)
             }
         }
 
-      if (IS_AST_SYM_VALUE (tree->left))
+      ast *object = tree->left;
+      /* Mark the backing symbol, not the node that sequences its init. */
+      if (IS_AST_OP (object) && object->opval.op == COMPLIT_EVAL)
+        object = object->right;
+
+      if (IS_AST_SYM_VALUE (object))
         {
-          AST_SYMBOL (tree->left)->addrtaken = 1;
+          symbol *sym = AST_SYMBOL (object);
+          sym->addrtaken = 1;
           // Do not require allocated space for static variables in inline function definitions for which no code will be emitted.
           // Allocated space will be requested if and where it gets inlined.
-          AST_SYMBOL (tree->left)->allocreq =
-            !(AST_SYMBOL (tree->left)->level && currFunc && FUNC_ISINLINE (currFunc->type) && !IS_EXTERN (getSpec (currFunc->type)) && !IS_STATIC (getSpec (currFunc->type)));
+          sym->allocreq =
+            !(sym->level && currFunc && FUNC_ISINLINE (currFunc->type) && !IS_EXTERN (getSpec (currFunc->type)) && !IS_STATIC (getSpec (currFunc->type)));
         }
 
       p->next = copyLinkChain (LTYPE (tree));
@@ -5271,6 +5416,9 @@ decorateType (ast *tree, RESULT_TYPE resultType, bool reduceTypeAllowed)
         {
           ast *litTree, *parent;
           litTree = searchLitOp (tree, &parent, "+-");
+          /* the rewrites below need the literal operation to enter the sum with a positive sign */
+          if (litTree && litOpSign (tree, litTree) < 0)
+            litTree = NULL;
           if (litTree)
             {
               if (litTree->opval.op == '+')
@@ -5464,6 +5612,11 @@ decorateType (ast *tree, RESULT_TYPE resultType, bool reduceTypeAllowed)
         {
           ast *litTree, *litParent;
           litTree = searchLitOp (tree, &litParent, "+-");
+          /* the rewrites below need the literal operation to enter the difference with a positive sign,
+             and foo_ssr also needs it to be the left operand of its parent */
+          if (litTree && (litOpSign (tree, litTree) < 0 ||
+              (litTree->opval.op == '-' && IS_LITERAL (RTYPE (litTree)) && litParent->left != litTree)))
+            litTree = NULL;
           if (litTree)
             {
               if (litTree->opval.op == '+')
@@ -6819,6 +6972,11 @@ decorateType (ast *tree, RESULT_TYPE resultType, bool reduceTypeAllowed)
 
       return tree;
 
+    case COMPLIT_EVAL:
+      /* Unlike comma, the result still denotes the object itself. */
+      COPYTYPE (TTYPE (tree), TETYPE (tree), RTYPE (tree));
+      return tree;
+
       /*------------------------------------------------------------------*/
       /*----------------------------*/
       /*      comma operator        */
@@ -8066,29 +8224,29 @@ copyAstLoc (ast * dest, ast * src)
   dest->seqPoint = src->seqPoint;
 }
 
-static void fixupInline (ast * tree, long level);
+static void fixupInline (ast *tree, long level, const set *actualArgs);
 
 /*-----------------------------------------------------------------*/
 /* fixupInlineInDeclarators - recursively perform various fixups   */
 /*                            on an inline function tree           */
 /*-----------------------------------------------------------------*/
 static void
-fixupInlineInDeclarators (struct initList *ival, long level)
+fixupInlineInDeclarators (struct initList *ival, long level, const set *actualArgs)
 {
   for (; ival; ival = ival->next)
     {
       switch (ival->type)
         {
         case INIT_NODE:
-          fixupInline (ival->init.node, level);
+          fixupInline (ival->init.node, level, actualArgs);
           break;
         case INIT_DEEP:
           /* In { .p = make_pair (), .p.y = 7 }, make_pair () is saved
              separately from the list updating p.y. In { .p = { 1, 2 } },
              there is no saved expression to visit. */
           if (ival->baseInitialiser)
-            fixupInline (ival->baseInitialiser, level);
-          fixupInlineInDeclarators (ival->init.deep, level);
+            fixupInline (ival->baseInitialiser, level, actualArgs);
+          fixupInlineInDeclarators (ival->init.deep, level, actualArgs);
           break;
         }
     }
@@ -8100,8 +8258,12 @@ fixupInlineInDeclarators (struct initList *ival, long level)
 /*               stand-alone function.                             */
 /*-----------------------------------------------------------------*/
 static void
-fixupInline (ast * tree, long level)
+fixupInline (ast *tree, long level, const set *actualArgs)
 {
+  /* Actual arguments still refer to the caller's declarations. */
+  if (isinSet (actualArgs, tree))
+    return;
+
   int savedBlockno = currBlockno;
 
   if (IS_AST_OP (tree) && (tree->opval.op == BLOCK))
@@ -8123,7 +8285,7 @@ fixupInline (ast * tree, long level)
           addSym (SymbolTab, decls, decls->name, decls->level, decls->block, false);
 
           if (decls->ival)
-            fixupInlineInDeclarators (decls->ival, level);
+            fixupInlineInDeclarators (decls->ival, level, actualArgs);
         }
 
       currBlockno = thisBlockBlockno;
@@ -8182,9 +8344,9 @@ fixupInline (ast * tree, long level)
 
   /* Update any children */
   if (tree->left)
-    fixupInline (tree->left, level);
+    fixupInline (tree->left, level, actualArgs);
   if (tree->right)
-    fixupInline (tree->right, level);
+    fixupInline (tree->right, level, actualArgs);
 
   /* Update SWITCH branches */
   if (tree->type == EX_OP && tree->opval.op == SWITCH)
@@ -8201,11 +8363,11 @@ fixupInline (ast * tree, long level)
   if (tree->type == EX_OP && tree->opval.op == FOR)
     {
       if (AST_FOR (tree, initExpr))
-        fixupInline (AST_FOR (tree, initExpr), level);
+        fixupInline (AST_FOR (tree, initExpr), level, actualArgs);
       if (AST_FOR (tree, condExpr))
-        fixupInline (AST_FOR (tree, condExpr), level);
+        fixupInline (AST_FOR (tree, condExpr), level, actualArgs);
       if (AST_FOR (tree, loopExpr))
-        fixupInline (AST_FOR (tree, loopExpr), level);
+        fixupInline (AST_FOR (tree, loopExpr), level, actualArgs);
 
       if (AST_FOR (tree, trueLabel))
         fixupInlineLabel (AST_FOR (tree, trueLabel));
@@ -8315,6 +8477,7 @@ expandInlineFuncs (ast * tree, ast * block)
           ast *temptree;
           value *args;
           int argIndex;
+          set *actualArgs = NULL;
 
           /* Generate a label for the inlined function to branch to */
           /* in case it contains a return statement */
@@ -8402,6 +8565,7 @@ expandInlineFuncs (ast * tree, ast * block)
               temparg = inlineTempVar (args->sym->type, tree->level + LEVEL_UNIT);
               inlineAddDecl (copySymbol (temparg), inlinetree, false, false);
 
+              addSetHead (&actualArgs, passedarg);
               assigntree = newNode ('=', newAst_VALUE (symbolVal (temparg)), passedarg);
               assigntree->initMode = 1; // tell that assignment is initializer
               inlinetree->right = newNode (NULLOP, assigntree, inlinetree->right);
@@ -8450,7 +8614,8 @@ expandInlineFuncs (ast * tree, ast * block)
           /* function's local variables to the appropriate scope(s). */
           /* Convert inlined return statements to an assignment to   */
           /* retsym (if needed) and a goto retlab.                   */
-          fixupInline (inlinetree, inlinetree->level);
+          fixupInline (inlinetree, inlinetree->level, actualArgs);
+          deleteSet (&actualArgs);
           inlineState.count++;
         }
       currBlockno = savedBlockno;
@@ -8613,7 +8778,7 @@ createFunction (symbol * name, ast * body)
   gatherImplicitVariables (body, NULL); /* move implicit variables into blocks */
 
   if (FUNC_ISINLINE (name->type))
-    name->funcTree = copyAst (body);
+    name->funcTree = copyAstWithInlineStatics (body, true);
 
   allocParms (FUNC_ARGS (name->type), name->type); // allocate the parameters
 
@@ -8625,7 +8790,7 @@ createFunction (symbol * name, ast * body)
   xstackPtr = -1;
 
   /* allocate & autoinit the block variables */
-  processBlockVars (body, &stack, ALLOCATE);
+  processBlockVars (body, NULL, &stack, ALLOCATE);
 
   /* name needs to be mangled */
   SNPRINTF (name->rname, sizeof (name->rname), "%s%s", port->fun_prefix, name->name);
@@ -8682,7 +8847,7 @@ createFunction (symbol * name, ast * body)
 
 skipall:
   /* dealloc the block variables */
-  processBlockVars (body, &stack, DEALLOCATE);
+  processBlockVars (body, NULL, &stack, DEALLOCATE);
   if (!fatalError)
     outputDebugStackSymbols ();
   /* deallocate parameters */

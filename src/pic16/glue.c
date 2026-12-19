@@ -143,7 +143,8 @@ pic16emitRegularMap (memmap * map, bool addPublics, bool arFlag)
                     checkAddSym (&externs, sym);
                   }
                 /* if extern then add to externs */
-                if (IS_EXTERN (sym->etype)) {
+                if (IS_EXTERN (sym->etype) && !sym->ival &&
+                    !(IS_FUNC (sym->type) && IFFUNC_HASBODY (sym->type))) {
                         /* reduce overhead while linking by not declaring
                          * extern unused external functions (usually declared
                          * in header files) */
@@ -390,9 +391,10 @@ pic16_initPointer (initList * ilist, sym_link *toType)
   value *val;
   ast *expr;
 
-  if (!ilist) {
+  if (!ilist)
+    {
       return valCastLiteral(toType, 0.0, 0);
-  }
+    }
 
   expr = decorateType(resolveSymbols( list2expr (ilist) ), FALSE, true);
 //  expr = list2expr( ilist );
@@ -401,7 +403,7 @@ pic16_initPointer (initList * ilist, sym_link *toType)
     goto wrong;
 
   /* try it the old way first */
-  if (expr->etype && (val = constExprValue (expr, FALSE)))
+  if (expr->etype && (val = constExprValue (expr, false)))
     return val;
 
   /* ( ptr + constant ) */
@@ -409,20 +411,19 @@ pic16_initPointer (initList * ilist, sym_link *toType)
       (expr->opval.op == '+' || expr->opval.op == '-') &&
       IS_AST_SYM_VALUE (expr->left) &&
       (IS_ARRAY(expr->left->ftype) || IS_PTR(expr->left->ftype)) &&
-      compareType(toType, expr->left->ftype, false) &&
-      IS_AST_LIT_VALUE (expr->right)) {
-    return valForCastAggr (expr->left, expr->left->ftype,
-                           expr->right,
-                           expr->opval.op);
-  }
+      compareType(toType, expr->left->ftype, false) && IS_AST_LIT_VALUE (expr->right))
+    {
+      return valForCastAggr (expr->left, expr->left->ftype, expr->right, expr->opval.op);
+    }
 
   /* (char *)&a */
   if (IS_AST_OP(expr) && expr->opval.op==CAST &&
       IS_AST_OP(expr->right) && expr->right->opval.op=='&') {
-    if (compareType(toType, expr->left->ftype, false)!=1) {
-      werror (W_INIT_WRONG);
-      printFromToType(expr->left->ftype, toType);
-    }
+    if (compareType(toType, expr->left->ftype, false)!=1)
+      {
+        werror (W_INIT_WRONG);
+        printFromToType(expr->left->ftype, toType);
+      }
     // skip the cast ???
     expr=expr->right;
   }
@@ -634,6 +635,24 @@ pic16_printIvalType (symbol *sym, sym_link * type, initList * ilist, char ptype,
     val = constCharVal (0);
   }
 
+  /* list2val() skips an outermost cast in the initializer; re-apply it
+     (for literal values) so that narrowing/unsigned conversions are
+     preserved before conversion to the destination type, e.g.
+     unsigned long x = (unsigned int)-4 must zero-extend. */
+  if (ilist && ilist->type == INIT_NODE && ilist->init.node->opval.op == CAST &&
+      val->etype && SPEC_SCLS (val->etype) == S_LITERAL && ilist->init.node->left && ilist->init.node->left->opval.lnk)
+    {
+      sym_link *castType = ilist->init.node->left->opval.lnk;
+      /* The parser leaves the noun unset (0) for short/long type
+         specifiers; checkTypeSanity() is what normally resolves such a
+         noun to V_INT. Initializer expressions never reach
+         decorateType(), so resolve the specifier here before the link
+         is used as a value type (otherwise value conversions such as
+         ullFromLit() reject it as an "unknown value"). */
+      checkTypeSanity (castType, "(cast)");
+      val = valCastLiteral (castType, floatFromVal (val), (TYPE_TARGET_ULONGLONG) ullFromVal (val));
+    }
+
   if (val->type != type) {
     val = valCastLiteral(type, floatFromVal (val), (TYPE_TARGET_ULONGLONG) ullFromVal (val));
   }
@@ -722,7 +741,101 @@ pic16_printIvalChar (symbol *sym, sym_link * type, initList * ilist, const char 
 }
 
 /*-----------------------------------------------------------------*/
-/* pic16_printIvalArray - generates code for array initialization        */
+/* pic16_printIvalWideStr - emits an array of integral element     */
+/* type (e.g. wchar_t[]) initialised from a wide string literal     */
+/* (L"...", u"...", U"...").  Such a literal reaches us as an       */
+/* INIT_NODE ilist whose value is an array of non-char elements;     */
+/* pic16_printIvalChar() only handles char-element strings, so       */
+/* without this the case fell into the E_INIT_STRUCT error.           */
+/* Returns 1 if the initializer was such a string and was emitted.    */
+/*-----------------------------------------------------------------*/
+static int
+pic16_printIvalWideStr (symbol *sym, sym_link *type, initList *ilist, char ptype, void *p)
+{
+  value *val;
+  sym_link *uType;
+  int len;
+  size_t remain, ilen, esz;
+
+  if (!p || !ilist || ilist->type != INIT_NODE)
+    return 0;
+
+  /* Only string-literal initialisers are of interest here. They arrive as
+     EX_VALUE nodes carrying an array value. Rejecting anything else up
+     front keeps constExprValue() (via list2val) away from non-constant
+     expressions such as {&sym} address lists, whose etype may be a
+     null link and would trip validateLink(). */
+  if (!ilist->init.node || ilist->init.node->type != EX_VALUE ||
+      !ilist->init.node->opval.val)
+    return 0;
+
+  val = list2val (ilist, FALSE);
+  if (!val || !IS_ARRAY (val->type))
+    return 0;
+
+  uType = getSpec (val->etype);
+  if (!uType || IS_CHAR (uType) || !IS_INTEGRAL (uType))
+    return 0;
+
+  ilen = DCL_ELEM (val->type);   /* code units in the literal */
+  esz = getSize (type->next);     /* destination element size in bytes */
+  if (!esz)
+    esz = getSize (uType);
+
+  len = (int) DCL_ELEM (type) - (int) ilen;
+
+  if (len >= 0)
+    {
+      /* emit the literal's code units, then zero-fill the remainder */
+      for (remain = 0; remain < ilen; remain++)
+        {
+          unsigned long unit = IS_LONG (uType)
+            ? (unsigned long) SPEC_CVAL (val->etype).v_char32[remain]
+            : (unsigned long) SPEC_CVAL (val->etype).v_char16[remain];
+          size_t b;
+          for (b = 0; b < esz; b++)
+            pic16_emitDB ((int) ((unit >> (8 * b)) & 0xff), ptype, p);
+        }
+      while (len-- > 0)
+        {
+          size_t b;
+          for (b = 0; b < esz; b++)
+            pic16_emitDB (0x00, ptype, p);
+        }
+    }
+  else if (!DCL_ELEM (type))
+    {
+      /* flexible array: emit exactly the literal's code units */
+      for (remain = 0; remain < ilen; remain++)
+        {
+          unsigned long unit = IS_LONG (uType)
+            ? (unsigned long) SPEC_CVAL (val->etype).v_char32[remain]
+            : (unsigned long) SPEC_CVAL (val->etype).v_char16[remain];
+          size_t b;
+          for (b = 0; b < esz; b++)
+            pic16_emitDB ((int) ((unit >> (8 * b)) & 0xff), ptype, p);
+        }
+    }
+  else
+    {
+      werror (W_EXCESS_INITIALIZERS, "array of wide chars", sym->name, sym->lineDef);
+      for (remain = 0; remain < DCL_ELEM (type); remain++)
+        {
+          unsigned long unit = 0;
+          if (remain < ilen)
+            unit = IS_LONG (uType)
+              ? (unsigned long) SPEC_CVAL (val->etype).v_char32[remain]
+              : (unsigned long) SPEC_CVAL (val->etype).v_char16[remain];
+          size_t b;
+          for (b = 0; b < esz; b++)
+            pic16_emitDB ((int) ((unit >> (8 * b)) & 0xff), ptype, p);
+        }
+    }
+  return 1;
+}
+
+/*-----------------------------------------------------------------*/
+/* pic16_printIvalArray - generates code for array initialization  */
 /*-----------------------------------------------------------------*/
 static void
 pic16_printIvalArray (symbol * sym, sym_link * type, initList * ilist,
@@ -733,7 +846,6 @@ pic16_printIvalArray (symbol * sym, sym_link * type, initList * ilist,
 
   if(!p)
     return;
-
 
 #if DEBUG_PRINTIVAL
   fprintf(stderr, "%s\n",__FUNCTION__);
@@ -748,11 +860,37 @@ pic16_printIvalArray (symbol * sym, sym_link * type, initList * ilist,
       return;
     }
 
+    /* Pass NULL for s so that pic16_printIvalChar takes its value from
+       the initializer list: SPEC_CVAL (sym->etype).v_char is not valid
+       for every symbol (e.g. compound literals), where the union holds
+       unrelated data that would be misread as a string pointer. */
     if(pic16_printIvalChar (sym, type,
                        (ilist->type == INIT_DEEP ? ilist->init.deep : ilist),
-                       SPEC_CVAL (sym->etype).v_char, ptype, p))
+                       NULL, ptype, p))
       return;
   }
+  /* char *p = {"abc"}; (single string element in a deep initializer,
+     as produced for compound literals such as (char[]){"abc"}) */
+  if (IS_CHAR (type->next) &&
+      ilist && ilist->type == INIT_DEEP && ilist->init.deep &&
+      ilist->init.deep->type == INIT_NODE)
+    {
+      value *val = list2val (ilist->init.deep, TRUE);
+      if (val && IS_ARRAY (val->type) && IS_CHAR (val->etype) &&
+          pic16_printIvalChar (sym, type, ilist->init.deep, NULL, ptype, p))
+      return;
+  }
+  /* wide string literal initialising an array of integral elements
+     (e.g. wchar_t ws[] = L"foo";) */
+  if (pic16_printIvalWideStr (sym, type, ilist, ptype, p))
+    return;
+  /* brace-enclosed wide string literal: wchar_t w[4] = {L"rs"};
+     (mirrors the char {"abc"} case above; the shared printIvalArray()
+     accepts IS_INT element types here, the pic16 one must as well) */
+  if (ilist && ilist->type == INIT_DEEP && ilist->init.deep &&
+      ilist->init.deep->type == INIT_NODE &&
+      pic16_printIvalWideStr (sym, type, ilist->init.deep, ptype, p))
+    return;
   /* not the special case             */
   if (ilist && ilist->type != INIT_DEEP)
     {
@@ -831,7 +969,11 @@ pic16_printIvalBitFields (symbol **sym, initList **ilist, char ptype, void *p)
           else
             size = (bit_length + 7) / 8;
 
-          ival |= (ulFromVal (val) & ((1ul << bit_length) - 1ul)) << bit_start;
+          /* a bool bit-field is 1 for each value other than 0 */
+          if (SPEC_NOUN (lsym->etype) == V_BBITFIELD)
+            ival |= (floatFromVal (val) ? 1ull : 0ull) << bit_start;
+          else
+            ival |= (ulFromVal (val) & ((1ul << bit_length) - 1ul)) << bit_start;
           lilist = (lilist ? lilist->next : NULL);
         }
       bit_start += bit_length;
@@ -1055,7 +1197,6 @@ static void
 pic16_printIvalFuncPtr (sym_link * type, initList * ilist, char ptype, void *p)
 {
   value *val;
-  int dLvl = 0;
 
 
 #if DEBUG_PRINTIVAL
@@ -1078,13 +1219,6 @@ pic16_printIvalFuncPtr (sym_link * type, initList * ilist, char ptype, void *p)
       printFromToType (val->type, type);
     }
     pic16_printIvalCharPtr (NULL, type, val, ptype, p);
-    return;
-  }
-
-  /* check the types   */
-  if ((dLvl = compareType (val->type, type->next, false)) <= 0)
-    {
-      pic16_emitDB(0x00, ptype, p);
       return;
     }
 
@@ -1140,8 +1274,13 @@ pic16_printIvalPtr (symbol * sym, sym_link * type, initList * ilist, char ptype,
   if (!(val = pic16_initPointer (ilist, type)))
     return;
 
-  /* if character pointer */
-  if (IS_CHAR (type->next))
+  /* if character pointer, or a pointer initialised from a string
+     literal (char, wchar_t, char16_t, char32_t): emit a reference to
+     the string symbol and register it so that its data gets emitted.
+     Without this, wide-string literal pointers fell into the generic
+     literal branch below, which scalarises the array value and emits
+     garbage, and the literal's data was never emitted at all. */
+  if (IS_CHAR (type->next) || (val->sym && val->sym->isstrlit))
     if (pic16_printIvalCharPtr (sym, type, val, ptype, p))
       return;
 
@@ -1334,7 +1473,7 @@ CODESPACE: %d\tCONST: %d\tPTRCONST: %d\tSPEC_CONST: %d\n", __FUNCTION__, map->sn
         }
 
       /* if it is "extern" then do nothing */
-      if (IS_EXTERN (sym->etype) /* && !SPEC_ABSA(sym->etype) */ )
+      if (IS_EXTERN (sym->etype) && !sym->ival /* && !SPEC_ABSA(sym->etype) */ )
         {
           checkAddSym (&externs, sym);
           continue;
@@ -1694,10 +1833,8 @@ pic16emitOverlay (struct dbuf_s *aBuf)
     dbuf_printf (aBuf, ";\t.area\t%s\n", port->mem.overlay_name);
 
   /* for each of the sets in the overlay segment do */
-  for (ovrset = setFirstItem (ovrSetSets); ovrset;
-       ovrset = setNextItem (ovrSetSets))
+  for (ovrset = setFirstItem (ovrSetSets); ovrset; ovrset = setNextItem (ovrSetSets))
     {
-
       symbol *sym;
 
       if (elementsInSet (ovrset))
@@ -1983,12 +2120,13 @@ pic16glue (void)
 #endif
 
     /* copy the interrupt vector table */
-    if(mainf && IFFUNC_HASBODY(mainf->type)) {
-      fprintf (asmFile, "\n%s", iComments2);
-      fprintf (asmFile, "; interrupt vector\n");
-      fprintf (asmFile, "%s", iComments2);
-      dbuf_write_and_destroy (&vBuf, asmFile);
-    }
+    if(mainf && IFFUNC_HASBODY(mainf->type))
+      {
+        fprintf (asmFile, "\n%s", iComments2);
+        fprintf (asmFile, "; interrupt vector\n");
+        fprintf (asmFile, "%s", iComments2);
+        dbuf_write_and_destroy (&vBuf, asmFile);
+      }
 
     /* copy global & static initialisations */
     fprintf (asmFile, "\n%s", iComments2);

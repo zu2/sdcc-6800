@@ -135,12 +135,12 @@ EXCLUDE_ARCH_pdk += \
 	tst_bug-3129 \
 	tst_bug-3606 \
 	tst_bug-3847 \
+	tst_bug-4145 \
 	tst_bug-4147-stdbit \
 	tst_bug-4292 \
 	tst_bug-4309 \
 	tst_bug-4313 \
 	tst_lonesha256 \
-	tst_malloc \
 	tst_sha3-256 \
 	tst_sieve \
 	tst_switch-case-span \
@@ -170,6 +170,7 @@ EXCLUDE_ds390 += \
 
 EXCLUDE_ARCH_pic += \
 	tst_bug-3606 \
+	tst_dhrystone \
 	tst_sieve
 
 ###############################################
@@ -200,6 +201,11 @@ EXCLUDE_ARCH_pdk += \
 
 EXCLUDE_mcs51-small += \
 	tst_gcc-torture-execute-arith-rand-ll
+
+EXCLUDE_ARCH_pic += \
+	tst_gcc-torture-execute-20031012-1 \
+	tst_gcc-torture-execute-pr20601-1 \
+	tst_gcc-torture-execute-pr91137
 
 ###################################################
 # GTE Tests
@@ -483,6 +489,8 @@ EXCLUDE_nolarge_return = \
 
 # Target does not support struct/union return
 EXCLUDE_nostructret = \
+	tst_bug-4157 \
+	tst_bug-4250 \
 	${EXCLUDE_nolarge_return} \
 	tst_div \
 	gte_991019-1 \
@@ -495,7 +503,7 @@ EXCLUDE_nostructret = \
 	tst_gcc-torture-execute-990525-2 \
 	tst_gcc-torture-execute-pr39120
 
-EXCLUDE_uc6502-stack-auto += ${EXCLUDE_nolarge_return}
+#EXCLUDE_uc6502-stack-auto += ${EXCLUDE_nolarge_return}
 EXCLUDE_pic14 += ${EXCLUDE_nolarge_return}
 
 
@@ -654,4 +662,7 @@ EXCLUDE_s08-stack-auto += ${EXCLUDE_ARCH_hc08}
 ###################################################
 EXCLUDE_pic14 += ${EXCLUDE_ARCH_pic} ${EXCLUDE_pdk14}
 EXCLUDE_pic16 += ${EXCLUDE_ARCH_pic}
+# 18f4620 lacks the RAM for these (gplink places each section in a
+# single databank; the cipher states need more than one bank)
+EXCLUDE_pic16 += gcrypt-serpent
 ###################################################

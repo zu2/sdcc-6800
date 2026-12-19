@@ -1,7 +1,7 @@
 /*-------------------------------------------------------------------------
-   putchar.c - putchar dummy function
+   putchar.c - part of stdio library functions
 
-   Copyright (C) 2005, Vangelis Rokas <vrokas AT otenet.gr>
+   Copyright (C) 2022, Gabriele Gorla
 
    This library is free software; you can redistribute it and/or modify it
    under the terms of the GNU General Public License as published by the
@@ -10,10 +10,10 @@
 
    This library is distributed in the hope that it will be useful,
    but WITHOUT ANY WARRANTY; without even the implied warranty of
-   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
    GNU General Public License for more details.
 
-   You should have received a copy of the GNU General Public License 
+   You should have received a copy of the GNU General Public License
    along with this library; see the file COPYING. If not, write to the
    Free Software Foundation, 51 Franklin Street, Fifth Floor, Boston,
    MA 02110-1301, USA.
@@ -26,12 +26,7 @@
    might be covered by the GNU General Public License.
 -------------------------------------------------------------------------*/
 
-#include <stdio.h>
-
-/* This is a dummy function so that sources compile,
- * even when user doesn't give a putchar() function. */
-
-PUTCHAR (c)
+int putchar (int c)
 {
-  (void)c;
+  return c;
 }

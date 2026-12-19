@@ -1994,7 +1994,7 @@ constIntVal (const char *s)
     }
   else
     {
-      if (z_suffix && (TARGET_IS_MCS51 || TARGET_IS_DS390)) // Special case for ptrdiff_t literals, see stddef.h
+      if (z_suffix && (TARGET_IS_MCS51 || TARGET_IS_DS390 || TARGET_IS_PIC16)) // Special case for ptrdiff_t literals, see stddef.h
         l_suffix = true;
 
       if (decimal) // Choose first of int, long int, long long int that fits.
@@ -2929,8 +2929,10 @@ valComplement (value * val, bool reduceType)
 value *
 valNot (value * val, bool reduceType)
 {
-  /* depending on type */
-  if (SPEC_LONGLONG (val->etype))
+  /* Test for zero using the constant's type and representation. */
+  if (IS_FLOAT (val->etype) || IS_FIXED16X16 (val->etype))
+    SPEC_CVAL (val->etype).v_int = isEqualVal (val, 0);
+  else if (SPEC_LONGLONG (val->etype))
     {
       if (SPEC_USIGN (val->etype))
         SPEC_CVAL (val->etype).v_int = !SPEC_CVAL (val->etype).v_ulonglong;
@@ -4199,4 +4201,47 @@ checkConstexprBoolInitialiser (sym_link *type, initList *ilist)
   value *val = constExprValue (expr, false);
   if (val && IS_LITERAL (val->etype) && ullFromVal (val) > 1)
     werrorfl (ilist->filename, ilist->lineno, E_CONSTEXPR_RANGE_PRECISION);
+}
+
+/*-----------------------------------------------------------------*/
+/* checkConstexprIntToFloatInitialiser - diagnose inexact implicit */
+/* integer conversions in constexpr floating initialisers.         */
+/*-----------------------------------------------------------------*/
+void
+checkConstexprIntToFloatInitialiser (sym_link *type, initList *ilist)
+{
+  if (!IS_FLOAT (type) || !ilist || ilist->type == INIT_HOLE)
+    return;
+
+  ++noAlloc;
+  ast *expr = decorateType (resolveSymbols (copyAst (list2expr (ilist))), RESULT_TYPE_NONE, false);
+  --noAlloc;
+  if (!expr || expr->isError || !expr->ftype || !IS_INTEGRAL (expr->ftype))
+    return;
+
+  value *val = constExprValue (expr, false);
+  if (!val || !IS_LITERAL (val->etype))
+    return;
+
+  /* Keep the integer bits: converting through host double can lose
+     low bits before the exactness check. */
+  TYPE_TARGET_ULONGLONG magnitude = ullFromVal (val);
+  /* Negative signed inputs become unsigned values above INT64_MAX.
+     Recover their magnitudes without signed overflow. */
+  if (!IS_UNSIGNED (val->etype) && magnitude > INT64_MAX)
+    {
+      magnitude = 0 - magnitude;
+    }
+
+  TYPE_TARGET_ULONGLONG leastSignificantBit = magnitude & (0 - magnitude);
+  /* All supported integer magnitudes are within binary32's finite
+     range, so only precision matters.
+
+     The highest and lowest set bits must fit within the significand
+     precision. Shifting by that precision must leave a value below
+     the lowest set bit. */
+  if (magnitude && (magnitude >> TARGET_FLOAT_MANT_DIG) >= leastSignificantBit)
+    {
+      werrorfl (ilist->filename, ilist->lineno, E_CONSTEXPR_RANGE_PRECISION);
+    }
 }

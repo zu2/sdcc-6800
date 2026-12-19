@@ -8413,17 +8413,28 @@ genCast (iCode * ic)
         loadRegFromConst (reg, !!ullFromVal (aop->aopu.aop_lit));
       else if (aop->type == AOP_STL)
         loadRegFromConst (reg, 1);
-      else if (aop->type == AOP_REG && aop->size == 1)
+      else if (aop->size == 1)
         {
-          mc6800_emitOpWithAcc ("cmp", aop->aopu.aop_reg[0], MODE_IMM, "#0x01");
-          mc6800_emitOpWithAcc ("lda", reg, MODE_IMM, "#0x00");
-          mc6800_emitOpWithAcc ("sbc", reg, MODE_IMM, "#0xff");
-        }
-      else if (aop->type != AOP_REG && aop->size == 1)
-        {
-          loadRegFromConst (reg, 0);
-          mc6800_accopWithAop ("cmp", reg, aop, 0);
-          mc6800_emitOpWithAcc ("rol", reg, MODE_INH, "");
+          if (aop->type != AOP_REG ||
+              (reg == mc6800_reg_a && aop->aopu.aop_reg[0] == mc6800_reg_b))
+            {
+              loadRegFromConst (reg, 0);
+              mc6800_accopWithAop ("cmp", reg, aop, 0);
+              mc6800_emitOpWithAcc ("rol", reg, MODE_INH, "");
+            }
+          else if (reg == aop->aopu.aop_reg[0] || optimize.codeSize)
+            {
+              mc6800_loadRegFromAop (reg, aop, 0);
+              mc6800_emitOpWithAcc ("neg", reg, MODE_INH, "");
+              mc6800_emitOpWithAcc ("lda", reg, MODE_IMM, "#0x00");
+              mc6800_emitOpWithAcc ("rol", reg, MODE_INH, "");
+            }
+          else
+            {
+              mc6800_emitOpWithAcc ("cmp", aop->aopu.aop_reg[0], MODE_IMM, "#0x01");
+              mc6800_emitOpWithAcc ("lda", reg, MODE_IMM, "#0x00");
+              mc6800_emitOpWithAcc ("sbc", reg, MODE_IMM, "#0xff");
+            }
         }
       else
         {

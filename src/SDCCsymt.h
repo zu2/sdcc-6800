@@ -327,6 +327,7 @@ typedef struct symbol
   unsigned undefined:1;             /* undefined variable                */
   bool implicitaddtoblock:1;        /* implicit temporary to be added to block later, once that block exists */
   unsigned iscomplit:1;             /* is a temporary symbol for a compound literal */
+  bool complitAtUse:1;              /* initialise at the compound literal expression */
   unsigned _isparm:1;               /* is a parameter          */
   unsigned ismyparm:1;              /* is parameter of the function being generated */
   unsigned isitmp:1;                /* is an intermediate temp */
@@ -408,6 +409,7 @@ typedef struct symbol
   int lastLine;                     /* for functions the last line */
   struct sym_link *type;            /* 1st link to declarator chain */
   struct sym_link *etype;           /* last link to declarator chain */
+  struct symbol *inlineStatic;      /* original declaration of a shared inline static */
   struct symbol *next;              /* crosslink to next symbol   */
   struct symbol *localof;           /* local variable of which function */
   struct initList *ival;            /* ptr to initializer if any  */
