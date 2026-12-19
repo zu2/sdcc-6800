@@ -6088,7 +6088,8 @@ genLeftShift (iCode *ic)
       mc6800_storeRegToAop (acc, AOP (result), 0);
       goto release;
     }
-  if (count >= 1 && count <= 4 && IS_AOP_D (AOP (left)) &&
+  if (((count >= 1 && count <= 4) || (count >= 8 && count < 16)) &&
+      IS_AOP_D (AOP (left)) &&
       AOP_SIZE (result) == 2 && topbytemask == 0xff &&
       (AOP_TYPE (result) == AOP_DIR || AOP_TYPE (result) == AOP_EXT ||
        AOP_TYPE (result) == AOP_SOF))
@@ -6302,25 +6303,25 @@ genRightShift2 (operand * result, operand * left, int shCount, int sign, const i
     {
       int pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_A);
       mc6800_loadRegFromAop (mc6800_reg_a, AOP (left), 1);
-      if (sign && shCount >= 11 && IS_AOP_D (AOP (result)))
+      if (sign && shCount >= 14 && IS_AOP_D (AOP (result)))
         {
-          if (shCount >= 14)
-            {
-              mc6800_emitOp ("clrb", MODE_INH, "");
-              mc6800_emitOp ("asla", MODE_INH, "");
-              mc6800_emitOp ("sbcb", MODE_IMM, "#0");
-              if (shCount == 14)
-                mc6800_emitOp ("asla", MODE_INH, "");
-              mc6800_emitOp ("tba", MODE_INH, "");
-              if (shCount == 14)
-                mc6800_emitOp ("rolb", MODE_INH, "");
-            }
-          else
-            {
-              AccSRsh (mc6800_reg_a, shCount - 8);
-              mc6800_emitOp ("tab", MODE_INH, "");
-              AccSRsh (mc6800_reg_a, 15 - shCount);
-            }
+          mc6800_emitOp ("clrb", MODE_INH, "");
+          mc6800_emitOp ("asla", MODE_INH, "");
+          mc6800_emitOp ("sbcb", MODE_IMM, "#0");
+          if (shCount == 14)
+            mc6800_emitOp ("asla", MODE_INH, "");
+          mc6800_emitOp ("tba", MODE_INH, "");
+          if (shCount == 14)
+            mc6800_emitOp ("rolb", MODE_INH, "");
+        }
+      else if (sign && shCount >= 11)
+        {
+          int signBit = 15 - shCount;
+
+          AccSRsh (mc6800_reg_a, shCount - 8);
+          mc6800_storeRegToAop (mc6800_reg_a, AOP (result), 0);
+          AccSRsh (mc6800_reg_a, signBit);
+          mc6800_storeRegToAop (mc6800_reg_a, AOP (result), 1);
         }
       else
         {
@@ -6418,7 +6419,8 @@ genRightShift (iCode *ic)
       storeRegToFullAop (acc, AOP (result), sign);
       goto release;
     }
-  if (count >= 1 && count <= 4 && IS_AOP_D (AOP (left)) &&
+  if (((count >= 1 && count <= 4) || (count >= 8 && count < 16)) &&
+      IS_AOP_D (AOP (left)) &&
       AOP_SIZE (result) == 2 &&
       (AOP_TYPE (result) == AOP_DIR || AOP_TYPE (result) == AOP_EXT ||
        AOP_TYPE (result) == AOP_SOF))
