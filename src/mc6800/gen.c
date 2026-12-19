@@ -2830,7 +2830,12 @@ genFunction (iCode * ic)
     for (iCode *aic = ic->next->next; aic && (aic->op == '=' && !POINTER_SET (aic) || aic->op == CAST); aic = aic->next)
       {
         symbol *dsym = OP_SYMBOL (IC_RESULT (aic));
-        int size = getSize (operandType (IC_RESULT (aic)));
+        sym_link *resulttype = operandType (IC_RESULT (aic));
+        int size = getSize (resulttype);
+
+        if (aic->op == CAST &&
+            (IS_BOOL (resulttype) || (IS_BITINT (resulttype) && SPEC_BITINTWIDTH (resulttype) % 8)))
+          break;
 
         if (IS_ITEMP (IC_RESULT (aic)) && (dsym->isspilt || !dsym->nRegs) && dsym->usl.spillLoc)
           dsym = dsym->usl.spillLoc;
