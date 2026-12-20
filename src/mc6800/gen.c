@@ -974,66 +974,6 @@ storeXToSof (asmop *aop, int loffset, reg_info *acc, sym_link *fixType)
 }
 
 /*--------------------------------------------------------------------------*/
-/* storeRegSignToUpperAop - If isSigned is true, the sign bit of register   */
-/*                          reg is extended to fill logical offsets loffset */
-/*                          and above of asmop aop. Otherwise, logical      */
-/*                          offsets loffset and above of asmop aop are      */
-/*                          zeroed. reg must be an 8-bit register.          */
-/*--------------------------------------------------------------------------*/
-static void
-storeRegSignToUpperAop (reg_info * reg, asmop * aop, int loffset, bool isSigned)
-{
-//  int regidx = reg->rIdx;
-  int size = aop->size;
-
-  if (size <= loffset)
-    return;
-
-  if (!isSigned)
-    {
-      /* Unsigned case */
-      while (loffset < size)
-        mc6800_storeConstToAop (0, aop, loffset++, mc6800_reg_a);
-    }
-  else
-    {
-      /* Signed case */
-      if (reg != mc6800_reg_a)
-        mc6800_emitOp ("tba", MODE_INH, "");
-      mc6800_emitOp ("rola", MODE_INH, "");
-      mc6800_emitOp ("ldaa", MODE_IMM, "#0");
-      mc6800_emitOp ("sbca", MODE_IMM, "#0");
-      while (loffset < size)
-        mc6800_storeRegToAop (mc6800_reg_a, aop, loffset++);
-    }
-}
-
-/*--------------------------------------------------------------------------*/
-/* storeRegToFullAop - Store register reg to asmop aop with appropriate     */
-/*                     padding and/or truncation as needed. If isSigned is  */
-/*                     true, sign extension will take place in the padding. */
-/*--------------------------------------------------------------------------*/
-static void
-storeRegToFullAop (reg_info *reg, asmop *aop, bool isSigned)
-{
-  switch (reg->rIdx)
-    {
-    case A_IDX:
-    case B_IDX:
-      mc6800_storeRegToAop (reg, aop, 0);
-      storeRegSignToUpperAop (reg, aop, 1, isSigned);
-      break;
-    case D_IDX:
-      wassert (aop->size == 2);
-      mc6800_storeRegToAop (reg, aop, 0);
-      break;
-    default:
-      wassert (0);
-    }
-}
-
-
-/*--------------------------------------------------------------------------*/
 /* mc6800_accopWithAop - Emit accumulator modifying instruction accop with the     */
 /*                byte at logical offset loffset of asmop aop.              */
 /*                Supports: adc, add, and, bit, cmp, eor, ora, sbc, sub     */
@@ -2160,7 +2100,7 @@ genNot (iCode * ic)
   if (IS_AOP_X (aop) && mc6800_regDead (X_IDX, ic))
     mc6800_reg_x->isFree = true;
   mc6800_switchXToAop (&xbases, AOP (IC_RESULT (ic)));
-  storeRegToFullAop (reg, AOP (IC_RESULT (ic)), false);
+  mc6800_storeRegToAop (reg, AOP (IC_RESULT (ic)), 0);
   mc6800_freeXBases (&xbases);
   mc6800_pullAccs (pushedaccs);
 
@@ -4372,7 +4312,7 @@ genCmp1 (iCode * ic, iCode * ifx, int opcode, int sign)
             mc6800_emitLabel (tlbl2);
         }
       mc6800_setupXForAop (AOP (IC_RESULT (ic)));
-      storeRegToFullAop (reg, AOP (IC_RESULT (ic)), false);
+      mc6800_storeRegToAop (reg, AOP (IC_RESULT (ic)), 0);
       mc6800_pullAccs (pushedaccs);
       mc6800_freeAsmop (IC_RESULT (ic), NULL);
     }
@@ -4908,7 +4848,7 @@ constant_result:
 
 store_value:
   mc6800_setupXForAop (AOP (result));
-  storeRegToFullAop (acc, AOP (result), false);
+  mc6800_storeRegToAop (acc, AOP (result), 0);
   mc6800_pullAccs (pushedaccs);
 }
 
@@ -5035,7 +4975,7 @@ genCmpMANY (iCode * ic, iCode * ifx, int opcode, int sign)
       if (!regalloc_dry_run)
         mc6800_emitLabel (tlbl2);
       mc6800_switchXToAop (&xbases, AOP (IC_RESULT (ic)));
-      storeRegToFullAop (reg, AOP (IC_RESULT (ic)), false);
+      mc6800_storeRegToAop (reg, AOP (IC_RESULT (ic)), 0);
       mc6800_pullAccs (pushedaccs);
       mc6800_freeAsmop (IC_RESULT (ic), NULL);
     }
@@ -5421,7 +5361,7 @@ genCmpEQorNE (iCode * ic, iCode * ifx)
         mc6800_emitLabel (tlbl);
       mc6800_reg_x->aop = NULL;
       mc6800_switchXToAop (&xbases, AOP (result));
-      storeRegToFullAop (acc, AOP (result), false);
+      mc6800_storeRegToAop (acc, AOP (result), 0);
       mc6800_pullAccs (pushed_a);
       mc6800_freeAsmop (result, NULL);
     }
@@ -5613,7 +5553,7 @@ genGetAbit (iCode * ic)
         mc6800_emitOpWithAcc ("lsr", reg, MODE_INH, "");
       mc6800_emitOpWithAcc ("and", reg, MODE_IMM, "#0x01");
       mc6800_switchXToAop (&xbases, AOP (result));
-      storeRegToFullAop (reg, AOP (result), false);
+      mc6800_storeRegToAop (reg, AOP (result), 0);
     }
   mc6800_freeXBases (&xbases);
   mc6800_pullAccs (pushedaccs);
@@ -5961,7 +5901,7 @@ genLeftShift2 (operand *result, operand *left, int shCount, const iCode *ic)
         {
           mc6800_emitOp ("anda", MODE_IMM, "#0x%02x", topbytemask);
         }
-      storeRegToFullAop (mc6800_reg_d, AOP (result), 0);
+      mc6800_storeRegToAop (mc6800_reg_d, AOP (result), 0);
       mc6800_pullAccs (pushedaccs);
     }
 }
@@ -6359,7 +6299,16 @@ genRightShift2 (operand * result, operand * left, int shCount, int sign, const i
       else
         {
           AccRsh (mc6800_reg_a, shCount - 8, sign);
-          storeRegToFullAop (mc6800_reg_a, AOP (result), sign);
+          mc6800_storeRegToAop (mc6800_reg_a, AOP (result), 0);
+          if (sign)
+            {
+              mc6800_emitOp ("rola", MODE_INH, "");
+              mc6800_emitOp ("ldaa", MODE_IMM, "#0");
+              mc6800_emitOp ("sbca", MODE_IMM, "#0");
+              mc6800_storeRegToAop (mc6800_reg_a, AOP (result), 1);
+            }
+          else
+            mc6800_storeConstToAop (0, AOP (result), 1, mc6800_reg_a);
         }
       mc6800_pullAccs (pushedaccs);
     }
@@ -6430,7 +6379,7 @@ genRightShift (iCode *ic)
         {
           mc6800_loadRegFromAop (acc, AOP (left), 0);
           AccRsh (acc, count, sign);
-          storeRegToFullAop (acc, AOP (result), sign);
+          mc6800_storeRegToAop (acc, AOP (result), 0);
         }
       else
         {
@@ -6449,7 +6398,7 @@ genRightShift (iCode *ic)
       assert (mc6800_regDead (acc->rIdx, ic));
       mc6800_loadRegFromAop (acc, AOP (left), 0);
       AccRsh (acc, count, sign);
-      storeRegToFullAop (acc, AOP (result), sign);
+      mc6800_storeRegToAop (acc, AOP (result), 0);
       goto release;
     }
   if (((count >= 1 && count <= 4) || (count >= 8 && count < 16)) &&
