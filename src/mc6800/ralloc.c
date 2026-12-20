@@ -429,65 +429,76 @@ moveSendToCall (iCode *sic, eBBlock *ebp)
 
 
 /*---------------------------------------------------------------------*/
-/* removePointerCopy - make the get and set iCodes that use the offset */
-/*                     pointer use the base pointer, and delete dic    */
-/* All uses of pointer must follow dic in its basic block.             */
+/* removePointerCopy - use the base pointer directly after packing     */
 /*---------------------------------------------------------------------*/
-static bool
-removePointerCopy (iCode * dic, operand * pointer, operand * nonOffsetOp, eBBlock * ebp)
+static void
+removePointerCopy (iCode *dic, eBBlock *ebp)
 {
+  operand *pointer = IC_RESULT (dic);
+  operand *base = IC_RIGHT (dic);
+
+  if (!IS_ITEMP (pointer) || !IS_PTR (operandType (pointer)) ||
+      !IS_ITEMP (base) || !IS_PTR (operandType (base)) ||
+      OP_SYMBOL (pointer)->remat || IS_OP_VOLATILE (pointer) || IS_OP_VOLATILE (base) ||
+      bitVectnBitsOn (OP_DEFS (pointer)) != 1 || pointer->key == base->key ||
+      dic->seq < ebp->fSeq || dic->seq > ebp->lSeq)
+    return;
+
+  if (IS_BITVAR (operandType (pointer)->next) || IS_BITVAR (operandType (base)->next) ||
+      IS_VOLATILE (operandType (base)->next) != IS_VOLATILE (operandType (pointer)->next) ||
+      DCL_TYPE (operandType (base)) != DCL_TYPE (operandType (pointer)))
+    return;
+
   int nuses = bitVectnBitsOn (OP_USES (pointer));
-  int found = 0;
-  iCode *w;
-  iCode *last = NULL;
+  if (!nuses)
+    return;
 
-  if (!IS_ITEMP (nonOffsetOp) || !IS_PTR (operandType (nonOffsetOp)) ||
-      IS_BITVAR (operandType (pointer)->next) ||
-      IS_VOLATILE (operandType (nonOffsetOp)->next) != IS_VOLATILE (operandType (pointer)->next) ||
-      DCL_TYPE (operandType (nonOffsetOp)) != DCL_TYPE (operandType (pointer)))
-    return false;
+  iCode *def = NULL;
+  if (bitVectnBitsOn (OP_DEFS (base)) == 1)
+    def = hTabItemWithKey (iCodehTab, bitVectFirstBit (OP_DEFS (base)));
 
-  if (dic->seq < ebp->fSeq || dic->seq > ebp->lSeq || dic == ebp->ech)
-    return false;
-
-  for (w = dic->next; found < nuses; w = w->next)
+  if (!def || def->op != RECEIVE)
     {
-      bool defsBase = IC_RESULT (w) && IS_SYMOP (IC_RESULT (w)) && !POINTER_SET (w) &&
-        OP_SYMBOL (IC_RESULT (w))->key == OP_SYMBOL (nonOffsetOp)->key;
-
-      if (bitVectBitValue (OP_USES (pointer), w->key))
+      for (iCode *ic = dic->next; ic; ic = ic->next)
         {
-          found++;
-          last = w;
+          if (bitVectBitValue (OP_USES (pointer), ic->key))
+            nuses--;
+          if (!nuses || (IS_SYMOP (IC_RESULT (ic)) && !POINTER_SET (ic) && IC_RESULT (ic)->key == base->key))
+            break;
         }
-      if (found < nuses && (defsBase || w == ebp->ech))
-        return false;
+      if (nuses)
+        return;
     }
 
-  for (w = dic->next; ; w = w->next)
-    {
-      w->rlive = bitVectSetBit (w->rlive, OP_SYMBOL (nonOffsetOp)->key);
-      bitVectUnSetBit (w->rlive, OP_SYMBOL (pointer)->key);
-      if (bitVectBitValue (OP_USES (pointer), w->key))
-        {
-          operand **ptr = POINTER_GET (w) ? &IC_LEFT (w) : &IC_RESULT (w);
-          operand *newop = operandFromOperand (nonOffsetOp);
+  for (int key = 0; key < OP_USES (pointer)->size; key++)
+    if (bitVectBitValue (OP_USES (pointer), key))
+      {
+        iCode *ic = hTabItemWithKey (iCodehTab, key);
 
-          newop->isaddr = (*ptr)->isaddr;
-          *ptr = newop;
-          OP_USES (nonOffsetOp) = bitVectSetBit (OP_USES (nonOffsetOp), w->key);
-        }
-      if (w == last)
-        break;
-    }
-  if (OP_SYMBOL (nonOffsetOp)->liveTo < last->seq)
-    OP_SYMBOL (nonOffsetOp)->liveTo = last->seq;
+        if (POINTER_GET (ic) && IC_LEFT (ic)->key == pointer->key)
+          continue;
+        if (POINTER_SET (ic) && IC_RESULT (ic)->key == pointer->key && !isOperandEqual (IC_RIGHT (ic), pointer))
+          continue;
+        return;
+      }
 
-  bitVectUnSetBit (OP_USES (nonOffsetOp), dic->key);
+  for (int key = 0; key < OP_USES (pointer)->size; key++)
+    if (bitVectBitValue (OP_USES (pointer), key))
+      {
+        iCode *ic = hTabItemWithKey (iCodehTab, key);
+        operand **ptr = POINTER_GET (ic) ? &IC_LEFT (ic) : &IC_RESULT (ic);
+        operand *newop = operandFromOperand (base);
+
+        newop->isaddr = (*ptr)->isaddr;
+        *ptr = newop;
+        OP_USES (base) = bitVectSetBit (OP_USES (base), key);
+        bitVectUnSetBit (OP_USES (pointer), key);
+      }
+
+  bitVectUnSetBit (OP_USES (base), dic->key);
   bitVectUnSetBit (OP_DEFS (pointer), dic->key);
   remiCodeFromeBBlock (ebp, dic);
   hTabDeleteItem (&iCodehTab, dic->key, dic, DELETE_ITEM, NULL);
-  return true;
 }
 
 /*---------------------------------------------------------------------*/
@@ -496,7 +507,7 @@ removePointerCopy (iCode * dic, operand * pointer, operand * nonOffsetOp, eBBloc
 /* The z80-related ports do this in SDCCopt.c, offsetFoldUse()         */
 /*---------------------------------------------------------------------*/
 static void
-packPointerOp (iCode * ic, eBBlock * ebp)
+packPointerOp (iCode * ic)
 {
   operand * pointer;
   operand * offsetOp;
@@ -591,9 +602,6 @@ packPointerOp (iCode * ic, eBBlock * ebp)
             IC_LEFT (uic) = offsetOp;
         }
     }
-
-  if (removePointerCopy (dic, pointer, nonOffsetOp, ebp))
-    return;
 
   /* Put the remaining operand on the right and convert to assignment     */
   IC_RIGHT (dic) = nonOffsetOp;
@@ -742,7 +750,7 @@ packRegisters (eBBlock ** ebpp, int count)
             packRegsForOneuse (ic, &(IC_RIGHT (ic)), ebp);
 
           if (POINTER_SET (ic) || POINTER_GET (ic))
-            packPointerOp (ic, ebp);
+            packPointerOp (ic);
           if (POINTER_SET (ic))
             splitPointerStore (ic, ebp);
         }
@@ -877,6 +885,11 @@ mc6800_assignRegisters (ebbIndex * ebbi)
      live ranges reducing some register pressure */
 
   packRegisters (ebbs, count);
+
+  for (int i = 0; i < count; i++)
+    for (ic = ebbs[i]->sch; ic; ic = ic->next)
+      if (ic->op == CAST || (ic->op == '=' && !POINTER_SET (ic)))
+        removePointerCopy (ic, ebbs[i]);
 
   /* liveranges probably changed by register packing
      so we compute them again */
