@@ -5859,35 +5859,17 @@ genLeftShift2 (operand *result, operand *left, int shCount, const iCode *ic)
 {
   int i;
 
-  sym_link *resulttype = operandType (result);
-  unsigned topbytemask = (IS_BITINT (resulttype) && SPEC_USIGN (resulttype) && (SPEC_BITINTWIDTH (resulttype) % 8)) ?
-    (0xff >> (8 - SPEC_BITINTWIDTH (resulttype) % 8)) : 0xff;
-  bool maskedtopbyte = (topbytemask != 0xff);
-
   D (emitcode (";     genLeftShift2", ""));
 
-
-  /* if shCount >= 8 */
   if (shCount >= 8)
     {
-      shCount -= 8;
-
       int pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_A);
-      if (AOP_SIZE (result) > 1)
-        {
-          mc6800_loadRegFromAop (mc6800_reg_a, AOP (left), 0);
-          AccLsh (mc6800_reg_a, shCount);
-          if (maskedtopbyte)
-            {
-              mc6800_emitOp ("anda", MODE_IMM, "#0x%02x", topbytemask);
-            }
-          mc6800_storeRegToAop (mc6800_reg_a, AOP (result), 1);
-        }
-      mc6800_storeConstToAop (0, AOP (result), LSB, mc6800_reg_a);
+      mc6800_loadRegFromAop (mc6800_reg_a, AOP (left), 0);
+      AccLsh (mc6800_reg_a, shCount - 8);
+      mc6800_storeRegToAop (mc6800_reg_a, AOP (result), 1);
+      mc6800_storeConstToAop (0, AOP (result), 0, mc6800_reg_a);
       mc6800_pullAccs (pushedaccs);
     }
-
-  /*  1 <= shCount <= 7 */
   else
     {
       int pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_D);
@@ -5896,10 +5878,6 @@ genLeftShift2 (operand *result, operand *left, int shCount, const iCode *ic)
         {
           mc6800_emitOpWithAcc ("asl", mc6800_reg_b, MODE_INH, "");
           mc6800_emitOpWithAcc ("rol", mc6800_reg_a, MODE_INH, "");
-        }
-      if (maskedtopbyte)
-        {
-          mc6800_emitOp ("anda", MODE_IMM, "#0x%02x", topbytemask);
         }
       mc6800_storeRegToAop (mc6800_reg_d, AOP (result), 0);
       mc6800_pullAccs (pushedaccs);
@@ -6266,7 +6244,7 @@ release:
 /* genRightShift2 - right shift two bytes by known amount != 0  */
 /*-----------------------------------------------------------------*/
 static void
-genRightShift2 (operand * result, operand * left, int shCount, int sign, const iCode *ic)
+genRightShift2 (operand *result, operand *left, int shCount, int sign, const iCode *ic)
 {
   int i;
 
