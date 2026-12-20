@@ -37,7 +37,11 @@ extern "C"
 static std::vector<symbol *> fixed_stack_vars;
 static int fixed_stack_size;
 
-static const short places[] = {A_IDX, B_IDX, D_IDX, X_IDX, TEMP0_IDX, TEMP1_IDX, TEMPX_IDX};
+static short place(reg_t r, int size)
+{
+  static const short places[] = {A_IDX, B_IDX, X_IDX, TEMP0_IDX, TEMP1_IDX, TEMPX_IDX};
+  return places[r] == B_IDX && size == 2 ? D_IDX : places[r];
+}
 
 static std::set<int> short_lived_temps;
 
@@ -69,9 +73,9 @@ collect_short_lived_temps (const con_t &I)
     }
 }
 
-static int place_bytes(reg_t r)
+static int place_bytes(reg_t r, int size)
 {
-  const reg_info *reg = mc6800_regWithIdx(places[r]);
+  const reg_info *reg = mc6800_regWithIdx(place(r, size));
   int bytes = 0;
 
   for(int k = 0; k < reg->size; k++)
@@ -95,7 +99,7 @@ static int operand_reg(const operand *o, const assignment &a, unsigned short int
   if(oi == G[i].operands.end() || a.global[oi->second] < 0)
     return(-1);
 
-  return(places[a.global[oi->second]]);
+  return(place(a.global[oi->second], OP_SYMBOL_CONST(o)->nRegs));
 }
 
 static bool survives_in(const iCode *ic, int idx)
@@ -118,7 +122,7 @@ static void assign_symbol(symbol *sym, reg_t r, int size)
       return;
     }
 
-  const reg_info *reg = mc6800_regWithIdx(places[r]);
+  const reg_info *reg = mc6800_regWithIdx(place(r, size));
   for(int k = 0; k < reg->size; k++)
     sym->regs[k] = mc6800_regWithIdx(reg->bytes[k]);
 }
@@ -136,7 +140,7 @@ static void set_surviving_regs(const assignment &a, unsigned short int i, const 
     {
       if(a.global[*v] < 0)
         continue;
-      const reg_info *reg = mc6800_regWithIdx(places[a.global[*v]]);
+      const reg_info *reg = mc6800_regWithIdx(place(a.global[*v], I[*v].size));
       for(int k = 0; k < I[*v].size; k++)
         ic->rMask = bitVectSetBit(ic->rMask, reg->bytes[k]);
 
@@ -290,17 +294,19 @@ static bool assignment_hopeless(const assignment &a, unsigned short int i, const
 {
   reg_t r = a.global[lastvar];
 
-  if (places[r] == TEMPX_IDX && !short_lived_temps.count (I[lastvar].v))
+  const short idx = place(r, I[lastvar].size);
+  if (idx == TEMPX_IDX && !short_lived_temps.count (I[lastvar].v))
     return (true);
 
-  if(I[lastvar].size != mc6800_regWithIdx(places[r])->size)
+  if(I[lastvar].size != mc6800_regWithIdx(idx)->size)
     return(true);
 
+  const int bytes = place_bytes(r, I[lastvar].size);
   varset_t::const_iterator w, w_end;
   for(w = a.local.begin(), w_end = a.local.end(); w != w_end; ++w)
     {
       reg_t s = a.global[*w];
-      if(s != r && (place_bytes(s) & place_bytes(r)) && boost::edge(*w, lastvar, I).second)
+      if(s != r && (place_bytes(s, I[*w].size) & bytes) && boost::edge(*w, lastvar, I).second)
         return(true);
     }
 
