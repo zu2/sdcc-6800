@@ -1,7 +1,12 @@
 ; PSEUDO registers used by SDCC codegen
 ; ___SDCC_mc6800_retX used for return values
 ; ___SDCC_mc6800_tmpX used for temporaries
-; Keep the number of temporaries in sync with NUM_TEMP_REGS in mc6800/gen.h
+; REGTEMP0: two 8-bit values
+; REGTEMP1: 16-bit non-pointer values
+; REGTEMP2..7: code generator temporaries (NUM_TEMP_REGS)
+; REGTEMPX, REGTEMPY: pointers
+; REGTEMPZ: 16-bit values and pointers (--stack-auto or __reentrant)
+; Keep ISR_SAVE_SIZE in gen.c in sync with ret0..regs_end.
 
 	.module __sdcc_regs
 

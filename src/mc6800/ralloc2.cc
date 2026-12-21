@@ -105,19 +105,20 @@ static void set_surviving_regs(const assignment &a, unsigned short int i, const 
   bitVectClear(ic->rMask);
   bitVectClear(ic->rSurv);
 
-  cfg_alive_t::const_iterator v, v_end;
-  for (v = G[i].alive.begin(), v_end = G[i].alive.end(); v != v_end; ++v)
+  for (var_t v : G[i].alive)
     {
-      if(a.global[*v] < 0)
+      if (a.global[v] < 0)
         continue;
-      const reg_info *reg = mc6800_regWithIdx(place(a.global[*v], I[*v].size));
-      for(int k = 0; k < I[*v].size; k++)
-        ic->rMask = bitVectSetBit(ic->rMask, reg->bytes[k]);
+      const reg_info *reg = mc6800_regWithIdx (place (a.global[v], I[v].size));
+      for (int k = 0; k < I[v].size; k++)
+        ic->rMask = bitVectSetBit (ic->rMask, reg->bytes[k]);
 
-      if(G[i].dying.find(*v) == G[i].dying.end())
-        if(!((IC_RESULT(ic) && !POINTER_SET(ic)) && IS_SYMOP(IC_RESULT(ic)) && OP_SYMBOL_CONST(IC_RESULT(ic))->key == I[*v].v))
-          for(int k = 0; k < I[*v].size; k++)
-            ic->rSurv = bitVectSetBit(ic->rSurv, reg->bytes[k]);
+      if (G[i].dying.count(v))
+        continue;
+      if (IC_RESULT(ic) && !POINTER_SET(ic) && IS_SYMOP(IC_RESULT(ic)) && OP_SYMBOL_CONST(IC_RESULT(ic))->key == I[v].v)
+        continue;
+      for (int k = 0; k < I[v].size; k++)
+        ic->rSurv = bitVectSetBit (ic->rSurv, reg->bytes[k]);
     }
 }
 
@@ -284,7 +285,6 @@ static bool assignment_hopeless(const assignment &a, unsigned short int i, const
   return(false);
 }
 
-// Increase chance of finding good compatible assignments at join nodes. This is just a dummy for now, it probably isn't really needed for mc6800 due to the low number of registers.
 template <class T_t>
 static void get_best_local_assignment_biased(assignment &a, typename boost::graph_traits<T_t>::vertex_descriptor t, const T_t &T)
 {
@@ -295,7 +295,6 @@ static void get_best_local_assignment_biased(assignment &a, typename boost::grap
   a.local = newlocal;
 }
 
-// This is just a dummy for now, it probably isn't really needed for mc6800 due to the low number of registers.
 template <class G_t, class I_t>
 static float rough_cost_estimate(const assignment &a, unsigned short int i, const G_t &G, const I_t &I)
 {
@@ -331,10 +330,8 @@ struct mc6800_con_node : con_node
 };
 
 template <class T_t, class G_t, class I_t>
-static bool tree_dec_ralloc(T_t &T, G_t &G, const I_t &I)
+static void tree_dec_ralloc(T_t &T, G_t &G, const I_t &I)
 {
-  bool assignment_optimal;
-
   boost::adjacency_matrix<boost::undirectedS, mc6800_con_node> I2(boost::num_vertices(I));
   for(unsigned int i = 0; i < boost::num_vertices(I); i++)
     {
@@ -367,8 +364,8 @@ static bool tree_dec_ralloc(T_t &T, G_t &G, const I_t &I)
 
   const auto root = find_root (T);
   assignment ac;
-  assignment_optimal = true;
-  tree_dec_ralloc_nodes (T, root, G, I2, ac, &assignment_optimal);
+  mc6800_assignment_optimal = true;
+  tree_dec_ralloc_nodes (T, root, G, I2, ac, &mc6800_assignment_optimal);
 
   const assignment &winner = T[root].assignments.front ();
 
@@ -402,8 +399,6 @@ static bool tree_dec_ralloc(T_t &T, G_t &G, const I_t &I)
 
   for(unsigned int i = 0; i < boost::num_vertices(G); i++)
     set_surviving_regs(winner, i, G, I);
-
-  return(!assignment_optimal);
 }
 
 static void make_value_graph(cfg_t &G, con_t &I)
@@ -521,7 +516,7 @@ void mc6800_placeFixedStackVars (void)
 iCode *mc6800_ralloc2_cc(ebbIndex *ebbi)
 {
 #ifdef DEBUG_RALLOC_DEC
-  std::cout << "Processing " << currFunc->name << " from " << dstFileName << "\n"; std::cout.flush();
+  std::cout << "Processing " << (currFunc ? currFunc->name : "[NOFUNC]") << " from " << dstFileName << "\n"; std::cout.flush();
 #endif
 
   cfg_t control_flow_graph;
@@ -559,7 +554,7 @@ iCode *mc6800_ralloc2_cc(ebbIndex *ebbi)
 
   guessCounts (ic, ebbi);
 
-  mc6800_assignment_optimal = !tree_dec_ralloc(tree_decomposition, control_flow_graph, conflict_graph);
+  tree_dec_ralloc(tree_decomposition, control_flow_graph, conflict_graph);
 
   mc6800RegFix(ebbi->bbOrder, ebbi->count);
 
