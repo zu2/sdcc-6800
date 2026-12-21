@@ -39,38 +39,8 @@ static int fixed_stack_size;
 
 static short place(reg_t r, int size)
 {
-  static const short places[] = {A_IDX, B_IDX, X_IDX, TEMP0_IDX, TEMP1_IDX, TEMPX_IDX};
+  static const short places[] = {A_IDX, B_IDX, X_IDX, TEMP0L_IDX, TEMP1_IDX, TEMPX_IDX, TEMPY_IDX, TEMP0H_IDX, TEMPZ_IDX};
   return places[r] == B_IDX && size == 2 ? D_IDX : places[r];
-}
-
-static std::set<int> short_lived_temps;
-
-static void
-collect_short_lived_temps (const con_t &I)
-{
-  short_lived_temps.clear ();
-  for (unsigned int v = 0; v < boost::num_vertices (I); ++v)
-    {
-      if (I[v].size != 2)
-        continue;
-      const symbol *sym = static_cast<symbol *> (hTabItemWithKey (liveRanges, I[v].v));
-      if (bitVectnBitsOn (sym->defs) != 1 || bitVectnBitsOn (sym->uses) != 1)
-        continue;
-
-      const iCode *def = static_cast<iCode *> (hTabItemWithKey (iCodehTab, bitVectFirstBit (sym->defs)));
-      const iCode *use = static_cast<iCode *> (hTabItemWithKey (iCodehTab, bitVectFirstBit (sym->uses)));
-      if (!def || !use || def->eBBlockNum != use->eBBlockNum
-          || def->op == CALL || def->op == PCALL || use->op == CALL || use->op == PCALL)
-        continue;
-
-      // Restrict intervening iCodes to plain copies that cannot call a helper.
-      const iCode *ic = def->next;
-      for (int remaining = 2; remaining && ic && ic != use; --remaining, ic = ic->next)
-        if (ic->op != '=' || POINTER_SET (ic) || operandSize (IC_RESULT (ic)) > 2)
-          break;
-      if (ic == use)
-        short_lived_temps.insert (sym->key);
-    }
 }
 
 static int place_bytes(reg_t r, int size)
@@ -204,9 +174,6 @@ static float instruction_cost(const assignment &a, unsigned short int i, const G
 
   set_surviving_regs(a, i, G, I);
 
-  if((ic->op == CALL || ic->op == PCALL) && (survives_in(ic, X_IDX) || survives_in(ic, TEMP0_IDX) || survives_in(ic, TEMP1_IDX)))
-    return(std::numeric_limits<float>::infinity());
-
   if (ic->op == CALL && IS_SYMOP (IC_LEFT (ic)) &&
       !strcmp (OP_SYMBOL (IC_LEFT (ic))->name, "__setjmp") &&
       (survives_in (ic, A_IDX) || survives_in (ic, B_IDX)))
@@ -295,11 +262,15 @@ static bool assignment_hopeless(const assignment &a, unsigned short int i, const
   reg_t r = a.global[lastvar];
 
   const short idx = place(r, I[lastvar].size);
-  if (idx == TEMPX_IDX && !short_lived_temps.count (I[lastvar].v))
+  if (I[lastvar].size != mc6800_regWithIdx(idx)->size)
     return (true);
 
-  if(I[lastvar].size != mc6800_regWithIdx(idx)->size)
-    return(true);
+  if (I[lastvar].survives_call && idx != A_IDX && idx != B_IDX && idx != D_IDX)
+    return (true);
+  if (idx == TEMP1_IDX && I[lastvar].pointer)
+    return (true);
+  if ((idx == TEMPX_IDX || idx == TEMPY_IDX) && !I[lastvar].pointer)
+    return (true);
 
   const int bytes = place_bytes(r, I[lastvar].size);
   varset_t::const_iterator w, w_end;
@@ -353,45 +324,51 @@ static void extra_ic_generated(iCode *ic)
     }
 }
 
+struct mc6800_con_node : con_node
+{
+  bool pointer = false;
+  bool survives_call = false;
+};
+
 template <class T_t, class G_t, class I_t>
 static bool tree_dec_ralloc(T_t &T, G_t &G, const I_t &I)
 {
   bool assignment_optimal;
 
-  con2_t I2(boost::num_vertices(I));
+  boost::adjacency_matrix<boost::undirectedS, mc6800_con_node> I2(boost::num_vertices(I));
   for(unsigned int i = 0; i < boost::num_vertices(I); i++)
     {
       I2[i].v = I[i].v;
       I2[i].byte = I[i].byte;
       I2[i].size = I[i].size;
       I2[i].name = I[i].name;
+      const symbol *sym = static_cast<symbol *> (hTabItemWithKey (liveRanges, I[i].v));
+      I2[i].pointer = IS_PTR (sym->type);
     }
   typename boost::graph_traits<I_t>::edge_iterator e, e_end;
   for(boost::tie(e, e_end) = boost::edges(I); e != e_end; ++e)
     add_edge(boost::source(*e, I), boost::target(*e, I), I2);
 
+  for (unsigned int i = 0; i < boost::num_vertices(G); i++)
+    {
+      const iCode *ic = G[i].ic;
+      if (ic->generated || (ic->op != CALL && ic->op != PCALL))
+        continue;
+
+      for (var_t v : G[i].alive)
+        {
+          if (G[i].dying.count(v))
+            continue;
+          if (IC_RESULT(ic) && IS_SYMOP(IC_RESULT(ic)) && OP_SYMBOL_CONST(IC_RESULT(ic))->key == I[v].v)
+            continue;
+          I2[v].survives_call = true;
+        }
+    }
+
   const auto root = find_root (T);
   assignment ac;
   assignment_optimal = true;
   tree_dec_ralloc_nodes (T, root, G, I2, ac, &assignment_optimal);
-
-  assignment_list_t first_pass;
-  if (!assignment_optimal && !short_lived_temps.empty ())
-    {
-      // Try again without REGTEMPX when pruning may have lost a cheaper assignment.
-      first_pass.swap (T[root].assignments);
-      for (unsigned int node = 0; node < boost::num_vertices (T); ++node)
-        T[node].assignments.clear ();
-
-      std::set<int> eligible;
-      eligible.swap (short_lived_temps);
-      bool retry_optimal = true;
-      tree_dec_ralloc_nodes (T, root, G, I2, ac, &retry_optimal);
-      eligible.swap (short_lived_temps);
-
-      if (first_pass.front ().s <= T[root].assignments.front ().s)
-        first_pass.swap (T[root].assignments);
-    }
 
   const assignment &winner = T[root].assignments.front ();
 
@@ -551,10 +528,10 @@ iCode *mc6800_ralloc2_cc(ebbIndex *ebbi)
 
   con_t conflict_graph;
 
+  port->num_regs = currFunc && (options.stackAuto || IFFUNC_ISREENT (currFunc->type)) ? 9 : 8;
   iCode *ic = create_cfg(control_flow_graph, conflict_graph, ebbi);
 
   make_value_graph(control_flow_graph, conflict_graph);
-  collect_short_lived_temps (conflict_graph);
 
   if (optimize.genconstprop)
     recomputeValinfos (ic, ebbi, "_2");

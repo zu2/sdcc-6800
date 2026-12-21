@@ -39,11 +39,16 @@ enum
     TEMP1H_IDX,
     TEMPXL_IDX,
     TEMPXH_IDX,
+    TEMPYL_IDX,
+    TEMPYH_IDX,
+    TEMPZL_IDX,
+    TEMPZH_IDX,
     X_IDX,
     D_IDX,
-    TEMP0_IDX,
     TEMP1_IDX,
     TEMPX_IDX,
+    TEMPY_IDX,
+    TEMPZ_IDX,
     CND_IDX,
     SP_IDX
   };

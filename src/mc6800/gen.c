@@ -124,6 +124,7 @@ static bool stackBasedOffset (operand * opOffset);
 static void genAssign1 (operand *result, operand *right, const iCode *ic);
 static void genAssign2 (operand *result, operand *right, iCode *ic);
 static void genAssignMANY (operand *result, operand *right, const iCode *ic);
+#define ISR_SAVE_SIZE 30  /* ___SDCC_mc6800_ret0 to ___SDCC_mc6800_regs_end */
 #define IS_AOP_INDEXED(x) ((x)->type == AOP_SOF || (x)->type == AOP_XPTR)
 #define IS_AOP_XPTR_IN_X(x) ((x)->type == AOP_XPTR && (x)->aopu.aop_xptr.ptr->type == AOP_REG && IS_AOP_X ((x)->aopu.aop_xptr.ptr))
 
@@ -1795,12 +1796,11 @@ mc6800_aopOp (operand *op, iCode * ic, bool result)
 
   /* must be in a register */
   wassert (sym->nRegs);
-  if (sym->regs[0]->rIdx == TEMP0L_IDX || sym->regs[0]->rIdx == TEMP1L_IDX
-      || sym->regs[0]->rIdx == TEMPXL_IDX)
+  if (sym->regs[0]->rIdx >= TEMP0L_IDX && sym->regs[0]->rIdx <= TEMPZH_IDX)
     {
       sym->aop = op->aop = aop = newAsmop (AOP_DIR);
-      aop->aopu.aop_dir = sym->regs[1]->name;
-      aop->size = 2;
+      aop->aopu.aop_dir = sym->regs[sym->nRegs - 1]->name;
+      aop->size = sym->nRegs;
       aop->op = op;
       if (!result)
         aop->valinfo = getOperandValinfo (ic, op, false);
@@ -2757,7 +2757,7 @@ genFunction (iCode * ic)
       mc6800_emitOp ("cpx", MODE_IMM, "#___SDCC_mc6800_regs_end");
       mc6800_emitBranch ("bne", tlbl);
       mc6800_reg_x->aop = NULL;
-      _G.stackPushes += 26;
+      _G.stackPushes += ISR_SAVE_SIZE;
       updateCFA ();
     }
 
@@ -2924,7 +2924,7 @@ genEndFunction (iCode * ic)
       mc6800_emitOp ("staa", MODE_IDX, "0,x");
       mc6800_emitOp ("cpx", MODE_IMM, "#___SDCC_mc6800_ret0");
       mc6800_emitBranch ("bne", tlbl);
-      _G.stackPushes -= 26;
+      _G.stackPushes -= ISR_SAVE_SIZE;
     }
 
   if (options.debug && currFunc && !regalloc_dry_run)

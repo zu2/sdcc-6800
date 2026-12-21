@@ -46,16 +46,21 @@ reg_info regsmc6800[] =
   {TEMP1H_IDX, "REGTEMP1", 0, 1, {TEMP1H_IDX}, NULL, 0},
   {TEMPXL_IDX, "REGTEMPX+1", 0, 1, {TEMPXL_IDX}, NULL, 0},
   {TEMPXH_IDX, "REGTEMPX", 0, 1, {TEMPXH_IDX}, NULL, 0},
+  {TEMPYL_IDX, "REGTEMPY+1", 0, 1, {TEMPYL_IDX}, NULL, 0},
+  {TEMPYH_IDX, "REGTEMPY", 0, 1, {TEMPYH_IDX}, NULL, 0},
+  {TEMPZL_IDX, "REGTEMPZ+1", 0, 1, {TEMPZL_IDX}, NULL, 0},
+  {TEMPZH_IDX, "REGTEMPZ", 0, 1, {TEMPZH_IDX}, NULL, 0},
   {X_IDX,   "x",  MC6800MASK_X,  2, {XL_IDX, XH_IDX}, NULL, 0},
   {D_IDX,   "d",  MC6800MASK_D,  2, {B_IDX, A_IDX}, NULL, 0},
-  {TEMP0_IDX, "temp0", 0, 2, {TEMP0L_IDX, TEMP0H_IDX}, NULL, 0},
   {TEMP1_IDX, "temp1", 0, 2, {TEMP1L_IDX, TEMP1H_IDX}, NULL, 0},
   {TEMPX_IDX, "tempx", 0, 2, {TEMPXL_IDX, TEMPXH_IDX}, NULL, 0},
+  {TEMPY_IDX, "tempy", 0, 2, {TEMPYL_IDX, TEMPYH_IDX}, NULL, 0},
+  {TEMPZ_IDX, "tempz", 0, 2, {TEMPZL_IDX, TEMPZH_IDX}, NULL, 0},
 
   {CND_IDX, "C",  0, 1, {CND_IDX}, NULL, 0},
   {SP_IDX,  "sp", 0, 1, {SP_IDX}, NULL, 0},
 };
-static const int mc6800_nRegs = TEMPX_IDX + 1;
+static const int mc6800_nRegs = TEMPZ_IDX + 1;
 
 reg_info *mc6800_reg_a;
 reg_info *mc6800_reg_b;
