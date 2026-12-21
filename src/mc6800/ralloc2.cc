@@ -39,7 +39,11 @@ static int fixed_stack_size;
 
 static short place(reg_t r, int size)
 {
-  static const short places[] = {A_IDX, B_IDX, X_IDX, IREG0L_IDX, IREG1_IDX, IREG2_IDX, IREG3_IDX, IREG0H_IDX, IREG4_IDX};
+  static const short places[] = {
+    A_IDX, B_IDX, X_IDX,
+    IREG0L_IDX, IREG0H_IDX,
+    IREG1_IDX, IREG2_IDX, IREG3_IDX, IREG4_IDX
+  };
   return places[r] == B_IDX && size == 2 ? D_IDX : places[r];
 }
 
