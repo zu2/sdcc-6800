@@ -11,9 +11,9 @@
 	.globl s_XINIT
 	.globl l_XINIT
 	.globl s_XISEG
-	.globl ___SDCC_mc6800_tmp0
-	.globl ___SDCC_mc6800_tmp1
-	.globl ___SDCC_mc6800_tmp2
+	.globl sdcc_vreg0
+	.globl sdcc_vreg1
+	.globl sdcc_vreg2
 	.globl __sdcc_stack_top
 
 SIMIF	=	0xfefe
@@ -64,7 +64,7 @@ __sdcc_init_data:
 	jsr	clear_data
 ;
 	ldx	#s_ZPINIT
-	stx	*___SDCC_mc6800_tmp0
+	stx	*sdcc_vreg0
 	ldx	#s_ZPISEG
 	ldaa	#>l_ZPINIT
 	ldab	#<l_ZPINIT
@@ -76,7 +76,7 @@ __sdcc_init_data:
 	jsr	clear_data
 ;
 	ldx	#s_XINIT
-	stx	*___SDCC_mc6800_tmp0
+	stx	*sdcc_vreg0
 	ldx	#s_XISEG
 	ldaa	#>l_XINIT
 	ldab	#<l_XINIT
@@ -121,21 +121,21 @@ copy_data:
 	tstb
 	beq	copy_data_done
 copy_data_setup:
-	stx	*___SDCC_mc6800_tmp1
-	addb	*___SDCC_mc6800_tmp1+1
-	adca	*___SDCC_mc6800_tmp1
-	stab	*___SDCC_mc6800_tmp2+1
-	staa	*___SDCC_mc6800_tmp2
+	stx	*sdcc_vreg1
+	addb	*sdcc_vreg1+1
+	adca	*sdcc_vreg1
+	stab	*sdcc_vreg2+1
+	staa	*sdcc_vreg2
 copy_data_loop:
-	stx	*___SDCC_mc6800_tmp1
-	ldx	*___SDCC_mc6800_tmp0
+	stx	*sdcc_vreg1
+	ldx	*sdcc_vreg0
 	ldaa	0,x
 	inx
-	stx	*___SDCC_mc6800_tmp0
-	ldx	*___SDCC_mc6800_tmp1
+	stx	*sdcc_vreg0
+	ldx	*sdcc_vreg1
 	staa	0,x
 	inx
-	cpx	*___SDCC_mc6800_tmp2
+	cpx	*sdcc_vreg2
 	bne	copy_data_loop
 copy_data_done:
 	rts
