@@ -36,10 +36,7 @@
 	.globl sdcc_vreg3
 	.globl sdcc_vreg4
 	.globl sdcc_vreg5
-	.globl ___SDCC_mc6800_ret0
-	.globl ___SDCC_mc6800_ret1
-	.globl ___SDCC_mc6800_ret2
-	.globl ___SDCC_mc6800_ret3
+	.globl ___SDCC_mc6800_ret
 	.globl ___divulong_PARM_1
 	.globl ___divulong_PARM_2
 	.globl ___modulong_PARM_1
@@ -67,7 +64,7 @@ ___modslong_PARM_2:
 	.ds 4
 	.area CSEG (CODE)
 
-; Return the 32-bit quotient or remainder in ret0..ret3.
+; Return the 32-bit quotient or remainder in ___SDCC_mc6800_ret.
 ___divulong:
 	ldx ___divulong_PARM_1
 	stx *sdcc_vreg4
@@ -79,13 +76,13 @@ ___divulong:
 	stx *sdcc_vreg3
 	jsr div32_core
 	ldaa *(sdcc_vreg4+3)
-	staa *___SDCC_mc6800_ret0
+	staa *(___SDCC_mc6800_ret+3)
 	ldaa *(sdcc_vreg4+2)
-	staa *___SDCC_mc6800_ret1
+	staa *(___SDCC_mc6800_ret+2)
 	ldaa *(sdcc_vreg4+1)
-	staa *___SDCC_mc6800_ret2
+	staa *(___SDCC_mc6800_ret+1)
 	ldaa *(sdcc_vreg4+0)
-	staa *___SDCC_mc6800_ret3
+	staa *___SDCC_mc6800_ret
 	rts
 ___modulong:
 	ldx ___modulong_PARM_1
@@ -97,12 +94,12 @@ ___modulong:
 	ldx ___modulong_PARM_2+2
 	stx *sdcc_vreg3
 	jsr div32_core
-	stab *___SDCC_mc6800_ret0
-	staa *___SDCC_mc6800_ret1
+	stab *(___SDCC_mc6800_ret+3)
+	staa *(___SDCC_mc6800_ret+2)
 	ldaa *(sdcc_vreg0+1)
-	staa *___SDCC_mc6800_ret2
+	staa *(___SDCC_mc6800_ret+1)
 	ldaa *sdcc_vreg0
-	staa *___SDCC_mc6800_ret3
+	staa *___SDCC_mc6800_ret
 	rts
 ___divslong:
 	ldx ___divslong_PARM_1
@@ -136,13 +133,13 @@ divslong_y_pos:
 	jsr div32_negate
 divslong_result_positive:
 	ldaa *(sdcc_vreg4+3)
-	staa *___SDCC_mc6800_ret0
+	staa *(___SDCC_mc6800_ret+3)
 	ldaa *(sdcc_vreg4+2)
-	staa *___SDCC_mc6800_ret1
+	staa *(___SDCC_mc6800_ret+2)
 	ldaa *(sdcc_vreg4+1)
-	staa *___SDCC_mc6800_ret2
+	staa *(___SDCC_mc6800_ret+1)
 	ldaa *(sdcc_vreg4+0)
-	staa *___SDCC_mc6800_ret3
+	staa *___SDCC_mc6800_ret
 	rts
 ___modslong:
 	ldx ___modslong_PARM_1
@@ -179,13 +176,13 @@ modslong_y_pos:
 	jsr div32_negate
 modslong_result_positive:
 	ldaa *(sdcc_vreg4+3)
-	staa *___SDCC_mc6800_ret0
+	staa *(___SDCC_mc6800_ret+3)
 	ldaa *(sdcc_vreg4+2)
-	staa *___SDCC_mc6800_ret1
+	staa *(___SDCC_mc6800_ret+2)
 	ldaa *(sdcc_vreg4+1)
-	staa *___SDCC_mc6800_ret2
+	staa *(___SDCC_mc6800_ret+1)
 	ldaa *(sdcc_vreg4+0)
-	staa *___SDCC_mc6800_ret3
+	staa *___SDCC_mc6800_ret
 	rts
 
 ; sdcc_vreg4:5 = quotient; sdcc_vreg0:A:B = remainder.

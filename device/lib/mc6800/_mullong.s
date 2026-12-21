@@ -32,10 +32,7 @@
 	.globl sdcc_vreg2
 	.globl sdcc_vreg3
 	.globl sdcc_vreg4
-	.globl ___SDCC_mc6800_ret0
-	.globl ___SDCC_mc6800_ret1
-	.globl ___SDCC_mc6800_ret2
-	.globl ___SDCC_mc6800_ret3
+	.globl ___SDCC_mc6800_ret
 	.globl ___mullong_PARM_1
 	.globl ___mullong_PARM_2
 	.area XSEG
@@ -127,11 +124,11 @@ ___mullong:
 ;
 	staa *sdcc_vreg2
 	ldaa *(sdcc_vreg2+3)
-	staa *___SDCC_mc6800_ret0
+	staa *(___SDCC_mc6800_ret+3)
 	ldaa *(sdcc_vreg2+2)
-	staa *___SDCC_mc6800_ret1
+	staa *(___SDCC_mc6800_ret+2)
 	ldaa *(sdcc_vreg2+1)
-	staa *___SDCC_mc6800_ret2
+	staa *(___SDCC_mc6800_ret+1)
 	ldaa *(sdcc_vreg2+0)
-	staa *___SDCC_mc6800_ret3
+	staa *___SDCC_mc6800_ret
 	rts

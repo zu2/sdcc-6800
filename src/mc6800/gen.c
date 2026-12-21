@@ -64,7 +64,6 @@ mc6800_emitLabel (const symbol *label)
 }
 
 static asmop *mc6800_aop_pass[2];
-static asmop *mc6800_aop_ret[8];
 
 static const char *tempname[NUM_TEMP_REGS] =
   {
@@ -124,7 +123,7 @@ static bool stackBasedOffset (operand * opOffset);
 static void genAssign1 (operand *result, operand *right, const iCode *ic);
 static void genAssign2 (operand *result, operand *right, iCode *ic);
 static void genAssignMANY (operand *result, operand *right, const iCode *ic);
-#define ISR_SAVE_SIZE 30  /* ___SDCC_mc6800_ret0 to ___SDCC_mc6800_regs_end */
+#define ISR_SAVE_SIZE 30  /* ___SDCC_mc6800_regs_start to ___SDCC_mc6800_regs_end */
 #define IS_AOP_INDEXED(x) ((x)->type == AOP_SOF || (x)->type == AOP_XPTR)
 #define IS_AOP_XPTR_IN_X(x) ((x)->type == AOP_XPTR && (x)->aopu.aop_xptr.ptr->type == AOP_REG && IS_AOP_X ((x)->aopu.aop_xptr.ptr))
 
@@ -2317,10 +2316,12 @@ assignResultValue (operand * oper, reg_info *acc)
       return;
     }
 
+  asmop ret = { .type = AOP_DIR, .size = size, .aopu.aop_dir = "___SDCC_mc6800_ret", .valinfo.anything = true };
+
   mc6800_setupXForAop (AOP (oper));
   for (offset = 0; offset < size; offset++)
     {
-      mc6800_loadRegFromAop (acc, mc6800_aop_ret[offset], 0);
+      mc6800_loadRegFromAop (acc, &ret, offset);
       mc6800_storeRegToAop (acc, AOP (oper), offset);
     }
 }
@@ -2749,7 +2750,7 @@ genFunction (iCode * ic)
     {
       symbol *tlbl = newiTempLabel (NULL);
 
-      mc6800_emitOp ("ldx", MODE_IMM, "#___SDCC_mc6800_ret0");
+      mc6800_emitOp ("ldx", MODE_IMM, "#___SDCC_mc6800_regs_start");
       mc6800_emitLabel (tlbl);
       mc6800_emitOp ("ldaa", MODE_IDX, "0,x");
       mc6800_emitOp ("psha", MODE_INH, "");
@@ -2922,7 +2923,7 @@ genEndFunction (iCode * ic)
       mc6800_emitOp ("dex", MODE_INH, "");
       mc6800_emitOp ("pula", MODE_INH, "");
       mc6800_emitOp ("staa", MODE_IDX, "0,x");
-      mc6800_emitOp ("cpx", MODE_IMM, "#___SDCC_mc6800_ret0");
+      mc6800_emitOp ("cpx", MODE_IMM, "#___SDCC_mc6800_regs_start");
       mc6800_emitBranch ("bne", tlbl);
       _G.stackPushes -= ISR_SAVE_SIZE;
     }
@@ -3018,13 +3019,15 @@ genRet (iCode * ic)
     }
   else
     {
+      asmop ret = { .type = AOP_DIR, .size = size, .aopu.aop_dir = "___SDCC_mc6800_ret", .valinfo.anything = true };
+
       acc = mc6800_chooseAcc (ic, MC6800MASK_D);
       pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
       mc6800_setupXForAop (AOP (IC_LEFT (ic)));
       for (offset = 0; offset < size; offset++)
         {
           mc6800_loadRegFromAop (acc, AOP (IC_LEFT (ic)), offset);
-          mc6800_storeRegToAop (acc, mc6800_aop_ret[offset], 0);
+          mc6800_storeRegToAop (acc, &ret, offset);
         }
       mc6800_pullAccs (pushedaccs);
     }
@@ -9055,24 +9058,6 @@ init_aop_pass(void)
   mc6800_aop_pass[1] = newAsmop (AOP_REG);
   mc6800_aop_pass[1]->size = 1;
   mc6800_aop_pass[1]->aopu.aop_reg[0] = mc6800_reg_a;
-
-  static const char *retname[8] =
-    {
-      "___SDCC_mc6800_ret0",
-      "___SDCC_mc6800_ret1",
-      "___SDCC_mc6800_ret2",
-      "___SDCC_mc6800_ret3",
-      "___SDCC_mc6800_ret4",
-      "___SDCC_mc6800_ret5",
-      "___SDCC_mc6800_ret6",
-      "___SDCC_mc6800_ret7"
-    };
-  for (int i = 0; i < 8; i++)
-    {
-      mc6800_aop_ret[i] = newAsmop (AOP_DIR);
-      mc6800_aop_ret[i]->size = 1;
-      mc6800_aop_ret[i]->aopu.aop_dir = (char *) retname[i];
-    }
 }
 
 float

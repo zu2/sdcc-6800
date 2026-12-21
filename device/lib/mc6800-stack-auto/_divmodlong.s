@@ -36,13 +36,10 @@
 	.globl sdcc_vreg3
 	.globl sdcc_vreg4
 	.globl sdcc_vreg5
-	.globl ___SDCC_mc6800_ret0
-	.globl ___SDCC_mc6800_ret1
-	.globl ___SDCC_mc6800_ret2
-	.globl ___SDCC_mc6800_ret3
+	.globl ___SDCC_mc6800_ret
 	.area CSEG (CODE)
 
-; Return the 32-bit quotient or remainder in ret0..ret3.
+; Return the 32-bit quotient or remainder in ___SDCC_mc6800_ret.
 ___divulong:
 	tsx
 	ldaa 2,x
@@ -61,13 +58,13 @@ ___divulong:
 	stx *sdcc_vreg3
 	jsr div32_core
 	ldaa *(sdcc_vreg4+3)
-	staa *___SDCC_mc6800_ret0
+	staa *(___SDCC_mc6800_ret+3)
 	ldaa *(sdcc_vreg4+2)
-	staa *___SDCC_mc6800_ret1
+	staa *(___SDCC_mc6800_ret+2)
 	ldaa *(sdcc_vreg4+1)
-	staa *___SDCC_mc6800_ret2
+	staa *(___SDCC_mc6800_ret+1)
 	ldaa *(sdcc_vreg4+0)
-	staa *___SDCC_mc6800_ret3
+	staa *___SDCC_mc6800_ret
 	rts
 ___modulong:
 	tsx
@@ -86,12 +83,12 @@ ___modulong:
 	ldx 8,x
 	stx *sdcc_vreg3
 	jsr div32_core
-	stab *___SDCC_mc6800_ret0
-	staa *___SDCC_mc6800_ret1
+	stab *(___SDCC_mc6800_ret+3)
+	staa *(___SDCC_mc6800_ret+2)
 	ldaa *(sdcc_vreg0+1)
-	staa *___SDCC_mc6800_ret2
+	staa *(___SDCC_mc6800_ret+1)
 	ldaa *sdcc_vreg0
-	staa *___SDCC_mc6800_ret3
+	staa *___SDCC_mc6800_ret
 	rts
 ___divslong:
 	tsx
@@ -132,13 +129,13 @@ divslong_y_pos:
 	jsr div32_negate
 divslong_result_positive:
 	ldaa *(sdcc_vreg4+3)
-	staa *___SDCC_mc6800_ret0
+	staa *(___SDCC_mc6800_ret+3)
 	ldaa *(sdcc_vreg4+2)
-	staa *___SDCC_mc6800_ret1
+	staa *(___SDCC_mc6800_ret+2)
 	ldaa *(sdcc_vreg4+1)
-	staa *___SDCC_mc6800_ret2
+	staa *(___SDCC_mc6800_ret+1)
 	ldaa *(sdcc_vreg4+0)
-	staa *___SDCC_mc6800_ret3
+	staa *___SDCC_mc6800_ret
 	rts
 ___modslong:
 	tsx
@@ -182,13 +179,13 @@ modslong_y_pos:
 	jsr div32_negate
 modslong_result_positive:
 	ldaa *(sdcc_vreg4+3)
-	staa *___SDCC_mc6800_ret0
+	staa *(___SDCC_mc6800_ret+3)
 	ldaa *(sdcc_vreg4+2)
-	staa *___SDCC_mc6800_ret1
+	staa *(___SDCC_mc6800_ret+2)
 	ldaa *(sdcc_vreg4+1)
-	staa *___SDCC_mc6800_ret2
+	staa *(___SDCC_mc6800_ret+1)
 	ldaa *(sdcc_vreg4+0)
-	staa *___SDCC_mc6800_ret3
+	staa *___SDCC_mc6800_ret
 	rts
 
 ; sdcc_vreg4:5 = quotient; sdcc_vreg0:A:B = remainder.

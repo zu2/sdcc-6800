@@ -30,10 +30,7 @@
 	.globl ___muluint2ulong
 	.globl sdcc_vreg0
 	.globl sdcc_vreg1
-	.globl ___SDCC_mc6800_ret0
-	.globl ___SDCC_mc6800_ret1
-	.globl ___SDCC_mc6800_ret2
-	.globl ___SDCC_mc6800_ret3
+	.globl ___SDCC_mc6800_ret
 
 	.ifndef MUL_STACK_AUTO
 	.globl ___mulsint2slong_PARM_2
@@ -77,12 +74,12 @@ ___muluint2ulong:
 	bsr mul16
 
 mul16_return:
-	staa *___SDCC_mc6800_ret3
-	stab *___SDCC_mc6800_ret2
+	staa *___SDCC_mc6800_ret
+	stab *(___SDCC_mc6800_ret+1)
 	ldaa *(sdcc_vreg1+1)
-	staa *___SDCC_mc6800_ret0
+	staa *(___SDCC_mc6800_ret+3)
 	ldaa *sdcc_vreg1
-	staa *___SDCC_mc6800_ret1
+	staa *(___SDCC_mc6800_ret+2)
 	rts
 
 ; A:B and sdcc_vreg1 form the high and low words of the unsigned product.
