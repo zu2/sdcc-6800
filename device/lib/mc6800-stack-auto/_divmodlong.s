@@ -30,12 +30,12 @@
 	.globl ___modulong
 	.globl ___divslong
 	.globl ___modslong
-	.globl REGTEMP2
-	.globl REGTEMP3
-	.globl REGTEMP4
-	.globl REGTEMP5
-	.globl REGTEMP6
-	.globl REGTEMP7
+	.globl sdcc_vreg0
+	.globl sdcc_vreg1
+	.globl sdcc_vreg2
+	.globl sdcc_vreg3
+	.globl sdcc_vreg4
+	.globl sdcc_vreg5
 	.globl ___SDCC_mc6800_ret0
 	.globl ___SDCC_mc6800_ret1
 	.globl ___SDCC_mc6800_ret2
@@ -46,195 +46,195 @@
 ___divulong:
 	tsx
 	ldaa 2,x
-	staa *REGTEMP6
+	staa *sdcc_vreg4
 	ldaa 3,x
-	staa *REGTEMP6+1
+	staa *sdcc_vreg4+1
 	ldaa 4,x
-	staa *REGTEMP7
+	staa *sdcc_vreg5
 	ldaa 5,x
-	staa *REGTEMP7+1
+	staa *sdcc_vreg5+1
 	ldaa 6,x
-	staa *REGTEMP4
+	staa *sdcc_vreg2
 	ldaa 7,x
-	staa *REGTEMP4+1
+	staa *sdcc_vreg2+1
 	ldx 8,x
-	stx *REGTEMP5
+	stx *sdcc_vreg3
 	jsr div32_core
-	ldaa *(REGTEMP6+3)
+	ldaa *(sdcc_vreg4+3)
 	staa *___SDCC_mc6800_ret0
-	ldaa *(REGTEMP6+2)
+	ldaa *(sdcc_vreg4+2)
 	staa *___SDCC_mc6800_ret1
-	ldaa *(REGTEMP6+1)
+	ldaa *(sdcc_vreg4+1)
 	staa *___SDCC_mc6800_ret2
-	ldaa *(REGTEMP6+0)
+	ldaa *(sdcc_vreg4+0)
 	staa *___SDCC_mc6800_ret3
 	rts
 ___modulong:
 	tsx
 	ldaa 2,x
-	staa *REGTEMP6
+	staa *sdcc_vreg4
 	ldaa 3,x
-	staa *REGTEMP6+1
+	staa *sdcc_vreg4+1
 	ldaa 4,x
-	staa *REGTEMP7
+	staa *sdcc_vreg5
 	ldaa 5,x
-	staa *REGTEMP7+1
+	staa *sdcc_vreg5+1
 	ldaa 6,x
-	staa *REGTEMP4
+	staa *sdcc_vreg2
 	ldaa 7,x
-	staa *REGTEMP4+1
+	staa *sdcc_vreg2+1
 	ldx 8,x
-	stx *REGTEMP5
+	stx *sdcc_vreg3
 	jsr div32_core
 	stab *___SDCC_mc6800_ret0
 	staa *___SDCC_mc6800_ret1
-	ldaa *(REGTEMP2+1)
+	ldaa *(sdcc_vreg0+1)
 	staa *___SDCC_mc6800_ret2
-	ldaa *REGTEMP2
+	ldaa *sdcc_vreg0
 	staa *___SDCC_mc6800_ret3
 	rts
 ___divslong:
 	tsx
 	ldaa 2,x
-	staa *REGTEMP6
+	staa *sdcc_vreg4
 	ldaa 3,x
-	staa *REGTEMP6+1
+	staa *sdcc_vreg4+1
 	ldaa 4,x
-	staa *REGTEMP7
+	staa *sdcc_vreg5
 	ldaa 5,x
-	staa *REGTEMP7+1
+	staa *sdcc_vreg5+1
 	ldaa 6,x
-	staa *REGTEMP4
+	staa *sdcc_vreg2
 	ldaa 7,x
-	staa *REGTEMP4+1
+	staa *sdcc_vreg2+1
 	ldx 8,x
-	stx *REGTEMP5
-	clr REGTEMP3
-	tst REGTEMP6
+	stx *sdcc_vreg3
+	clr sdcc_vreg1
+	tst sdcc_vreg4
 	bpl divslong_x_pos
-	ldx #REGTEMP6
+	ldx #sdcc_vreg4
 	jsr div32_negate
-	com REGTEMP3
+	com sdcc_vreg1
 divslong_x_pos:
-	tst REGTEMP4
+	tst sdcc_vreg2
 	bpl divslong_y_pos
-	ldx #REGTEMP4
+	ldx #sdcc_vreg2
 	jsr div32_negate
-	com REGTEMP3
+	com sdcc_vreg1
 divslong_y_pos:
-	ldaa *REGTEMP3
+	ldaa *sdcc_vreg1
 	psha
 	jsr div32_core
 	pula
 	tsta
 	bpl divslong_result_positive
-	ldx #REGTEMP6
+	ldx #sdcc_vreg4
 	jsr div32_negate
 divslong_result_positive:
-	ldaa *(REGTEMP6+3)
+	ldaa *(sdcc_vreg4+3)
 	staa *___SDCC_mc6800_ret0
-	ldaa *(REGTEMP6+2)
+	ldaa *(sdcc_vreg4+2)
 	staa *___SDCC_mc6800_ret1
-	ldaa *(REGTEMP6+1)
+	ldaa *(sdcc_vreg4+1)
 	staa *___SDCC_mc6800_ret2
-	ldaa *(REGTEMP6+0)
+	ldaa *(sdcc_vreg4+0)
 	staa *___SDCC_mc6800_ret3
 	rts
 ___modslong:
 	tsx
 	ldaa 2,x
-	staa *REGTEMP6
+	staa *sdcc_vreg4
 	ldaa 3,x
-	staa *REGTEMP6+1
+	staa *sdcc_vreg4+1
 	ldaa 4,x
-	staa *REGTEMP7
+	staa *sdcc_vreg5
 	ldaa 5,x
-	staa *REGTEMP7+1
+	staa *sdcc_vreg5+1
 	ldaa 6,x
-	staa *REGTEMP4
+	staa *sdcc_vreg2
 	ldaa 7,x
-	staa *REGTEMP4+1
+	staa *sdcc_vreg2+1
 	ldx 8,x
-	stx *REGTEMP5
-	clr REGTEMP3
-	tst REGTEMP6
+	stx *sdcc_vreg3
+	clr sdcc_vreg1
+	tst sdcc_vreg4
 	bpl modslong_x_pos
-	ldx #REGTEMP6
+	ldx #sdcc_vreg4
 	jsr div32_negate
-	com REGTEMP3
+	com sdcc_vreg1
 modslong_x_pos:
-	tst REGTEMP4
+	tst sdcc_vreg2
 	bpl modslong_y_pos
-	ldx #REGTEMP4
+	ldx #sdcc_vreg2
 	jsr div32_negate
 modslong_y_pos:
-	ldaa *REGTEMP3
+	ldaa *sdcc_vreg1
 	psha
 	jsr div32_core
-	staa *REGTEMP7
-	stab *(REGTEMP7+1)
-	ldx *REGTEMP2
-	stx *REGTEMP6
+	staa *sdcc_vreg5
+	stab *(sdcc_vreg5+1)
+	ldx *sdcc_vreg0
+	stx *sdcc_vreg4
 	pula
 	tsta
 	bpl modslong_result_positive
-	ldx #REGTEMP6
+	ldx #sdcc_vreg4
 	jsr div32_negate
 modslong_result_positive:
-	ldaa *(REGTEMP6+3)
+	ldaa *(sdcc_vreg4+3)
 	staa *___SDCC_mc6800_ret0
-	ldaa *(REGTEMP6+2)
+	ldaa *(sdcc_vreg4+2)
 	staa *___SDCC_mc6800_ret1
-	ldaa *(REGTEMP6+1)
+	ldaa *(sdcc_vreg4+1)
 	staa *___SDCC_mc6800_ret2
-	ldaa *(REGTEMP6+0)
+	ldaa *(sdcc_vreg4+0)
 	staa *___SDCC_mc6800_ret3
 	rts
 
-; REGTEMP6:7 = quotient; REGTEMP2:A:B = remainder.
-; REGTEMP4:5 = divisor; REGTEMP3 is scratch.
+; sdcc_vreg4:5 = quotient; sdcc_vreg0:A:B = remainder.
+; sdcc_vreg2:3 = divisor; sdcc_vreg1 is scratch.
 div32_core:
-	ldx #REGTEMP6
+	ldx #sdcc_vreg4
 	clra
 	clrb
-	stab *(REGTEMP2+1)
-	staa *REGTEMP2
+	stab *(sdcc_vreg0+1)
+	staa *sdcc_vreg0
 div32_byte:
-	stab *(REGTEMP3+1)
+	stab *(sdcc_vreg1+1)
 	ldab #8
-	stab *REGTEMP3
-	ldab *(REGTEMP3+1)
+	stab *sdcc_vreg1
+	ldab *(sdcc_vreg1+1)
 div32_bit:
 	asl 0,x
 	rolb
 	rola
-	rol REGTEMP2+1
-	rol REGTEMP2
+	rol sdcc_vreg0+1
+	rol sdcc_vreg0
 	pshb
 	psha
-	subb *(REGTEMP5+1)
-	sbca *REGTEMP5
-	ldab *(REGTEMP2+1)
-	sbcb *(REGTEMP4+1)
-	ldaa *REGTEMP2
-	sbca *REGTEMP4
+	subb *(sdcc_vreg3+1)
+	sbca *sdcc_vreg3
+	ldab *(sdcc_vreg0+1)
+	sbcb *(sdcc_vreg2+1)
+	ldaa *sdcc_vreg0
+	sbca *sdcc_vreg2
 	bcs div32_restore
-	stab *(REGTEMP2+1)
-	staa *REGTEMP2
+	stab *(sdcc_vreg0+1)
+	staa *sdcc_vreg0
 	pula
 	pulb
-	subb *(REGTEMP5+1)
-	sbca *REGTEMP5
+	subb *(sdcc_vreg3+1)
+	sbca *sdcc_vreg3
 	inc 0,x
 	bra div32_next
 div32_restore:
 	pula
 	pulb
 div32_next:
-	dec REGTEMP3
+	dec sdcc_vreg1
 	bne div32_bit
 	inx
-	cpx #REGTEMP6+4
+	cpx #sdcc_vreg4+4
 	bne div32_byte
 	rts
 

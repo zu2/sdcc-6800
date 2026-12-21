@@ -30,63 +30,63 @@
 	.globl ___moduint
 	.globl ___divsint
 	.globl ___modsint
-	.globl REGTEMP2
-	.globl REGTEMP3
-	.globl REGTEMP4
+	.globl sdcc_vreg0
+	.globl sdcc_vreg1
+	.globl sdcc_vreg2
 	.area CSEG (CODE)
 
 ; A:B: dividend; second operand in memory or on the stack.
 ___divuint:
-	staa *REGTEMP2
-	stab *(REGTEMP2+1)
+	staa *sdcc_vreg0
+	stab *(sdcc_vreg0+1)
 	tsx
 	ldx 2,x
-	stx *REGTEMP3
+	stx *sdcc_vreg1
 	jsr divmod16_core
-	ldaa *REGTEMP2
-	ldab *(REGTEMP2+1)
+	ldaa *sdcc_vreg0
+	ldab *(sdcc_vreg0+1)
 	coma
 	comb
 	rts
 ___moduint:
-	staa *REGTEMP2
-	stab *(REGTEMP2+1)
+	staa *sdcc_vreg0
+	stab *(sdcc_vreg0+1)
 	tsx
 	ldx 2,x
-	stx *REGTEMP3
+	stx *sdcc_vreg1
 	jmp divmod16_core
 ___divsint:
-	staa *REGTEMP2
-	stab *(REGTEMP2+1)
+	staa *sdcc_vreg0
+	stab *(sdcc_vreg0+1)
 	tsx
 	ldx 2,x
-	stx *REGTEMP3
-	clr REGTEMP4
+	stx *sdcc_vreg1
+	clr sdcc_vreg2
 	tsta
 	bpl divsint_x_pos
 	nega
 	negb
 	sbca #0
-	staa *REGTEMP2
-	stab *(REGTEMP2+1)
-	com REGTEMP4
+	staa *sdcc_vreg0
+	stab *(sdcc_vreg0+1)
+	com sdcc_vreg2
 divsint_x_pos:
-	ldaa *REGTEMP3
+	ldaa *sdcc_vreg1
 	bpl divsint_y_pos
-	ldab *(REGTEMP3+1)
+	ldab *(sdcc_vreg1+1)
 	nega
 	negb
 	sbca #0
-	staa *REGTEMP3
-	stab *(REGTEMP3+1)
-	com REGTEMP4
+	staa *sdcc_vreg1
+	stab *(sdcc_vreg1+1)
+	com sdcc_vreg2
 divsint_y_pos:
 	jsr divmod16_core
-	ldaa *REGTEMP2
-	ldab *(REGTEMP2+1)
+	ldaa *sdcc_vreg0
+	ldab *(sdcc_vreg0+1)
 	coma
 	comb
-	tst REGTEMP4
+	tst sdcc_vreg2
 	bmi divmod16_neg_2
 	rts
 divmod16_neg_2:
@@ -95,32 +95,32 @@ divmod16_neg_2:
 	sbca #0
 	rts
 ___modsint:
-	staa *REGTEMP2
-	stab *(REGTEMP2+1)
+	staa *sdcc_vreg0
+	stab *(sdcc_vreg0+1)
 	tsx
 	ldx 2,x
-	stx *REGTEMP3
-	clr REGTEMP4
+	stx *sdcc_vreg1
+	clr sdcc_vreg2
 	tsta
 	bpl modsint_x_pos
 	nega
 	negb
 	sbca #0
-	staa *REGTEMP2
-	stab *(REGTEMP2+1)
-	com REGTEMP4
+	staa *sdcc_vreg0
+	stab *(sdcc_vreg0+1)
+	com sdcc_vreg2
 modsint_x_pos:
-	ldaa *REGTEMP3
+	ldaa *sdcc_vreg1
 	bpl modsint_y_pos
-	ldab *(REGTEMP3+1)
+	ldab *(sdcc_vreg1+1)
 	nega
 	negb
 	sbca #0
-	staa *REGTEMP3
-	stab *(REGTEMP3+1)
+	staa *sdcc_vreg1
+	stab *(sdcc_vreg1+1)
 modsint_y_pos:
 	jsr divmod16_core
-	tst REGTEMP4
+	tst sdcc_vreg2
 	bmi divmod16_neg_3
 	rts
 divmod16_neg_3:
@@ -128,36 +128,36 @@ divmod16_neg_3:
 	negb
 	sbca #0
 	rts
-; Returns one's-complement quotient in REGTEMP2 and remainder in A:B.
+; Returns one's-complement quotient in sdcc_vreg0 and remainder in A:B.
 divmod16_core:
 	ldx #8
 	clra
 	clrb
 00001$:
-	rol REGTEMP2
+	rol sdcc_vreg0
 	rolb
 	rola
-	subb *(REGTEMP3+1)
-	sbca *REGTEMP3
+	subb *(sdcc_vreg1+1)
+	sbca *sdcc_vreg1
 	bcc 00002$
-	addb *(REGTEMP3+1)
-	adca *REGTEMP3
+	addb *(sdcc_vreg1+1)
+	adca *sdcc_vreg1
 00002$:
 	dex
 	bne 00001$
-	rol REGTEMP2
+	rol sdcc_vreg0
 	ldx #8
 00003$:
-	rol REGTEMP2+1
+	rol sdcc_vreg0+1
 	rolb
 	rola
-	subb *(REGTEMP3+1)
-	sbca *REGTEMP3
+	subb *(sdcc_vreg1+1)
+	sbca *sdcc_vreg1
 	bcc 00004$
-	addb *(REGTEMP3+1)
-	adca *REGTEMP3
+	addb *(sdcc_vreg1+1)
+	adca *sdcc_vreg1
 00004$:
 	dex
 	bne 00003$
-	rol REGTEMP2+1
+	rol sdcc_vreg0+1
 	rts

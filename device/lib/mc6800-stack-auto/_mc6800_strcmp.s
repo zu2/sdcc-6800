@@ -27,30 +27,27 @@
 
 	.module _mc6800_strcmp
 	.globl _strcmp
-	.globl REGTEMP2
-	.globl REGTEMP3
-	.globl REGTEMP4
-	.globl REGTEMP5
-	.globl REGTEMP6
+	.globl sdcc_vreg0
+	.globl sdcc_vreg1
 	.area CSEG (CODE)
 _strcmp:
-	staa *REGTEMP2
-	stab *(REGTEMP2+1)
+	staa *sdcc_vreg0
+	stab *(sdcc_vreg0+1)
 	tsx
 	ldx 2,x
-	stx *REGTEMP3
+	stx *sdcc_vreg1
 strcmp_loop:
-	ldx *REGTEMP2
+	ldx *sdcc_vreg0
 	ldaa 0,x
 	inx
-	stx *REGTEMP2
-	ldx *REGTEMP3
+	stx *sdcc_vreg0
+	ldx *sdcc_vreg1
 	cmpa 0,x
 	bne strcmp_different
 	tsta
 	beq strcmp_equal
 	inx
-	stx *REGTEMP3
+	stx *sdcc_vreg1
 	bra strcmp_loop
 strcmp_equal:
 	clra

@@ -30,37 +30,37 @@
 	.globl ___muluschar
 	.globl ___mulsuchar
 	.globl ___muluchar
-	.globl REGTEMP3
+	.globl sdcc_vreg1
 	.area CSEG (CODE)
 
 ; First operand in B, second in A; result in A:B.
 ___mulschar:
-	staa *REGTEMP3
+	staa *sdcc_vreg1
 	bpl muls_a_positive
 	nega
 muls_a_positive:
 	tstb
 	bpl muls_do
 	negb
-	com REGTEMP3
+	com sdcc_vreg1
 	bra muls_do
 
 ; Unsigned B times signed A.
 ___muluschar:
-	staa *REGTEMP3
+	staa *sdcc_vreg1
 	bpl muls_do
 	nega
 	bra muls_do
 
 ; Signed B times unsigned A.
 ___mulsuchar:
-	stab *REGTEMP3
+	stab *sdcc_vreg1
 	bpl muls_do
 	negb
 
 muls_do:
 	jsr ___muluchar
-	tst REGTEMP3
+	tst sdcc_vreg1
 	bpl muls_return
 	nega
 	negb

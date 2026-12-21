@@ -27,16 +27,13 @@
 
 	.module _mc6800_strlen
 	.globl _strlen
-	.globl REGTEMP2
-	.globl REGTEMP3
-	.globl REGTEMP4
-	.globl REGTEMP5
-	.globl REGTEMP6
+	.globl sdcc_vreg0
+	.globl sdcc_vreg1
 	.area CSEG (CODE)
 _strlen:
-	staa *REGTEMP2
-	stab *(REGTEMP2+1)
-	ldx *REGTEMP2
+	staa *sdcc_vreg0
+	stab *(sdcc_vreg0+1)
+	ldx *sdcc_vreg0
 	ldaa 0,x
 	beq strlen_end
 strlen_loop:
@@ -44,9 +41,9 @@ strlen_loop:
 	ldaa 0,x
 	bne strlen_loop
 strlen_end:
-	stx *REGTEMP3
-	ldab *(REGTEMP3+1)
-	ldaa *REGTEMP3
-	subb *(REGTEMP2+1)
-	sbca *REGTEMP2
+	stx *sdcc_vreg1
+	ldab *(sdcc_vreg1+1)
+	ldaa *sdcc_vreg1
+	subb *(sdcc_vreg0+1)
+	sbca *sdcc_vreg0
 	rts

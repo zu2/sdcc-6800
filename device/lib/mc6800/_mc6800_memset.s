@@ -27,10 +27,10 @@
 
 	.module _mc6800_memset
 	.globl _memset
-	.globl REGTEMP2
-	.globl REGTEMP3
-	.globl REGTEMP4
-	.globl REGTEMP6
+	.globl sdcc_vreg0
+	.globl sdcc_vreg1
+	.globl sdcc_vreg2
+	.globl sdcc_vreg4
 	.globl _memset_PARM_2
 	.globl _memset_PARM_3
 	.area XSEG
@@ -40,24 +40,24 @@ _memset_PARM_3:
 	.ds 2
 	.area CSEG (CODE)
 _memset:
-	staa *REGTEMP2
-	stab *(REGTEMP2+1)
+	staa *sdcc_vreg0
+	stab *(sdcc_vreg0+1)
 	ldab (_memset_PARM_2+1)
-	stab *(REGTEMP3+1)
+	stab *(sdcc_vreg1+1)
 	ldaa _memset_PARM_3
 	ldab (_memset_PARM_3+1)
-	stab *(REGTEMP4+1)
+	stab *(sdcc_vreg2+1)
 	andb #0xfc
 	bne memset_blocks
 	tsta
 	beq memset_tail_setup
 memset_blocks:
-	addb *(REGTEMP2+1)
-	adca *REGTEMP2
-	stab *(REGTEMP6+1)
-	staa *REGTEMP6
-	ldab *(REGTEMP3+1)
-	ldx *REGTEMP2
+	addb *(sdcc_vreg0+1)
+	adca *sdcc_vreg0
+	stab *(sdcc_vreg4+1)
+	staa *sdcc_vreg4
+	ldab *(sdcc_vreg1+1)
+	ldx *sdcc_vreg0
 memset_loop:
 	stab 0,x
 	inx
@@ -67,14 +67,14 @@ memset_loop:
 	inx
 	stab 0,x
 	inx
-	cpx *REGTEMP6
+	cpx *sdcc_vreg4
 	bne memset_loop
 	bra memset_tail
 memset_tail_setup:
-	ldab *(REGTEMP3+1)
-	ldx *REGTEMP2
+	ldab *(sdcc_vreg1+1)
+	ldx *sdcc_vreg0
 memset_tail:
-	ldaa *(REGTEMP4+1)
+	ldaa *(sdcc_vreg2+1)
 	anda #3
 	beq memset_zero
 	stab 0,x
@@ -85,6 +85,6 @@ memset_tail:
 	beq memset_zero
 	stab 2,x
 memset_zero:
-	ldaa *REGTEMP2
-	ldab *(REGTEMP2+1)
+	ldaa *sdcc_vreg0
+	ldab *(sdcc_vreg0+1)
 	rts

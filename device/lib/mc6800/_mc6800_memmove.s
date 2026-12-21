@@ -27,10 +27,10 @@
 
 	.module _mc6800_memmove
 	.globl _memmove
-	.globl REGTEMP2
-	.globl REGTEMP3
-	.globl REGTEMP4
-	.globl REGTEMP5
+	.globl sdcc_vreg0
+	.globl sdcc_vreg1
+	.globl sdcc_vreg2
+	.globl sdcc_vreg3
 	.globl _memmove_PARM_2
 	.globl _memmove_PARM_3
 	.area XSEG
@@ -40,72 +40,72 @@ _memmove_PARM_3:
 	.ds 2
 	.area CSEG (CODE)
 _memmove:
-	staa *REGTEMP2
-	stab *(REGTEMP2+1)
-	staa *REGTEMP5
-	stab *(REGTEMP5+1)
+	staa *sdcc_vreg0
+	stab *(sdcc_vreg0+1)
+	staa *sdcc_vreg3
+	stab *(sdcc_vreg3+1)
 	ldx _memmove_PARM_2
-	stx *REGTEMP3
+	stx *sdcc_vreg1
 	ldx _memmove_PARM_3
 	beq memmove_zero
-	stx *REGTEMP4
-	ldaa *REGTEMP2
-	ldab *(REGTEMP2+1)
-	subb *(REGTEMP3+1)
-	sbca *REGTEMP3
+	stx *sdcc_vreg2
+	ldaa *sdcc_vreg0
+	ldab *(sdcc_vreg0+1)
+	subb *(sdcc_vreg1+1)
+	sbca *sdcc_vreg1
 	bcs memmove_forward
-	ldx *REGTEMP2
-	cpx *REGTEMP3
+	ldx *sdcc_vreg0
+	cpx *sdcc_vreg1
 	beq memmove_zero
-	ldaa *REGTEMP4
-	ldab *(REGTEMP4+1)
-	addb *(REGTEMP3+1)
-	adca *REGTEMP3
-	staa *REGTEMP3
-	stab *(REGTEMP3+1)
-	ldaa *REGTEMP4
-	ldab *(REGTEMP4+1)
-	addb *(REGTEMP2+1)
-	adca *REGTEMP2
-	staa *REGTEMP2
-	stab *(REGTEMP2+1)
-	ldab *(REGTEMP4+1)
+	ldaa *sdcc_vreg2
+	ldab *(sdcc_vreg2+1)
+	addb *(sdcc_vreg1+1)
+	adca *sdcc_vreg1
+	staa *sdcc_vreg1
+	stab *(sdcc_vreg1+1)
+	ldaa *sdcc_vreg2
+	ldab *(sdcc_vreg2+1)
+	addb *(sdcc_vreg0+1)
+	adca *sdcc_vreg0
+	staa *sdcc_vreg0
+	stab *(sdcc_vreg0+1)
+	ldab *(sdcc_vreg2+1)
 	beq memmove_backward_ready
-	inc REGTEMP4
+	inc sdcc_vreg2
 memmove_backward_ready:
 memmove_backward_loop:
-	ldx *REGTEMP3
+	ldx *sdcc_vreg1
 	dex
 	ldaa 0,x
-	stx *REGTEMP3
-	ldx *REGTEMP2
+	stx *sdcc_vreg1
+	ldx *sdcc_vreg0
 	dex
 	staa 0,x
-	stx *REGTEMP2
+	stx *sdcc_vreg0
 	decb
 	bne memmove_backward_loop
-	dec REGTEMP4
+	dec sdcc_vreg2
 	bne memmove_backward_loop
 	bra memmove_zero
 memmove_forward:
-	ldab *(REGTEMP4+1)
+	ldab *(sdcc_vreg2+1)
 	beq memmove_forward_ready
-	inc REGTEMP4
+	inc sdcc_vreg2
 memmove_forward_ready:
 memmove_forward_loop:
-	ldx *REGTEMP3
+	ldx *sdcc_vreg1
 	ldaa 0,x
 	inx
-	stx *REGTEMP3
-	ldx *REGTEMP2
+	stx *sdcc_vreg1
+	ldx *sdcc_vreg0
 	staa 0,x
 	inx
-	stx *REGTEMP2
+	stx *sdcc_vreg0
 	decb
 	bne memmove_forward_loop
-	dec REGTEMP4
+	dec sdcc_vreg2
 	bne memmove_forward_loop
 memmove_zero:
-	ldaa *REGTEMP5
-	ldab *(REGTEMP5+1)
+	ldaa *sdcc_vreg3
+	ldab *(sdcc_vreg3+1)
 	rts

@@ -27,28 +27,28 @@
 
 	.module _mc6800_strtok
 	.globl _strtok
-	.globl REGTEMP2
-	.globl REGTEMP3
-	.globl REGTEMP4
+	.globl sdcc_vreg0
+	.globl sdcc_vreg1
+	.globl sdcc_vreg2
 	.area XSEG
 strtok_next:
 	.ds 2
 	.area CSEG (CODE)
 _strtok:
-	staa *REGTEMP2
-	stab *(REGTEMP2+1)
+	staa *sdcc_vreg0
+	stab *(sdcc_vreg0+1)
 	tsx
 	ldx 2,x
-	stx *REGTEMP3
-	ldx *REGTEMP2
+	stx *sdcc_vreg1
+	ldx *sdcc_vreg0
 	bne strtok_skip
 	ldx strtok_next
-	stx *REGTEMP2
+	stx *sdcc_vreg0
 strtok_skip:
 	beq strtok_null
 	ldaa 0,x
 	beq strtok_finish
-	ldx *REGTEMP3
+	ldx *sdcc_vreg1
 strtok_skip_scan:
 	ldab 0,x
 	beq strtok_token
@@ -57,14 +57,14 @@ strtok_skip_scan:
 	inx
 	bra strtok_skip_scan
 strtok_skip_one:
-	ldx *REGTEMP2
+	ldx *sdcc_vreg0
 	inx
-	stx *REGTEMP2
+	stx *sdcc_vreg0
 	bra strtok_skip
 strtok_advance:
 	ldaa 0,x
 	beq strtok_finish_token
-	ldx *REGTEMP3
+	ldx *sdcc_vreg1
 strtok_find_scan:
 	ldab 0,x
 	beq strtok_next_char
@@ -73,15 +73,15 @@ strtok_find_scan:
 	inx
 	bra strtok_find_scan
 strtok_token:
-	ldx *REGTEMP2
-	stx *REGTEMP4
+	ldx *sdcc_vreg0
+	stx *sdcc_vreg2
 strtok_next_char:
-	ldx *REGTEMP2
+	ldx *sdcc_vreg0
 	inx
-	stx *REGTEMP2
+	stx *sdcc_vreg0
 	bra strtok_advance
 strtok_delimiter:
-	ldx *REGTEMP2
+	ldx *sdcc_vreg0
 	clr 0,x
 	inx
 	stx strtok_next
@@ -90,8 +90,8 @@ strtok_finish_token:
 	ldx #0
 	stx strtok_next
 strtok_return:
-	ldaa *REGTEMP4
-	ldab *(REGTEMP4+1)
+	ldaa *sdcc_vreg2
+	ldab *(sdcc_vreg2+1)
 	rts
 strtok_finish:
 	ldx #0

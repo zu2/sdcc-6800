@@ -27,26 +27,26 @@
 
 	.module _mc6800_strncat
 	.globl _strncat
-	.globl REGTEMP2
-	.globl REGTEMP3
-	.globl REGTEMP4
-	.globl REGTEMP5
+	.globl sdcc_vreg0
+	.globl sdcc_vreg1
+	.globl sdcc_vreg2
+	.globl sdcc_vreg3
 	.area CSEG (CODE)
 _strncat:
-	staa *REGTEMP5
-	stab *(REGTEMP5+1)
+	staa *sdcc_vreg3
+	stab *(sdcc_vreg3+1)
 	tsx
 	ldx 2,x
-	stx *REGTEMP3
+	stx *sdcc_vreg1
 	tsx
 	ldx 4,x
 	beq strncat_return
-	stx *REGTEMP4
-	ldab *(REGTEMP4+1)
+	stx *sdcc_vreg2
+	ldab *(sdcc_vreg2+1)
 	beq strncat_count_ready
-	inc REGTEMP4
+	inc sdcc_vreg2
 strncat_count_ready:
-	ldx *REGTEMP5
+	ldx *sdcc_vreg3
 	ldaa 0,x
 	beq strncat_end_seek
 strncat_seek:
@@ -54,24 +54,24 @@ strncat_seek:
 	ldaa 0,x
 	bne strncat_seek
 strncat_end_seek:
-	stx *REGTEMP2
+	stx *sdcc_vreg0
 strncat_loop:
-	ldx *REGTEMP3
+	ldx *sdcc_vreg1
 	ldaa 0,x
 	inx
-	stx *REGTEMP3
-	ldx *REGTEMP2
+	stx *sdcc_vreg1
+	ldx *sdcc_vreg0
 	staa 0,x
 	beq strncat_return
 	inx
-	stx *REGTEMP2
+	stx *sdcc_vreg0
 	decb
 	bne strncat_loop
-	dec REGTEMP4
+	dec sdcc_vreg2
 	bne strncat_loop
-	ldx *REGTEMP2
+	ldx *sdcc_vreg0
 	clr 0,x
 strncat_return:
-	ldaa *REGTEMP5
-	ldab *(REGTEMP5+1)
+	ldaa *sdcc_vreg3
+	ldab *(sdcc_vreg3+1)
 	rts

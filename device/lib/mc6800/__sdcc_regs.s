@@ -34,21 +34,27 @@ REGTEMP1::
 ___SDCC_mc6800_tmp1::
 	.ds 2
 REGTEMP2::
+sdcc_vreg0::
 ___SDCC_mc6800_tmp2::
 	.ds 2
 REGTEMP3::
+sdcc_vreg1::
 ___SDCC_mc6800_tmp3::
 	.ds 2
 REGTEMP4::
+sdcc_vreg2::
 ___SDCC_mc6800_tmp4::
 	.ds 2
 REGTEMP5::
+sdcc_vreg3::
 ___SDCC_mc6800_tmp5::
 	.ds 2
 REGTEMP6::
+sdcc_vreg4::
 ___SDCC_mc6800_tmp6::
 	.ds 2
 REGTEMP7::
+sdcc_vreg5::
 ___SDCC_mc6800_tmp7::
 	.ds 2
 REGTEMPX::

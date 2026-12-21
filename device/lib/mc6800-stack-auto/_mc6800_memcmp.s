@@ -27,38 +27,37 @@
 
 	.module _mc6800_memcmp
 	.globl _memcmp
-	.globl REGTEMP2
-	.globl REGTEMP3
-	.globl REGTEMP4
-	.globl REGTEMP5
+	.globl sdcc_vreg0
+	.globl sdcc_vreg1
+	.globl sdcc_vreg2
 	.area CSEG (CODE)
 _memcmp:
-	staa *REGTEMP2
-	stab *(REGTEMP2+1)
+	staa *sdcc_vreg0
+	stab *(sdcc_vreg0+1)
 	tsx
 	ldx 2,x
-	stx *REGTEMP3
+	stx *sdcc_vreg1
 	tsx
 	ldx 4,x
 	beq memcmp_zero
-	stx *REGTEMP4
-	ldab *(REGTEMP4+1)
+	stx *sdcc_vreg2
+	ldab *(sdcc_vreg2+1)
 	beq memcmp_count_ready
-	inc REGTEMP4
+	inc sdcc_vreg2
 memcmp_count_ready:
 memcmp_loop:
-	ldx *REGTEMP3
+	ldx *sdcc_vreg1
 	ldaa 0,x
 	inx
-	stx *REGTEMP3
-	ldx *REGTEMP2
+	stx *sdcc_vreg1
+	ldx *sdcc_vreg0
 	cmpa 0,x
 	bne memcmp_different
 	inx
-	stx *REGTEMP2
+	stx *sdcc_vreg0
 	decb
 	bne memcmp_loop
-	dec REGTEMP4
+	dec sdcc_vreg2
 	bne memcmp_loop
 memcmp_zero:
 	clra

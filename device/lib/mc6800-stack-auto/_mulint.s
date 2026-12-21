@@ -28,46 +28,46 @@
 	.module _mulint
 	.globl ___mulint
 	.globl ___muluchar
-	.globl REGTEMP2
-	.globl REGTEMP3
+	.globl sdcc_vreg0
+	.globl sdcc_vreg1
 	.area CSEG (CODE)
 
 ; A:B: first operand; 2-3,x: second operand after TSX.
 ___mulint:
 	tsx
-	staa *REGTEMP2
+	staa *sdcc_vreg0
 	oraa 2,x
 	bne 00001$
 	ldaa 3,x
 	jmp ___muluchar
 00001$:
-	stab *(REGTEMP2+1)
+	stab *(sdcc_vreg0+1)
 	ldx 2,x
-	stx *REGTEMP3
+	stx *sdcc_vreg1
 	ldx #8
 	clrb
 	clra
-	lsr REGTEMP3+1
+	lsr sdcc_vreg1+1
 00002$:
 	bcc 00003$
-	addb *(REGTEMP2+1)
-	adca *REGTEMP2
+	addb *(sdcc_vreg0+1)
+	adca *sdcc_vreg0
 00003$:
 	rora
 	rorb
-	ror REGTEMP3+1
+	ror sdcc_vreg1+1
 	dex
 	bne 00002$
 	ldx #8
-	ldaa *REGTEMP3
+	ldaa *sdcc_vreg1
 	lsra
 00004$:
 	bcc 00005$
-	addb *(REGTEMP2+1)
+	addb *(sdcc_vreg0+1)
 00005$:
 	rorb
 	rora
 	dex
 	bne 00004$
-	ldab *(REGTEMP3+1)
+	ldab *(sdcc_vreg1+1)
 	rts

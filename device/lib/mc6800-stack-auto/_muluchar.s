@@ -27,18 +27,18 @@
 
 	.module _muluchar
 	.globl ___muluchar
-	.globl REGTEMP2
+	.globl sdcc_vreg0
 	.area CSEG (CODE)
 
 ; B and A: unsigned 8-bit operands; A:B: 16-bit result.
 ___muluchar:
 	ldx #8
-	staa *REGTEMP2
+	staa *sdcc_vreg0
 	clra
 	lsrb
 00001$:
 	bcc 00002$
-	adda *REGTEMP2
+	adda *sdcc_vreg0
 00002$:
 	rora
 	rorb

@@ -27,32 +27,30 @@
 
 	.module _mc6800_strrchr
 	.globl _strrchr
-	.globl REGTEMP2
-	.globl REGTEMP4
-	.globl REGTEMP5
-	.globl REGTEMP6
+	.globl sdcc_vreg0
+	.globl sdcc_vreg2
 	.globl _strrchr_PARM_2
 	.area XSEG
 _strrchr_PARM_2:
 	.ds 2
 	.area CSEG (CODE)
 _strrchr:
-	staa *REGTEMP2
-	stab *(REGTEMP2+1)
+	staa *sdcc_vreg0
+	stab *(sdcc_vreg0+1)
 	ldab (_strrchr_PARM_2+1)
 	ldx #0
-	stx *REGTEMP4
-	ldx *REGTEMP2
+	stx *sdcc_vreg2
+	ldx *sdcc_vreg0
 	dex
 strrchr_loop:
 	inx
 	ldaa 0,x
 	cba
 	bne strrchr_next
-	stx *REGTEMP4
+	stx *sdcc_vreg2
 strrchr_next:
 	tsta
 	bne strrchr_loop
-	ldaa *REGTEMP4
-	ldab *(REGTEMP4+1)
+	ldaa *sdcc_vreg2
+	ldab *(sdcc_vreg2+1)
 	rts

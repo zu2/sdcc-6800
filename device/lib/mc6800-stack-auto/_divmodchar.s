@@ -34,68 +34,68 @@
 	.globl ___modschar
 	.globl ___moduschar
 	.globl ___modsuchar
-	.globl REGTEMP2
-	.globl REGTEMP4
+	.globl sdcc_vreg0
+	.globl sdcc_vreg2
 	.area CSEG (CODE)
 
 ; B: dividend, A: divisor; A:B: result.
 ___divuchar:
-	staa *REGTEMP2
+	staa *sdcc_vreg0
 	jsr divmod8_core
 	clra
 	rts
 ___moduchar:
-	staa *REGTEMP2
+	staa *sdcc_vreg0
 	jsr divmod8_core
 	tab
 	clra
 	rts
 ___divschar:
-	clr REGTEMP4
+	clr sdcc_vreg2
 	tsta
 	bpl divschar_y_pos
 	nega
-	com REGTEMP4
+	com sdcc_vreg2
 divschar_y_pos:
 	tstb
 	bpl divschar_x_pos
 	negb
-	com REGTEMP4
+	com sdcc_vreg2
 divschar_x_pos:
-	staa *REGTEMP2
+	staa *sdcc_vreg0
 	jsr divmod8_core
 	clra
-	tst REGTEMP4
+	tst sdcc_vreg2
 	bmi divmod8_negate
 	rts
 ___divuschar:
-	clr REGTEMP4
+	clr sdcc_vreg2
 	tsta
 	bpl divuschar_y_pos
 	nega
-	com REGTEMP4
+	com sdcc_vreg2
 divuschar_y_pos:
-	staa *REGTEMP2
+	staa *sdcc_vreg0
 	jsr divmod8_core
 	clra
-	tst REGTEMP4
+	tst sdcc_vreg2
 	bmi divmod8_negate
 	rts
 ___divsuchar:
-	clr REGTEMP4
+	clr sdcc_vreg2
 	tstb
 	bpl divsuchar_x_pos
 	negb
-	com REGTEMP4
+	com sdcc_vreg2
 divsuchar_x_pos:
-	staa *REGTEMP2
+	staa *sdcc_vreg0
 	jsr divmod8_core
 	clra
-	tst REGTEMP4
+	tst sdcc_vreg2
 	bmi divmod8_negate
 	rts
 ___modschar:
-	clr REGTEMP4
+	clr sdcc_vreg2
 	tsta
 	bpl modschar_y_pos
 	nega
@@ -103,13 +103,13 @@ modschar_y_pos:
 	tstb
 	bpl modschar_x_pos
 	negb
-	com REGTEMP4
+	com sdcc_vreg2
 modschar_x_pos:
-	staa *REGTEMP2
+	staa *sdcc_vreg0
 	jsr divmod8_core
 	tab
 	clra
-	tst REGTEMP4
+	tst sdcc_vreg2
 	bmi divmod8_negate
 	rts
 ___moduschar:
@@ -117,23 +117,23 @@ ___moduschar:
 	bpl moduschar_y_pos
 	nega
 moduschar_y_pos:
-	staa *REGTEMP2
+	staa *sdcc_vreg0
 	jsr divmod8_core
 	tab
 	clra
 	rts
 ___modsuchar:
-	clr REGTEMP4
+	clr sdcc_vreg2
 	tstb
 	bpl modsuchar_x_pos
 	negb
-	com REGTEMP4
+	com sdcc_vreg2
 modsuchar_x_pos:
-	staa *REGTEMP2
+	staa *sdcc_vreg0
 	jsr divmod8_core
 	tab
 	clra
-	tst REGTEMP4
+	tst sdcc_vreg2
 	bmi divmod8_negate
 	rts
 divmod8_negate:
@@ -147,9 +147,9 @@ divmod8_core:
 00001$:
 	aslb
 	rola
-	cmpa *REGTEMP2
+	cmpa *sdcc_vreg0
 	bcs 00002$
-	suba *REGTEMP2
+	suba *sdcc_vreg0
 	incb
 00002$:
 	dex

@@ -27,49 +27,48 @@
 
 	.module _mc6800_strstr
 	.globl _strstr
-	.globl REGTEMP2
-	.globl REGTEMP3
-	.globl REGTEMP4
-	.globl REGTEMP5
-	.globl REGTEMP6
+	.globl sdcc_vreg0
+	.globl sdcc_vreg1
+	.globl sdcc_vreg2
+	.globl sdcc_vreg3
 	.globl _strstr_PARM_2
 	.area XSEG
 _strstr_PARM_2:
 	.ds 2
 	.area CSEG (CODE)
 _strstr:
-	staa *REGTEMP2
-	stab *(REGTEMP2+1)
+	staa *sdcc_vreg0
+	stab *(sdcc_vreg0+1)
 	ldx _strstr_PARM_2
-	stx *REGTEMP3
+	stx *sdcc_vreg1
 	ldab 0,x
 	beq strstr_found
 strstr_outer:
-	ldx *REGTEMP2
+	ldx *sdcc_vreg0
 	ldab 0,x
 	beq strstr_null
-	stx *REGTEMP4
-	ldx *REGTEMP3
+	stx *sdcc_vreg2
+	ldx *sdcc_vreg1
 strstr_inner:
 	ldab 0,x
 	beq strstr_found
 	inx
-	stx *REGTEMP5
-	ldx *REGTEMP4
+	stx *sdcc_vreg3
+	ldx *sdcc_vreg2
 	cmpb 0,x
 	bne strstr_advance
 	inx
-	stx *REGTEMP4
-	ldx *REGTEMP5
+	stx *sdcc_vreg2
+	ldx *sdcc_vreg3
 	bra strstr_inner
 strstr_advance:
-	ldx *REGTEMP2
+	ldx *sdcc_vreg0
 	inx
-	stx *REGTEMP2
+	stx *sdcc_vreg0
 	bra strstr_outer
 strstr_found:
-	ldaa *REGTEMP2
-	ldab *(REGTEMP2+1)
+	ldaa *sdcc_vreg0
+	ldab *(sdcc_vreg0+1)
 	rts
 strstr_null:
 	clra

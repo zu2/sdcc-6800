@@ -27,41 +27,41 @@
 
 	.module _mc6800_memcpy
 	.globl ___memcpy
-	.globl REGTEMP2
-	.globl REGTEMP3
-	.globl REGTEMP4
-	.globl REGTEMP5
+	.globl sdcc_vreg0
+	.globl sdcc_vreg1
+	.globl sdcc_vreg2
+	.globl sdcc_vreg3
 	.area CSEG (CODE)
 ___memcpy:
-	staa *REGTEMP2
-	stab *(REGTEMP2+1)
-	staa *REGTEMP5
-	stab *(REGTEMP5+1)
+	staa *sdcc_vreg0
+	stab *(sdcc_vreg0+1)
+	staa *sdcc_vreg3
+	stab *(sdcc_vreg3+1)
 	tsx
 	ldx 2,x
-	stx *REGTEMP3
+	stx *sdcc_vreg1
 	tsx
 	ldx 4,x
 	beq memcpy_zero
-	stx *REGTEMP4
-	ldab *(REGTEMP4+1)
+	stx *sdcc_vreg2
+	ldab *(sdcc_vreg2+1)
 	beq memcpy_count_ready
-	inc REGTEMP4
+	inc sdcc_vreg2
 memcpy_count_ready:
 memcpy_loop:
-	ldx *REGTEMP3
+	ldx *sdcc_vreg1
 	ldaa 0,x
 	inx
-	stx *REGTEMP3
-	ldx *REGTEMP2
+	stx *sdcc_vreg1
+	ldx *sdcc_vreg0
 	staa 0,x
 	inx
-	stx *REGTEMP2
+	stx *sdcc_vreg0
 	decb
 	bne memcpy_loop
-	dec REGTEMP4
+	dec sdcc_vreg2
 	bne memcpy_loop
 memcpy_zero:
-	ldaa *REGTEMP5
-	ldab *(REGTEMP5+1)
+	ldaa *sdcc_vreg3
+	ldab *(sdcc_vreg3+1)
 	rts

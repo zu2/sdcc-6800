@@ -27,17 +27,15 @@
 
 	.module _mc6800_strcpy
 	.globl _strcpy
-	.globl REGTEMP2
-	.globl REGTEMP3
-	.globl REGTEMP4
-	.globl REGTEMP5
-	.globl REGTEMP6
+	.globl sdcc_vreg0
+	.globl sdcc_vreg1
+	.globl sdcc_vreg3
 	.area CSEG (CODE)
 _strcpy:
-	staa *REGTEMP2
-	stab *(REGTEMP2+1)
-	staa *REGTEMP5
-	stab *(REGTEMP5+1)
+	staa *sdcc_vreg0
+	stab *(sdcc_vreg0+1)
+	staa *sdcc_vreg3
+	stab *(sdcc_vreg3+1)
 	tsx
 	ldx 2,x
 strcpy_start:
@@ -47,24 +45,24 @@ strcpy_start:
 	beq strcpy_last_b
 	inx
 	inx
-	stx *REGTEMP3
-	ldx *REGTEMP2
+	stx *sdcc_vreg1
+	ldx *sdcc_vreg0
 	staa 0,x
 	stab 1,x
 	inx
 	inx
-	stx *REGTEMP2
-	ldx *REGTEMP3
+	stx *sdcc_vreg0
+	ldx *sdcc_vreg1
 	bra strcpy_start
 strcpy_last_b:
-	ldx *REGTEMP2
+	ldx *sdcc_vreg0
 	stab 1,x
 	staa 0,x
 	bra strcpy_return
 strcpy_last_a:
-	ldx *REGTEMP2
+	ldx *sdcc_vreg0
 	staa 0,x
 strcpy_return:
-	ldaa *REGTEMP5
-	ldab *(REGTEMP5+1)
+	ldaa *sdcc_vreg3
+	ldab *(sdcc_vreg3+1)
 	rts

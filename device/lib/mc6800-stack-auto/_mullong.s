@@ -27,12 +27,11 @@
 
 	.module _mullong
 	.globl ___mullong
-	.globl REGTEMP2
-	.globl REGTEMP3
-	.globl REGTEMP4
-	.globl REGTEMP5
-	.globl REGTEMP6
-	.globl REGTEMP7
+	.globl sdcc_vreg0
+	.globl sdcc_vreg1
+	.globl sdcc_vreg2
+	.globl sdcc_vreg3
+	.globl sdcc_vreg4
 	.globl ___SDCC_mc6800_ret0
 	.globl ___SDCC_mc6800_ret1
 	.globl ___SDCC_mc6800_ret2
@@ -43,96 +42,96 @@
 ___mullong:
 	tsx
 	ldaa 2,x
-	staa *REGTEMP4
+	staa *sdcc_vreg2
 	ldaa 3,x
-	staa *(REGTEMP4+1)
+	staa *(sdcc_vreg2+1)
 	ldaa 4,x
-	staa *REGTEMP5
+	staa *sdcc_vreg3
 	ldaa 5,x
-	staa *(REGTEMP5+1)
+	staa *(sdcc_vreg3+1)
 	ldaa 6,x
-	staa *REGTEMP3
+	staa *sdcc_vreg1
 	ldaa 7,x
-	staa *(REGTEMP3+1)
+	staa *(sdcc_vreg1+1)
 	ldx 8,x
-	stx *REGTEMP6
+	stx *sdcc_vreg4
         ldx #0
-        stx *REGTEMP2
+        stx *sdcc_vreg0
 ;
         clrb
         clra
 ;
 	ldx #8
 ;
-        lsr  *REGTEMP4+3
+        lsr  *sdcc_vreg2+3
 00001$:
         bcc  00002$
-        addb *REGTEMP6+1
-        adca *REGTEMP6
+        addb *sdcc_vreg4+1
+        adca *sdcc_vreg4
         psha
-        ldaa *REGTEMP3+1
-        adca *REGTEMP2+1
-        staa *REGTEMP2+1
-        ldaa *REGTEMP3
-        adca *REGTEMP2
-        staa *REGTEMP2
+        ldaa *sdcc_vreg1+1
+        adca *sdcc_vreg0+1
+        staa *sdcc_vreg0+1
+        ldaa *sdcc_vreg1
+        adca *sdcc_vreg0
+        staa *sdcc_vreg0
         pula
-00002$: ror REGTEMP2
-        ror *REGTEMP2+1
+00002$: ror sdcc_vreg0
+        ror *sdcc_vreg0+1
         rora
         rorb
-        ror *REGTEMP4+3
+        ror *sdcc_vreg2+3
 	dex
 	bne 00001$
 ;
 	ldx #8
-	lsr *REGTEMP4+2
+	lsr *sdcc_vreg2+2
 00003$:
         bcc  00004$
-        addb *REGTEMP6+1
-        adca *REGTEMP6
+        addb *sdcc_vreg4+1
+        adca *sdcc_vreg4
         psha
-        ldaa *REGTEMP3+1
-        adca *REGTEMP2+1
-        staa *REGTEMP2+1
+        ldaa *sdcc_vreg1+1
+        adca *sdcc_vreg0+1
+        staa *sdcc_vreg0+1
         pula
-00004$: ror REGTEMP2+1
+00004$: ror sdcc_vreg0+1
         rora
         rorb
-        ror *REGTEMP4+2
+        ror *sdcc_vreg2+2
 	dex
 	bne 00003$
 ;
 	ldx #8
-	lsr *REGTEMP4+1
+	lsr *sdcc_vreg2+1
 00005$:
         bcc  00006$
-        addb *REGTEMP6+1
-        adca *REGTEMP6
+        addb *sdcc_vreg4+1
+        adca *sdcc_vreg4
 00006$: rora
         rorb
-        ror *REGTEMP4+1
+        ror *sdcc_vreg2+1
 	dex
 	bne 00005$
 ;
 	ldx #8
-	ldaa *REGTEMP4
+	ldaa *sdcc_vreg2
 	lsra
 00007$:
         bcc  00008$
-        addb *REGTEMP6+1
+        addb *sdcc_vreg4+1
 00008$: rorb
         rora
 	dex
 	bne 00007$
 ;
-	staa *REGTEMP4
-	ldaa *(REGTEMP4+3)
+	staa *sdcc_vreg2
+	ldaa *(sdcc_vreg2+3)
 	staa *___SDCC_mc6800_ret0
-	ldaa *(REGTEMP4+2)
+	ldaa *(sdcc_vreg2+2)
 	staa *___SDCC_mc6800_ret1
-	ldaa *(REGTEMP4+1)
+	ldaa *(sdcc_vreg2+1)
 	staa *___SDCC_mc6800_ret2
-	ldaa *(REGTEMP4+0)
+	ldaa *(sdcc_vreg2+0)
 	staa *___SDCC_mc6800_ret3
 	rts

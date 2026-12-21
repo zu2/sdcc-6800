@@ -27,9 +27,8 @@
 
 	.module _mc6800_memchr
 	.globl _memchr
-	.globl REGTEMP2
-	.globl REGTEMP4
-	.globl REGTEMP5
+	.globl sdcc_vreg0
+	.globl sdcc_vreg2
 	.globl _memchr_PARM_2
 	.globl _memchr_PARM_3
 	.area XSEG
@@ -39,31 +38,31 @@ _memchr_PARM_3:
 	.ds 2
 	.area CSEG (CODE)
 _memchr:
-	staa *REGTEMP2
-	stab *(REGTEMP2+1)
+	staa *sdcc_vreg0
+	stab *(sdcc_vreg0+1)
 	ldaa (_memchr_PARM_2+1)
 	ldx _memchr_PARM_3
 	beq memchr_zero
-	stx *REGTEMP4
-	ldab *(REGTEMP4+1)
+	stx *sdcc_vreg2
+	ldab *(sdcc_vreg2+1)
 	beq memchr_count_ready
-	inc REGTEMP4
+	inc sdcc_vreg2
 memchr_count_ready:
-	ldx *REGTEMP2
+	ldx *sdcc_vreg0
 memchr_loop:
 	cmpa 0,x
 	beq memchr_found
 	inx
 	decb
 	bne memchr_loop
-	dec REGTEMP4
+	dec sdcc_vreg2
 	bne memchr_loop
 memchr_zero:
 	clra
 	clrb
 	rts
 memchr_found:
-	stx *REGTEMP2
-	ldaa *REGTEMP2
-	ldab *(REGTEMP2+1)
+	stx *sdcc_vreg0
+	ldaa *sdcc_vreg0
+	ldab *(sdcc_vreg0+1)
 	rts

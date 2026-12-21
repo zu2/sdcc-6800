@@ -28,8 +28,8 @@
 	.module _mulint2long
 	.globl ___mulsint2slong
 	.globl ___muluint2ulong
-	.globl REGTEMP2
-	.globl REGTEMP3
+	.globl sdcc_vreg0
+	.globl sdcc_vreg1
 	.globl ___SDCC_mc6800_ret0
 	.globl ___SDCC_mc6800_ret1
 	.globl ___SDCC_mc6800_ret2
@@ -53,7 +53,7 @@ ___mulsint2slong:
 	.ifdef MUL_STACK_AUTO
 	tsx
 	.endif
-	tst *REGTEMP2
+	tst *sdcc_vreg0
 	bpl 00001$
 	.ifdef MUL_STACK_AUTO
 	subb 3,x
@@ -69,8 +69,8 @@ ___mulsint2slong:
 	tst ___mulsint2slong_PARM_2
 	.endif
 	bpl mul16_return
-	subb *(REGTEMP2+1)
-	sbca *REGTEMP2
+	subb *(sdcc_vreg0+1)
+	sbca *sdcc_vreg0
 	bra mul16_return
 
 ___muluint2ulong:
@@ -79,17 +79,17 @@ ___muluint2ulong:
 mul16_return:
 	staa *___SDCC_mc6800_ret3
 	stab *___SDCC_mc6800_ret2
-	ldaa *(REGTEMP3+1)
+	ldaa *(sdcc_vreg1+1)
 	staa *___SDCC_mc6800_ret0
-	ldaa *REGTEMP3
+	ldaa *sdcc_vreg1
 	staa *___SDCC_mc6800_ret1
 	rts
 
-; A:B and REGTEMP3 form the high and low words of the unsigned product.
+; A:B and sdcc_vreg1 form the high and low words of the unsigned product.
 ; Rotate one multiplier byte at a time, as in chibicc-6800-v1.
 mul16:
-	staa *REGTEMP2
-	stab *(REGTEMP2+1)
+	staa *sdcc_vreg0
+	stab *(sdcc_vreg0+1)
 	.ifdef MUL_STACK_AUTO
 	; Skip the caller return address and the return address from BSR.
 	tsx
@@ -97,31 +97,31 @@ mul16:
 	.else
 	ldx ___muluint2ulong_PARM_2
 	.endif
-	stx *REGTEMP3
+	stx *sdcc_vreg1
 	ldx #8
 	clra
 	clrb
 00001$:
-	ror REGTEMP3+1
+	ror sdcc_vreg1+1
 	bcc 00002$
-	addb *(REGTEMP2+1)
-	adca *REGTEMP2
+	addb *(sdcc_vreg0+1)
+	adca *sdcc_vreg0
 00002$:
 	rora
 	rorb
 	dex
 	bne 00001$
-	ror REGTEMP3+1
+	ror sdcc_vreg1+1
 	ldx #8
 00003$:
-	ror REGTEMP3
+	ror sdcc_vreg1
 	bcc 00004$
-	addb *(REGTEMP2+1)
-	adca *REGTEMP2
+	addb *(sdcc_vreg0+1)
+	adca *sdcc_vreg0
 00004$:
 	rora
 	rorb
 	dex
 	bne 00003$
-	ror REGTEMP3
+	ror sdcc_vreg1
 	rts
