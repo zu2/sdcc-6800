@@ -88,7 +88,7 @@ struct xbases
 {
   int count;
   int base[3];
-  const char *regtemp[3];
+  const char *temp[3];
   asmop *xptr;
   const char *xptrtmp;
 };

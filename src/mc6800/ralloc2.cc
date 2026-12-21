@@ -39,7 +39,7 @@ static int fixed_stack_size;
 
 static short place(reg_t r, int size)
 {
-  static const short places[] = {A_IDX, B_IDX, X_IDX, TEMP0L_IDX, TEMP1_IDX, TEMPX_IDX, TEMPY_IDX, TEMP0H_IDX, TEMPZ_IDX};
+  static const short places[] = {A_IDX, B_IDX, X_IDX, IREG0L_IDX, IREG1_IDX, IREG2_IDX, IREG3_IDX, IREG0H_IDX, IREG4_IDX};
   return places[r] == B_IDX && size == 2 ? D_IDX : places[r];
 }
 
@@ -268,9 +268,9 @@ static bool assignment_hopeless(const assignment &a, unsigned short int i, const
 
   if (I[lastvar].survives_call && idx != A_IDX && idx != B_IDX && idx != D_IDX)
     return (true);
-  if (idx == TEMP1_IDX && I[lastvar].pointer)
+  if (idx == IREG1_IDX && I[lastvar].pointer)
     return (true);
-  if ((idx == TEMPX_IDX || idx == TEMPY_IDX) && !I[lastvar].pointer)
+  if ((idx == IREG2_IDX || idx == IREG3_IDX) && !I[lastvar].pointer)
     return (true);
 
   const int bytes = place_bytes(r, I[lastvar].size);

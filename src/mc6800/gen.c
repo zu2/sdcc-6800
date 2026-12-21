@@ -67,9 +67,9 @@ static asmop *mc6800_aop_pass[2];
 
 static const char *tempname[NUM_TEMP_REGS] =
   {
-    "REGTEMP2", "REGTEMP3",
-    "REGTEMP4", "REGTEMP5",
-    "REGTEMP6", "REGTEMP7"
+    "TEMP0", "TEMP1",
+    "TEMP2", "TEMP3",
+    "TEMP4", "TEMP5"
   };
 
 static const char *
@@ -1369,16 +1369,16 @@ mc6800_setupXBases (struct xbases *xbases, asmop *left, asmop *right, asmop *res
           break;
       if (j < xbases->count)
         continue;
-      xbases->regtemp[xbases->count] = allocTemp ();
+      xbases->temp[xbases->count] = allocTemp ();
       if (mc6800_reg_x->aop == &tsxaop
           && first - mc6800_reg_x->xStackBase >= 0
           && last - mc6800_reg_x->xStackBase <= 255)
         {
-          mc6800_emitOp ("stx", MODE_DIR, "*%s", xbases->regtemp[xbases->count]);
+          mc6800_emitOp ("stx", MODE_DIR, "*%s", xbases->temp[xbases->count]);
           xbases->base[xbases->count] = mc6800_reg_x->xStackBase;
         }
       else
-        xbases->base[xbases->count] = setupTmpForAop (aop, xbases->regtemp[xbases->count]);
+        xbases->base[xbases->count] = setupTmpForAop (aop, xbases->temp[xbases->count]);
       xbases->count++;
     }
 }
@@ -1389,7 +1389,7 @@ mc6800_freeXBases (struct xbases *xbases)
   int i;
 
   for (i = xbases->count - 1; i >= 0; i--)
-    freeTemp (xbases->regtemp[i]);
+    freeTemp (xbases->temp[i]);
   if (xbases->xptrtmp)
     freeTemp (xbases->xptrtmp);
 }
@@ -1433,7 +1433,7 @@ mc6800_switchXToAop (struct xbases *xbases, asmop *aop)
             UNIMPLEMENTED;
             return;
           }
-        mc6800_emitOp ("ldx", MODE_DIR, "*%s", xbases->regtemp[i]);
+        mc6800_emitOp ("ldx", MODE_DIR, "*%s", xbases->temp[i]);
         mc6800_reg_x->aop = &tsxaop;
         mc6800_reg_x->xStackBase = xbases->base[i];
         return;
@@ -1795,7 +1795,7 @@ mc6800_aopOp (operand *op, iCode * ic, bool result)
 
   /* must be in a register */
   wassert (sym->nRegs);
-  if (sym->regs[0]->rIdx >= TEMP0L_IDX && sym->regs[0]->rIdx <= TEMPZH_IDX)
+  if (sym->regs[0]->rIdx >= IREG0L_IDX && sym->regs[0]->rIdx <= IREG4H_IDX)
     {
       sym->aop = op->aop = aop = newAsmop (AOP_DIR);
       aop->aopu.aop_dir = sym->regs[sym->nRegs - 1]->name;
@@ -2937,13 +2937,13 @@ genEndFunction (iCode * ic)
     mc6800_emitOp ("rts", MODE_INH, "");
 }
 
-/* Pass the source in REGTEMP2, destination in X and byte count in D. */
+/* Pass the source in TEMP0, destination in X and byte count in D. */
 static void
 genStructReturn (iCode *ic, unsigned int size)
 {
   operand *left = IC_LEFT (ic);
   asmop *source = AOP (left);
-  wassertl (_G.tempOfs == 0, "structure copy needs free REGTEMP slots");
+  wassertl (_G.tempOfs == 0, "structure copy needs free TEMP slots");
   asmop *srcptr = allocTempAop (2);
 
   if (source->type == AOP_SOF)
@@ -2971,7 +2971,7 @@ genStructReturn (iCode *ic, unsigned int size)
   mc6800_freeAsmop (NULL, retaddr);
   loadRegFromConst (mc6800_reg_d, size);
 
-  wassertl (_G.tempOfs == 1, "structure copy overlaps live REGTEMP slots");
+  wassertl (_G.tempOfs == 1, "structure copy overlaps live TEMP slots");
   mc6800_emitOp ("jsr", MODE_EXT, "___mc6800_copy_struct");
   freeTempAop (srcptr);
   mc6800_reg_x->aop = NULL;
