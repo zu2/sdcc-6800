@@ -637,6 +637,52 @@ splitPointerStore (iCode *ic, eBBlock *ebp)
   addiCodeToeBBlock (ebp, load, ic);
 }
 
+// !(x < y) -> x >= y, !(x > y) -> x <= y
+static void
+packCmpNot (iCode *ic, eBBlock *ebp)
+{
+  iCode *notic = ic->next;
+
+  if (!notic || notic->op != '!')
+    return;
+
+  sym_link *left = operandType (IC_LEFT (ic));
+  sym_link *right = operandType (IC_RIGHT (ic));
+
+  if (!(IS_INTEGRAL (left) && IS_INTEGRAL (right)) &&
+      !(IS_PTR (left) && IS_PTR (right)))
+    return;
+
+  operand *tmp = IC_RESULT (ic);
+  operand *result = IC_RESULT (notic);
+
+  if (!IS_ITEMP (tmp) || !IS_ITEMP (IC_LEFT (notic)) || tmp->key != IC_LEFT (notic)->key ||
+      !IS_ITEMP (result) || operandSize (tmp) != 1 || operandSize (result) != 1 ||
+      IS_OP_VOLATILE (tmp) || IS_OP_VOLATILE (result) || IS_BITFIELD (operandType (result)))
+    return;
+
+  if (bitVectnBitsOn (OP_DEFS (tmp)) != 1 || !bitVectBitValue (OP_DEFS (tmp), ic->key) ||
+      bitVectnBitsOn (OP_USES (tmp)) != 1 || !bitVectBitValue (OP_USES (tmp), notic->key))
+    return;
+
+  if (ic->op == '<')
+    ic->op = GE_OP;
+  else
+    ic->op = LE_OP;
+
+  bitVectUnSetBit (OP_DEFS (tmp), ic->key);
+  bitVectUnSetBit (OP_USES (tmp), notic->key);
+
+  IC_RESULT (ic) = result;
+  bitVectUnSetBit (OP_DEFS (result), notic->key);
+  OP_DEFS (result) = bitVectSetBit (OP_DEFS (result), ic->key);
+  if (OP_SYMBOL (result)->liveFrom > ic->seq)
+    OP_SYMBOL (result)->liveFrom = ic->seq;
+
+  remiCodeFromeBBlock (ebp, notic);
+  hTabDeleteItem (&iCodehTab, notic->key, notic, DELETE_ITEM, NULL);
+}
+
 /*-----------------------------------------------------------------*/
 /* packRegisters - does some transformations to reduce register    */
 /*                   pressure                                      */
@@ -651,6 +697,10 @@ packRegisters (eBBlock ** ebpp, int count)
   for (blockno=0; blockno<count; blockno++)
     {
       eBBlock *ebp = ebpp[blockno];
+
+      for (ic = ebp->sch; ic; ic = ic->next)
+        if (ic->op == '<' || ic->op == '>')
+          packCmpNot (ic, ebp);
 
       do
         {
