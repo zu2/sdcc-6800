@@ -111,6 +111,7 @@ void mc6800_accopWithAop (const char *op, reg_info *acc, asmop *aop, int loffset
 bool mc6800_aopIsLitVal (const asmop *aop, int offset, int size, unsigned long long int val);
 void mc6800_aopOp (operand *op, iCode * ic, bool result);
 reg_info *mc6800_chooseAcc (const iCode *ic, unsigned candidates);
+reg_info *mc6800_chooseResultAcc (const iCode *ic);
 void mc6800_emitBranch (char *branchop, symbol * tlbl);
 void mc6800_emitOp (const char *inst, int mode, const char *fmt, ...);
 void mc6800_emitOpWithAcc (const char *inst, reg_info *acc, int mode, const char *fmt, ...);

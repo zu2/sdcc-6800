@@ -177,7 +177,6 @@ static void
 genCmpSTL (iCode *ic, asmop *left, asmop *right, int opcode, symbol *target)
 {
   asmop *result = AOP (IC_RESULT (ic));
-  reg_info *acc = mc6800_reg_b;
   int pushedaccs;
 
   // Two stack addresses have the same base.
@@ -209,8 +208,7 @@ genCmpSTL (iCode *ic, asmop *left, asmop *right, int opcode, symbol *target)
         }
       else
         {
-          if (!IS_AOP_B (result))
-            acc = mc6800_chooseAcc (ic, MC6800MASK_D);
+          reg_info *acc = mc6800_chooseResultAcc (ic);
           pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
           mc6800_loadRegFromConst (acc, cond);
           mc6800_setupXForAop (result);
@@ -278,6 +276,7 @@ genCmpSTL (iCode *ic, asmop *left, asmop *right, int opcode, symbol *target)
     }
   else
     {
+      reg_info *acc = mc6800_chooseResultAcc (ic);
       genCmpValue (opcode, false, acc);
       mc6800_setupXForAop (result);
       mc6800_storeRegToAop (acc, result, 0);
@@ -301,15 +300,10 @@ genCmpAcc (iCode *ic, asmop *left, asmop *right, int opcode, int sign, symbol *t
       opcode = exchangedCmp (opcode);
     }
   reg_info *reg = left->aopu.aop_reg[0];
-  reg_info *acc = reg;
+  reg_info *acc = NULL;
   if (!target)
     {
-      if (IS_AOP_B (result))
-        acc = mc6800_reg_b;
-      else if (IS_AOP_A (result))
-        acc = mc6800_reg_a;
-      else
-        acc = mc6800_chooseAcc (ic, MC6800MASK_D);
+      acc = mc6800_chooseResultAcc (ic);
       pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
     }
 
@@ -345,7 +339,7 @@ genCmpD (iCode *ic, asmop *left, asmop *right, int opcode, int sign, symbol *tar
 {
   asmop *result = AOP (IC_RESULT (ic));
   bool dryRun = mc6800_regallocDryRun ();
-  reg_info *acc = mc6800_reg_b;
+  reg_info *acc = NULL;
   int pushedaccs = 0;
 
   // Put D on the left.
@@ -356,8 +350,7 @@ genCmpD (iCode *ic, asmop *left, asmop *right, int opcode, int sign, symbol *tar
     }
   if (!target)
     {
-      if (IS_AOP_A (result))
-        acc = mc6800_reg_a;
+      acc = mc6800_chooseResultAcc (ic);
       pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
     }
 
@@ -497,9 +490,7 @@ genCmpX (iCode *ic, asmop *left, asmop *right, int opcode, int sign, symbol *tar
     genCmpJump (opcode, sign, target);
   else
     {
-      reg_info *acc = mc6800_chooseAcc (ic, MC6800MASK_D);
-      if (IS_AOP_B (result))
-        acc = mc6800_reg_b;
+      reg_info *acc = mc6800_chooseResultAcc (ic);
       int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
       genCmpValue (opcode, sign, acc);
       mc6800_setupXForAop (result);
@@ -601,8 +592,8 @@ mc6800_genCmp (iCode *ic, iCode *ifx)
 
   reg_info *reg = mc6800_chooseAcc (ic, MC6800MASK_D);
   reg_info *acc = reg;
-  if (!target && IS_AOP_B (result))
-    acc = mc6800_reg_b;
+  if (!target)
+    acc = mc6800_chooseResultAcc (ic);
   int pushedaccs = mc6800_pushLiveAccs (ic, reg->mask | acc->mask);
   mc6800_setupXBases (&xbases, left, right, result);
 

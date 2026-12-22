@@ -421,6 +421,24 @@ mc6800_chooseAcc (const iCode *ic, unsigned candidates)
   return mc6800_reg_b;
 }
 
+reg_info *
+mc6800_chooseResultAcc (const iCode *ic)
+{
+  const asmop *result = AOP (IC_RESULT (ic));
+
+  if (IS_AOP_A (result))
+    return mc6800_reg_a;
+  if (IS_AOP_B (result))
+    return mc6800_reg_b;
+
+  if (mc6800_regDead (B_IDX, ic))
+    return mc6800_reg_b;
+  if (mc6800_regDead (A_IDX, ic))
+    return mc6800_reg_a;
+
+  return mc6800_reg_b;
+}
+
 int
 mc6800_pushLiveAccs (const iCode *ic, int mask)
 {
