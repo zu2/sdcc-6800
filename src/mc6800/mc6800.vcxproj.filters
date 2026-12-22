@@ -15,9 +15,18 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="gen.c">
+     <Filter>Source Files</Filter>
+     </ClCompile>
+     <ClCompile Include="gen-cmp.c">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="main.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="gen-and-or-xor.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="peep.c">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="ralloc.c">

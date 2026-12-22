@@ -93,6 +93,18 @@ struct xbases
   const char *xptrtmp;
 };
 
+extern bool mc6800_far_frame;
+int mc6800_stackOffset (void);
+asmop *mc6800_allocTempAop (int size);
+void mc6800_freeTempAop (asmop *aop);
+float mc6800_codeCost (unsigned int bytes, float cycles, const iCode *ic);
+void mc6800_emitOpw_o (const char *inst, asmop *aop, int loffset);
+void mc6800_loadRegFromConst (reg_info * reg, int c);
+void mc6800_accopwWithAop (const char *opb, const char *opa, asmop *aop);
+void mc6800_loadXFromStl (const iCode *ic, asmop *aop);
+void mc6800_genCmp (iCode * ic, iCode * ifx);
+void mc6800_genCmpEQorNE (iCode * ic, iCode * ifx);
+
 bool mc6800_regallocDryRun (void);
 void mc6800_unimplemented (const char *file, int line);
 void mc6800_accopWithAop (const char *op, reg_info *acc, asmop *aop, int loffset);
