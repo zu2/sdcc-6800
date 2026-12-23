@@ -101,6 +101,7 @@ float mc6800_codeCost (unsigned int bytes, float cycles, const iCode *ic);
 void mc6800_emitOpw_o (const char *inst, asmop *aop, int loffset);
 void mc6800_loadRegFromConst (reg_info * reg, int c);
 void mc6800_accopwWithAop (const char *opb, const char *opa, asmop *aop);
+asmop *mc6800_stlToTemp (const iCode *ic, asmop *stl);
 void mc6800_loadXFromStl (const iCode *ic, asmop *aop);
 void mc6800_genCmp (iCode * ic, iCode * ifx);
 void mc6800_genCmpEQorNE (iCode * ic, iCode * ifx);

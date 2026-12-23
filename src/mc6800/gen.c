@@ -2572,6 +2572,31 @@ rUmaskForOp (const operand *op)
   return mask;
 }
 
+// Materialize a stack address without clobbering the inputs.
+asmop *
+mc6800_stlToTemp (const iCode *ic, asmop *stl)
+{
+  wassert (stl->type == AOP_STL && stl->size == 2);
+
+  unsigned keep = rUmaskForOp (IC_LEFT (ic)) | rUmaskForOp (IC_RIGHT (ic));
+  if (POINTER_SET (ic))
+    keep |= rUmaskForOp (IC_RESULT (ic));
+
+  bool a_free = mc6800_regDead (A_IDX, ic) && !(keep & MC6800MASK_A);
+  bool b_free = mc6800_regDead (B_IDX, ic) && !(keep & MC6800MASK_B);
+  reg_info *acc = mc6800_reg_a;
+  asmop *tmp = mc6800_allocTempAop (2);
+
+  if (!a_free && b_free)
+    acc = mc6800_reg_b;
+  if (!a_free && !b_free)
+    pushReg (acc);
+  makeAopFromStl (tmp, stl, acc);
+  if (!a_free && !b_free)
+    pullReg (acc);
+  return tmp;
+}
+
 /*-----------------------------------------------------------------*/
 /* pushbigreturn - emit code to push hidden pointer for struct return */
 /*-----------------------------------------------------------------*/
