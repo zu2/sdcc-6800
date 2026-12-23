@@ -933,6 +933,30 @@ genCmpCommon (iCode *ic, asmop *left, asmop *right, int opcode, int sign, symbol
   mc6800_freeXBases (&xbases);
 }
 
+static bool
+genCmpShortcut (iCode *ic, iCode *ifx)
+{
+  asmop *left = AOP (IC_LEFT (ic));
+  asmop *right = AOP (IC_RIGHT (ic));
+
+  // Compare the low bytes as unsigned if both high bytes are zero.
+  if (IS_AOP_D (left) && right->type == AOP_LIT &&
+      mc6800_aopIsLitVal (left, 1, 1, 0) &&
+      mc6800_aopIsLitVal (right, 1, 1, 0))
+    {
+      if (!ifx)
+        genCmpAccValue (ic, mc6800_reg_b, right, 0, ic->op, false);
+      else if (IC_TRUE (ifx))
+        genCmpAccJump (mc6800_reg_b, right, 0, ic->op, false, IC_TRUE (ifx));
+      else
+        genCmpAccJump (mc6800_reg_b, right, 0, negatedCmp (ic->op), false, IC_FALSE (ifx));
+
+      return true;
+    }
+
+  return false;
+}
+
 // Relational operators.
 void
 mc6800_genCmp (iCode *ic, iCode *ifx)
@@ -955,6 +979,9 @@ mc6800_genCmp (iCode *ic, iCode *ifx)
   wassert (left->type != AOP_XPTR && right->type != AOP_XPTR);
   if (IS_AOP_D (left) || IS_AOP_D (right))
     wassert (mc6800_regDead (A_IDX, ic) == mc6800_regDead (B_IDX, ic));
+
+  if (genCmpShortcut (ic, ifx))
+    goto releaseAsmop;
 
   if (IS_SPEC (operandType (IC_LEFT (ic))) && IS_SPEC (operandType (IC_RIGHT (ic))))
     sign = !(SPEC_USIGN (getSpec (operandType (IC_LEFT (ic)))) | SPEC_USIGN (getSpec (operandType (IC_RIGHT (ic)))));
