@@ -4342,9 +4342,9 @@ cheapMove (asmop *to, int to_offset, asmop *from, int from_offset, bool a_dead)
       spillPair (PAIR_HL);
       cheapMove (to, to_offset, ASMOP_HL, from_offset, a_dead);
       if (aopInReg (to, to_offset, L_IDX))
-        poppairwithsavedreg (PAIR_HL, H_IDX, A_IDX);
-      else if (aopInReg (to, to_offset, H_IDX))
         poppairwithsavedreg (PAIR_HL, L_IDX, A_IDX);
+      else if (aopInReg (to, to_offset, H_IDX))
+        poppairwithsavedreg (PAIR_HL, H_IDX, A_IDX);
       else
         _pop (PAIR_HL);
 
@@ -11349,7 +11349,8 @@ genEor (const iCode *ic, iCode *ifx, asmop *result_aop, asmop *left_aop, asmop *
             emit3_o (A_XOR, ASMOP_A, 0, left_aop, offset);
           else
             {
-              cheapMove (ASMOP_A, 0, left_aop, offset, true);
+              bool hl_dead = isRegDead (HL_IDX, ic) && left_aop->regs[L_IDX] <= offset && left_aop->regs[H_IDX] <= offset;
+              genMove_o (ASMOP_A, 0, left_aop, offset, 1, true, hl_dead, false, false, true);
               emit3_o (A_XOR, ASMOP_A, 0, right_aop, offset);
             }
           if (ifx)              /* emit jmp only, if it is actually used * */
@@ -11417,9 +11418,10 @@ genEor (const iCode *ic, iCode *ifx, asmop *result_aop, asmop *left_aop, asmop *
                   pushed_a = false;
               }
             genMove_o (result_aop, i, left_aop, i, end - i, a_free, hl_free, !isPairInUse (PAIR_DE, ic), true, true);
-            if (result_aop->type == AOP_REG &&
-              (left_aop->regs[result_aop->aopu.aop_reg[i]->rIdx] >= end || right_aop->regs[result_aop->aopu.aop_reg[i]->rIdx] >= end))
-              UNIMPLEMENTED;
+            if (result_aop->type == AOP_REG)
+              for (int j = i; j < end; ++j)
+                if (left_aop->regs[result_aop->aopu.aop_reg[j]->rIdx] >= end || right_aop->regs[result_aop->aopu.aop_reg[j]->rIdx] >= end)
+                  UNIMPLEMENTED;
             if (result_aop->regs[A_IDX] >= i && result_aop->regs[A_IDX] < end)
               a_free = false;
             i = end;
@@ -13861,7 +13863,8 @@ genAnd (const iCode *ic, iCode *ifx)
               if (!isRegDead (A_IDX, ic) || left->aop->regs[A_IDX] > offset || right->aop->regs[A_IDX] > offset)
                 UNIMPLEMENTED;
 
-              cheapMove (ASMOP_A, 0, left->aop, offset, true);
+              bool hl_dead = isRegDead (HL_IDX, ic) && left->aop->regs[L_IDX] <= offset && left->aop->regs[H_IDX] <= offset;
+              genMove_o (ASMOP_A, 0, left->aop, offset, 1, true, hl_dead, false, false, true);
               if (isLiteralBit (bytelit) == 0 || isLiteralBit (bytelit) == 7)
                 {
                   emit3 (isLiteralBit (bytelit) == 0 ? A_RRCA : A_RLCA, 0 , 0);
@@ -14256,7 +14259,8 @@ genOr (const iCode * ic, iCode * ifx)
 
           int bytelit = (lit >> (offset * 8)) & 0x0FFull;
 
-          cheapMove (ASMOP_A, 0, left->aop, offset, true);
+          bool hl_dead = isRegDead (HL_IDX, ic) && left->aop->regs[L_IDX] <= offset && left->aop->regs[H_IDX] <= offset;
+          genMove_o (ASMOP_A, 0, left->aop, offset, 1, true, hl_dead, false, false, true);
 
           if (bytelit != 0)
             emit3_o (A_OR, ASMOP_A, 0, right->aop, offset);

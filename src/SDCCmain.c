@@ -1978,7 +1978,7 @@ linkEdit (char **envp)
                 }
               else
                 {
-                  WRITE_SEG_LOC ("_DATA", options.xdata_loc);
+                  WRITE_SEG_LOC ("__DATA", options.xdata_loc);
                 }
             }
 
