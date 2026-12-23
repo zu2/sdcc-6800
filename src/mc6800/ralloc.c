@@ -683,6 +683,40 @@ packCmpNot (iCode *ic, eBBlock *ebp)
   hTabDeleteItem (&iCodehTab, notic->key, notic, DELETE_ITEM, NULL);
 }
 
+// (char)(x < y) -> x < y
+static void
+packCmpCast (iCode *ic, eBBlock *ebp)
+{
+  iCode *cast = ic->next;
+
+  if (!cast || cast->op != CAST)
+    return;
+
+  operand *tmp = IC_RESULT (ic);
+  operand *result = IC_RESULT (cast);
+
+  if (!IS_ITEMP (tmp) || !IS_ITEMP (IC_RIGHT (cast)) || tmp->key != IC_RIGHT (cast)->key ||
+      !IS_ITEMP (result) || operandSize (tmp) != 1 || !IS_CHAR (operandType (result)) ||
+      IS_OP_VOLATILE (tmp) || IS_OP_VOLATILE (result))
+    return;
+
+  if (bitVectnBitsOn (OP_DEFS (tmp)) != 1 || !bitVectBitValue (OP_DEFS (tmp), ic->key) ||
+      bitVectnBitsOn (OP_USES (tmp)) != 1 || !bitVectBitValue (OP_USES (tmp), cast->key))
+    return;
+
+  bitVectUnSetBit (OP_DEFS (tmp), ic->key);
+  bitVectUnSetBit (OP_USES (tmp), cast->key);
+
+  IC_RESULT (ic) = result;
+  bitVectUnSetBit (OP_DEFS (result), cast->key);
+  OP_DEFS (result) = bitVectSetBit (OP_DEFS (result), ic->key);
+  if (OP_SYMBOL (result)->liveFrom > ic->seq)
+    OP_SYMBOL (result)->liveFrom = ic->seq;
+
+  remiCodeFromeBBlock (ebp, cast);
+  hTabDeleteItem (&iCodehTab, cast->key, cast, DELETE_ITEM, NULL);
+}
+
 /*-----------------------------------------------------------------*/
 /* packRegisters - does some transformations to reduce register    */
 /*                   pressure                                      */
@@ -699,8 +733,13 @@ packRegisters (eBBlock ** ebpp, int count)
       eBBlock *ebp = ebpp[blockno];
 
       for (ic = ebp->sch; ic; ic = ic->next)
-        if (ic->op == '<' || ic->op == '>')
-          packCmpNot (ic, ebp);
+        {
+          if (ic->op == '<' || ic->op == '>')
+            packCmpNot (ic, ebp);
+
+          if (IS_CONDITIONAL (ic))
+            packCmpCast (ic, ebp);
+        }
 
       do
         {
