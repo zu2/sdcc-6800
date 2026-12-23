@@ -1235,7 +1235,9 @@ genCmpEQorNE_Jump (iCode *ic, iCode *ifx, asmop *left, asmop *right)
     {
       mc6800_switchXToAop (&xbases, left);
       mc6800_loadRegFromAop (acc, left, offset);
-      if (!mc6800_aopIsLitVal (right, offset, 1, 0))
+      // End each comparison with the same X base.
+      if ((left->size > 1 && left->type == AOP_SOF && right->type == AOP_SOF)
+          || !mc6800_aopIsLitVal (right, offset, 1, 0))
         {
           mc6800_switchXToAop (&xbases, right);
           mc6800_accopWithAop ("cmp", acc, right, offset);
@@ -1245,10 +1247,6 @@ genCmpEQorNE_Jump (iCode *ic, iCode *ifx, asmop *left, asmop *right)
     }
   if (!dryRun && left->size > 1)
     mc6800_emitLabel (done);
-
-  // Skipping a zero byte can leave X at either stack base.
-  if (left->size > 1 && left->type == AOP_SOF && right->type == AOP_SOF)
-    mc6800_reg_x->aop = NULL;
 
   // PUL preserves Z.
   mc6800_pullAccs (pushedaccs);
@@ -1532,7 +1530,9 @@ genCmpEQorNE_Value (iCode *ic, asmop *left, asmop *right)
     {
       mc6800_switchXToAop (&xbases, left);
       mc6800_loadRegFromAop (acc, left, offset);
-      if (!mc6800_aopIsLitVal (right, offset, 1, 0))
+      // End each comparison with the same X base.
+      if ((left->size > 1 && left->type == AOP_SOF && right->type == AOP_SOF)
+          || !mc6800_aopIsLitVal (right, offset, 1, 0))
         {
           mc6800_switchXToAop (&xbases, right);
           mc6800_accopWithAop ("sub", acc, right, offset);
@@ -1542,10 +1542,6 @@ genCmpEQorNE_Value (iCode *ic, asmop *left, asmop *right)
     }
   if (!dryRun && left->size > 1)
     mc6800_emitLabel (done);
-
-  // Skipping a zero byte can leave X at either stack base.
-  if (left->size > 1 && left->type == AOP_SOF && right->type == AOP_SOF)
-    mc6800_reg_x->aop = NULL;
 
   // C = (difference != 0)
   mc6800_emitOpWithAcc ("neg", acc, MODE_INH, "");
