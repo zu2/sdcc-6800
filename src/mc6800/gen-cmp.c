@@ -642,114 +642,37 @@ genCmpDValue (iCode *ic, asmop *right, int opcode, int sign)
 {
   bool dryRun = mc6800_regallocDryRun ();
   symbol *if_true = NULL;
-  symbol *if_false = NULL;
   symbol *end = NULL;
-  symbol *done = NULL;
   asmop *result = AOP (IC_RESULT (ic));
-  reg_info *acc = mc6800_chooseResultAcc (ic);
-  int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
 
   if (!dryRun)
     {
       if_true = newiTempLabel (NULL);
-      if_false = newiTempLabel (NULL);
       end = newiTempLabel (NULL);
-      done = newiTempLabel (NULL);
     }
 
-  mc6800_setupXForAop (right);
-
-  // D is dead. Unsigned comparison.
-  if (mc6800_regDead (D_IDX, ic) && !sign)
+  // x < y, x >= y
+  if (opcode == '<' || opcode == GE_OP)
     {
-      // Subtract one more for > and <= to avoid testing Z.
-      switch (opcode)
-        {
-        case '<':
-          mc6800_accopwWithAop ("sub", "sbc", right);
-          mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
-          mc6800_emitOpWithAcc ("rol", acc, MODE_INH, "");
-          break;
-        case '>':
-          mc6800_emitOp ("sec", MODE_INH, "");
-          mc6800_accopwWithAop ("sbc", "sbc", right);
-          mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x01");
-          mc6800_emitOpWithAcc ("sbc", acc, MODE_IMM, "#0x00");
-          break;
-        case LE_OP:
-          mc6800_emitOp ("sec", MODE_INH, "");
-          mc6800_accopwWithAop ("sbc", "sbc", right);
-          mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
-          mc6800_emitOpWithAcc ("rol", acc, MODE_INH, "");
-          break;
-        case GE_OP:
-          mc6800_accopwWithAop ("sub", "sbc", right);
-          mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x01");
-          mc6800_emitOpWithAcc ("sbc", acc, MODE_IMM, "#0x00");
-          break;
-        default:
-          wassert (0);
-        }
-    }
+      reg_info *acc;
 
-  // D is dead. Signed comparison.
-  else if (mc6800_regDead (D_IDX, ic))
-    {
-      // Subtract one more for > and <= to avoid testing Z.
-      switch (opcode)
-        {
-        case '<':
-          mc6800_accopwWithAop ("sub", "sbc", right);
-          mc6800_emitBranch ("blt", if_true);
-          break;
-        case '>':
-          mc6800_emitOp ("sec", MODE_INH, "");
-          mc6800_accopwWithAop ("sbc", "sbc", right);
-          mc6800_emitBranch ("bge", if_true);
-          break;
-        case LE_OP:
-          mc6800_emitOp ("sec", MODE_INH, "");
-          mc6800_accopwWithAop ("sbc", "sbc", right);
-          mc6800_emitBranch ("blt", if_true);
-          break;
-        case GE_OP:
-          mc6800_accopwWithAop ("sub", "sbc", right);
-          mc6800_emitBranch ("bge", if_true);
-          break;
-        default:
-          wassert (0);
-        }
+      if (mc6800_regDead (D_IDX, ic))
+        acc = mc6800_chooseResultAcc (ic);
+      else
+        acc = mc6800_reg_a;
 
-      mc6800_loadRegFromConst (acc, 0);
-      mc6800_emitBranch ("bra", end);
-      if (!dryRun)
-        mc6800_emitLabel (if_true);
-      mc6800_loadRegFromConst (acc, 1);
-      if (!dryRun)
-        mc6800_emitLabel (end);
-    }
+      int pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_A);
 
-  // Preserve D. Unsigned comparison.
-  else if (!sign)
-    {
-      switch (opcode)
+      mc6800_setupXForAop (right);
+      mc6800_accopwWithAop ("cmp", "sbc", right);
+
+      if (sign)
         {
-        case '<':
-          mc6800_accopWithAop ("cmp", mc6800_reg_a, right, 1);
-          mc6800_emitBranch ("bne", done);
-          mc6800_accopWithAop ("cmp", mc6800_reg_b, right, 0);
-          if (!dryRun)
-            mc6800_emitLabel (done);
-          mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
-          mc6800_emitOpWithAcc ("rol", acc, MODE_INH, "");
-          break;
-        case '>':
-          mc6800_accopWithAop ("cmp", mc6800_reg_a, right, 1);
-          mc6800_emitBranch ("bne", done);
-          mc6800_accopWithAop ("cmp", mc6800_reg_b, right, 0);
-          if (!dryRun)
-            mc6800_emitLabel (done);
-          mc6800_emitBranch ("bhi", if_true);
+          if (opcode == '<')
+            mc6800_emitBranch ("blt", if_true);
+          else
+            mc6800_emitBranch ("bge", if_true);
+
           mc6800_loadRegFromConst (acc, 0);
           mc6800_emitBranch ("bra", end);
           if (!dryRun)
@@ -757,14 +680,47 @@ genCmpDValue (iCode *ic, asmop *right, int opcode, int sign)
           mc6800_loadRegFromConst (acc, 1);
           if (!dryRun)
             mc6800_emitLabel (end);
-          break;
-        case LE_OP:
-          mc6800_accopWithAop ("cmp", mc6800_reg_a, right, 1);
-          mc6800_emitBranch ("bne", done);
-          mc6800_accopWithAop ("cmp", mc6800_reg_b, right, 0);
-          if (!dryRun)
-            mc6800_emitLabel (done);
-          mc6800_emitBranch ("bls", if_true);
+        }
+      else if (opcode == '<')
+        {
+          mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
+          mc6800_emitOpWithAcc ("rol", acc, MODE_INH, "");
+        }
+      else
+        {
+          mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x01");
+          mc6800_emitOpWithAcc ("sbc", acc, MODE_IMM, "#0x00");
+        }
+
+      mc6800_setupXForAop (result);
+      mc6800_storeRegToAop (acc, result, 0);
+      mc6800_pullAccs (pushedaccs);
+    }
+
+  // x > n, x <= n
+  else if ((opcode == '>' || opcode == LE_OP) && right->type == AOP_LIT)
+    {
+      reg_info *acc;
+
+      if (mc6800_regDead (D_IDX, ic))
+        acc = mc6800_chooseResultAcc (ic);
+      else
+        acc = mc6800_reg_a;
+
+      int pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_A);
+
+      // genCmpD handles a low byte of 0xff.
+      unsigned int limit = byteOfVal (right->aopu.aop_lit, 0) + 1;
+      mc6800_emitOpWithAcc ("cmp", mc6800_reg_b, MODE_IMM, "#0x%02x", limit);
+      mc6800_accopWithAop ("sbc", mc6800_reg_a, right, 1);
+
+      if (sign)
+        {
+          if (opcode == LE_OP)
+            mc6800_emitBranch ("blt", if_true);
+          else
+            mc6800_emitBranch ("bge", if_true);
+
           mc6800_loadRegFromConst (acc, 0);
           mc6800_emitBranch ("bra", end);
           if (!dryRun)
@@ -772,73 +728,108 @@ genCmpDValue (iCode *ic, asmop *right, int opcode, int sign)
           mc6800_loadRegFromConst (acc, 1);
           if (!dryRun)
             mc6800_emitLabel (end);
-          break;
-        case GE_OP:
-          mc6800_accopWithAop ("cmp", mc6800_reg_a, right, 1);
-          mc6800_emitBranch ("bne", done);
-          mc6800_accopWithAop ("cmp", mc6800_reg_b, right, 0);
-          if (!dryRun)
-            mc6800_emitLabel (done);
+        }
+      else if (opcode == LE_OP)
+        {
+          mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
+          mc6800_emitOpWithAcc ("rol", acc, MODE_INH, "");
+        }
+      else
+        {
           mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x01");
           mc6800_emitOpWithAcc ("sbc", acc, MODE_IMM, "#0x00");
-          break;
-        default:
-          wassert (0);
         }
+
+      mc6800_setupXForAop (result);
+      mc6800_storeRegToAop (acc, result, 0);
+      mc6800_pullAccs (pushedaccs);
     }
 
-  // Preserve D. Signed comparison.
+  // x > y, x <= y. D is dead.
+  else if ((opcode == '>' || opcode == LE_OP) && right->type != AOP_LIT &&
+           mc6800_regDead (D_IDX, ic))
+    {
+      reg_info *acc = mc6800_chooseResultAcc (ic);
+
+      mc6800_setupXForAop (right);
+      mc6800_emitOp ("sec", MODE_INH, "");
+      mc6800_accopwWithAop ("sbc", "sbc", right);
+
+      if (sign)
+        {
+          if (opcode == LE_OP)
+            mc6800_emitBranch ("blt", if_true);
+          else
+            mc6800_emitBranch ("bge", if_true);
+
+          mc6800_loadRegFromConst (acc, 0);
+          mc6800_emitBranch ("bra", end);
+          if (!dryRun)
+            mc6800_emitLabel (if_true);
+          mc6800_loadRegFromConst (acc, 1);
+          if (!dryRun)
+            mc6800_emitLabel (end);
+        }
+      else if (opcode == LE_OP)
+        {
+          mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
+          mc6800_emitOpWithAcc ("rol", acc, MODE_INH, "");
+        }
+      else
+        {
+          mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x01");
+          mc6800_emitOpWithAcc ("sbc", acc, MODE_IMM, "#0x00");
+        }
+
+      mc6800_setupXForAop (result);
+      mc6800_storeRegToAop (acc, result, 0);
+    }
+
+  // x > y, x <= y. Preserve D.
+  else if ((opcode == '>' || opcode == LE_OP) && right->type != AOP_LIT &&
+           !mc6800_regDead (D_IDX, ic))
+    {
+      int pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_B);
+
+      mc6800_setupXForAop (right);
+      mc6800_emitOp ("sec", MODE_INH, "");
+      mc6800_accopWithAop ("sbc", mc6800_reg_b, right, 0);
+      // TAB preserves the borrow.
+      mc6800_emitOp ("tab", MODE_INH, "");
+      mc6800_accopWithAop ("sbc", mc6800_reg_b, right, 1);
+
+      if (sign)
+        {
+          if (opcode == LE_OP)
+            mc6800_emitBranch ("blt", if_true);
+          else
+            mc6800_emitBranch ("bge", if_true);
+
+          mc6800_loadRegFromConst (mc6800_reg_b, 0);
+          mc6800_emitBranch ("bra", end);
+          if (!dryRun)
+            mc6800_emitLabel (if_true);
+          mc6800_loadRegFromConst (mc6800_reg_b, 1);
+          if (!dryRun)
+            mc6800_emitLabel (end);
+        }
+      else if (opcode == LE_OP)
+        {
+          mc6800_emitOpWithAcc ("lda", mc6800_reg_b, MODE_IMM, "#0x00");
+          mc6800_emitOpWithAcc ("rol", mc6800_reg_b, MODE_INH, "");
+        }
+      else
+        {
+          mc6800_emitOpWithAcc ("lda", mc6800_reg_b, MODE_IMM, "#0x01");
+          mc6800_emitOpWithAcc ("sbc", mc6800_reg_b, MODE_IMM, "#0x00");
+        }
+
+      mc6800_setupXForAop (result);
+      mc6800_storeRegToAop (mc6800_reg_b, result, 0);
+      mc6800_pullAccs (pushedaccs);
+    }
   else
-    {
-      // Compare the high bytes as signed and the low bytes as unsigned.
-      switch (opcode)
-        {
-        case '<':
-          mc6800_accopWithAop ("cmp", mc6800_reg_a, right, 1);
-          mc6800_emitBranch ("blt", if_true);
-          mc6800_emitBranch ("bne", if_false);
-          mc6800_accopWithAop ("cmp", mc6800_reg_b, right, 0);
-          mc6800_emitBranch ("bcc", if_false);
-          break;
-        case '>':
-          mc6800_accopWithAop ("cmp", mc6800_reg_a, right, 1);
-          mc6800_emitBranch ("bgt", if_true);
-          mc6800_emitBranch ("bne", if_false);
-          mc6800_accopWithAop ("cmp", mc6800_reg_b, right, 0);
-          mc6800_emitBranch ("bls", if_false);
-          break;
-        case LE_OP:
-          mc6800_accopWithAop ("cmp", mc6800_reg_a, right, 1);
-          mc6800_emitBranch ("blt", if_true);
-          mc6800_emitBranch ("bne", if_false);
-          mc6800_accopWithAop ("cmp", mc6800_reg_b, right, 0);
-          mc6800_emitBranch ("bhi", if_false);
-          break;
-        case GE_OP:
-          mc6800_accopWithAop ("cmp", mc6800_reg_a, right, 1);
-          mc6800_emitBranch ("bgt", if_true);
-          mc6800_emitBranch ("bne", if_false);
-          mc6800_accopWithAop ("cmp", mc6800_reg_b, right, 0);
-          mc6800_emitBranch ("bcs", if_false);
-          break;
-        default:
-          wassert (0);
-        }
-
-      if (!dryRun)
-        mc6800_emitLabel (if_true);
-      mc6800_loadRegFromConst (acc, 1);
-      mc6800_emitBranch ("bra", end);
-      if (!dryRun)
-        mc6800_emitLabel (if_false);
-      mc6800_loadRegFromConst (acc, 0);
-      if (!dryRun)
-        mc6800_emitLabel (end);
-    }
-
-  mc6800_setupXForAop (result);
-  mc6800_storeRegToAop (acc, result, 0);
-  mc6800_pullAccs (pushedaccs);
+    wassert (0);
 }
 
 static void
