@@ -477,160 +477,139 @@ static void
 genCmpDJump (iCode *ic, asmop *right, int opcode, int sign, symbol *target)
 {
   bool dryRun = mc6800_regallocDryRun ();
-  symbol *if_true = NULL;
   symbol *next = NULL;
   symbol *done = NULL;
 
   if (!dryRun)
     {
-      if_true = newiTempLabel (NULL);
       next = newiTempLabel (NULL);
       done = newiTempLabel (NULL);
     }
 
   mc6800_setupXForAop (right);
 
-  // D is dead. Unsigned comparison.
-  if (mc6800_regDead (D_IDX, ic) && !sign)
-    {
-      // Subtract one more for > and <= to avoid testing Z.
-      switch (opcode)
-        {
-        case '<':
-          mc6800_accopwWithAop ("sub", "sbc", right);
-          mc6800_emitBranch ("bcc", next);
-          break;
-        case '>':
-          mc6800_emitOp ("sec", MODE_INH, "");
-          mc6800_accopwWithAop ("sbc", "sbc", right);
-          mc6800_emitBranch ("bcs", next);
-          break;
-        case LE_OP:
-          mc6800_emitOp ("sec", MODE_INH, "");
-          mc6800_accopwWithAop ("sbc", "sbc", right);
-          mc6800_emitBranch ("bcc", next);
-          break;
-        case GE_OP:
-          mc6800_accopwWithAop ("sub", "sbc", right);
-          mc6800_emitBranch ("bcs", next);
-          break;
-        default:
-          wassert (0);
-        }
-    }
-
-  // D is dead. Signed comparison.
-  else if (mc6800_regDead (D_IDX, ic))
-    {
-      // Subtract one more for > and <= to avoid testing Z.
-      switch (opcode)
-        {
-        case '<':
-          mc6800_accopwWithAop ("sub", "sbc", right);
-          mc6800_emitBranch ("bge", next);
-          break;
-        case '>':
-          mc6800_emitOp ("sec", MODE_INH, "");
-          mc6800_accopwWithAop ("sbc", "sbc", right);
-          mc6800_emitBranch ("blt", next);
-          break;
-        case LE_OP:
-          mc6800_emitOp ("sec", MODE_INH, "");
-          mc6800_accopwWithAop ("sbc", "sbc", right);
-          mc6800_emitBranch ("bge", next);
-          break;
-        case GE_OP:
-          mc6800_accopwWithAop ("sub", "sbc", right);
-          mc6800_emitBranch ("blt", next);
-          break;
-        default:
-          wassert (0);
-        }
-    }
-
   // Preserve D. Unsigned comparison.
-  else if (!sign)
+  if (!sign && !mc6800_regDead (D_IDX, ic))
     {
-      switch (opcode)
-        {
-        case '<':
-          mc6800_accopWithAop ("cmp", mc6800_reg_a, right, 1);
-          mc6800_emitBranch ("bne", done);
-          mc6800_accopWithAop ("cmp", mc6800_reg_b, right, 0);
-          if (!dryRun)
-            mc6800_emitLabel (done);
-          mc6800_emitBranch ("bcc", next);
-          break;
-        case '>':
-          mc6800_accopWithAop ("cmp", mc6800_reg_a, right, 1);
-          mc6800_emitBranch ("bne", done);
-          mc6800_accopWithAop ("cmp", mc6800_reg_b, right, 0);
-          if (!dryRun)
-            mc6800_emitLabel (done);
-          mc6800_emitBranch ("bls", next);
-          break;
-        case LE_OP:
-          mc6800_accopWithAop ("cmp", mc6800_reg_a, right, 1);
-          mc6800_emitBranch ("bne", done);
-          mc6800_accopWithAop ("cmp", mc6800_reg_b, right, 0);
-          if (!dryRun)
-            mc6800_emitLabel (done);
-          mc6800_emitBranch ("bhi", next);
-          break;
-        case GE_OP:
-          mc6800_accopWithAop ("cmp", mc6800_reg_a, right, 1);
-          mc6800_emitBranch ("bne", done);
-          mc6800_accopWithAop ("cmp", mc6800_reg_b, right, 0);
-          if (!dryRun)
-            mc6800_emitLabel (done);
-          mc6800_emitBranch ("bcs", next);
-          break;
-        default:
-          wassert (0);
-        }
-    }
-
-  // Preserve D. Signed comparison.
-  else
-    {
-      // Compare the high bytes as signed and the low bytes as unsigned.
-      switch (opcode)
-        {
-        case '<':
-          mc6800_accopWithAop ("cmp", mc6800_reg_a, right, 1);
-          mc6800_emitBranch ("blt", if_true);
-          mc6800_emitBranch ("bne", next);
-          mc6800_accopWithAop ("cmp", mc6800_reg_b, right, 0);
-          mc6800_emitBranch ("bcc", next);
-          break;
-        case '>':
-          mc6800_accopWithAop ("cmp", mc6800_reg_a, right, 1);
-          mc6800_emitBranch ("bgt", if_true);
-          mc6800_emitBranch ("bne", next);
-          mc6800_accopWithAop ("cmp", mc6800_reg_b, right, 0);
-          mc6800_emitBranch ("bls", next);
-          break;
-        case LE_OP:
-          mc6800_accopWithAop ("cmp", mc6800_reg_a, right, 1);
-          mc6800_emitBranch ("blt", if_true);
-          mc6800_emitBranch ("bne", next);
-          mc6800_accopWithAop ("cmp", mc6800_reg_b, right, 0);
-          mc6800_emitBranch ("bhi", next);
-          break;
-        case GE_OP:
-          mc6800_accopWithAop ("cmp", mc6800_reg_a, right, 1);
-          mc6800_emitBranch ("bgt", if_true);
-          mc6800_emitBranch ("bne", next);
-          mc6800_accopWithAop ("cmp", mc6800_reg_b, right, 0);
-          mc6800_emitBranch ("bcs", next);
-          break;
-        default:
-          wassert (0);
-        }
-
+      mc6800_accopWithAop ("cmp", mc6800_reg_a, right, 1);
+      mc6800_emitBranch ("bne", done);
+      mc6800_accopWithAop ("cmp", mc6800_reg_b, right, 0);
       if (!dryRun)
-        mc6800_emitLabel (if_true);
+        mc6800_emitLabel (done);
+
+      switch (opcode)
+        {
+        case '<':
+          mc6800_emitBranch ("bcc", next);
+          break;
+        case '>':
+          mc6800_emitBranch ("bls", next);
+          break;
+        case LE_OP:
+          mc6800_emitBranch ("bhi", next);
+          break;
+        case GE_OP:
+          mc6800_emitBranch ("bcs", next);
+          break;
+        default:
+          wassert (0);
+        }
     }
+
+  // x < y, x >= y
+  else if (opcode == '<' || opcode == GE_OP)
+    {
+      int pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_A);
+
+      mc6800_accopwWithAop ("cmp", "sbc", right);
+      mc6800_pullAccs (pushedaccs);
+
+      if (sign)
+        {
+          if (opcode == '<')
+            mc6800_emitBranch ("bge", next);
+          else
+            mc6800_emitBranch ("blt", next);
+        }
+      else
+        {
+          if (opcode == '<')
+            mc6800_emitBranch ("bcc", next);
+          else
+            mc6800_emitBranch ("bcs", next);
+        }
+    }
+
+  // x > n, x <= n
+  else if ((opcode == '>' || opcode == LE_OP) && right->type == AOP_LIT)
+    {
+      int pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_A);
+
+      // genCmpD handles a low byte of 0xff.
+      unsigned int limit = byteOfVal (right->aopu.aop_lit, 0) + 1;
+      mc6800_emitOpWithAcc ("cmp", mc6800_reg_b, MODE_IMM, "#0x%02x", limit);
+      mc6800_accopWithAop ("sbc", mc6800_reg_a, right, 1);
+      mc6800_pullAccs (pushedaccs);
+
+      if (sign)
+        {
+          if (opcode == '>')
+            mc6800_emitBranch ("blt", next);
+          else
+            mc6800_emitBranch ("bge", next);
+        }
+      else
+        {
+          if (opcode == '>')
+            mc6800_emitBranch ("bcs", next);
+          else
+            mc6800_emitBranch ("bcc", next);
+        }
+    }
+
+  // x > y, x <= y. D is dead.
+  else if ((opcode == '>' || opcode == LE_OP) && right->type != AOP_LIT &&
+           mc6800_regDead (D_IDX, ic))
+    {
+      mc6800_emitOp ("sec", MODE_INH, "");
+      mc6800_accopwWithAop ("sbc", "sbc", right);
+
+      if (sign)
+        {
+          if (opcode == '>')
+            mc6800_emitBranch ("blt", next);
+          else
+            mc6800_emitBranch ("bge", next);
+        }
+      else
+        {
+          if (opcode == '>')
+            mc6800_emitBranch ("bcs", next);
+          else
+            mc6800_emitBranch ("bcc", next);
+        }
+    }
+
+  // x > y, x <= y. Preserve D. Signed comparison.
+  else if ((opcode == '>' || opcode == LE_OP) && right->type != AOP_LIT &&
+           !mc6800_regDead (D_IDX, ic) && sign)
+    {
+      int pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_B);
+
+      mc6800_emitOp ("sec", MODE_INH, "");
+      mc6800_accopWithAop ("sbc", mc6800_reg_b, right, 0);
+      // TAB preserves the borrow.
+      mc6800_emitOp ("tab", MODE_INH, "");
+      mc6800_accopWithAop ("sbc", mc6800_reg_b, right, 1);
+      mc6800_pullAccs (pushedaccs);
+
+      if (opcode == '>')
+        mc6800_emitBranch ("blt", next);
+      else
+        mc6800_emitBranch ("bge", next);
+    }
+  else
+    wassert (0);
 
   mc6800_emitBranch ("jmp", target);
   if (!dryRun)
