@@ -1383,31 +1383,43 @@ genCmpEQorNE_ValueReg (iCode *ic, asmop *left, asmop *right)
   // D. Compare the byte in the result accumulator first.
   if (IS_AOP_D (left))
     {
+      symbol *unequal = NULL;
+      if (!dryRun)
+        unequal = newiTempLabel (NULL);
+
       int first = 0;
       if (acc == mc6800_reg_a)
         first = 1;
+      int second = 1 - first;
+      reg_info *other = left->aopu.aop_reg[second];
+
       if (mc6800_aopIsLitVal (right, first, 1, 0))
         mc6800_emitOpWithAcc ("tst", acc, MODE_INH, "");
       else
         mc6800_accopWithAop ("sub", acc, right, first);
-      mc6800_emitBranch ("bne", done);
-      mc6800_loadRegFromAop (acc, left, 1 - first);
-      if (!mc6800_aopIsLitVal (right, 1 - first, 1, 0))
-        mc6800_accopWithAop ("sub", acc, right, 1 - first);
+      mc6800_emitBranch ("bne", unequal);
+
+      // First byte matches. acc is zero.
+      if (ic->op == EQ_OP)
+        mc6800_emitOpWithAcc ("inc", acc, MODE_INH, "");
+
+      // acc now holds the result for equal operands.
+      if (mc6800_aopIsLitVal (right, second, 1, 0))
+        mc6800_emitOpWithAcc ("tst", other, MODE_INH, "");
+      else if (ic->op == EQ_OP && mc6800_aopIsLitVal (right, second, 1, 1))
+        mc6800_emitOp ("cba", MODE_INH, "");
+      else
+        mc6800_accopWithAop ("cmp", other, right, second);
+      mc6800_emitBranch ("beq", done);
+
+      if (!dryRun)
+        mc6800_emitLabel (unequal);
+      if (ic->op == EQ_OP)
+        mc6800_emitOpWithAcc ("clr", acc, MODE_INH, "");
+      else
+        mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x01");
       if (!dryRun)
         mc6800_emitLabel (done);
-
-      mc6800_emitOpWithAcc ("neg", acc, MODE_INH, "");
-      if (ic->op == EQ_OP)
-        {
-          mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x01");
-          mc6800_emitOpWithAcc ("sbc", acc, MODE_IMM, "#0x00");
-        }
-      else
-        {
-          mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
-          mc6800_emitOpWithAcc ("rol", acc, MODE_INH, "");
-        }
     }
   else if (left->aopu.aop_reg[0] == acc)
     {
