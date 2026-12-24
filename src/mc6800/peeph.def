@@ -181,46 +181,6 @@ replace restart {
 } if labelInRange(%5)
 
 replace {
-	ldaa	%1
-	tsta
-	%2	%3
-} by {
-	; Peephole 4a	- eliminated redundant tsta
-	ldaa	%1
-	%2	%3
-} if same(%2 'beq' 'bne' 'bmi' 'bpl')
-
-replace {
-	ldab	%1
-	tstb
-	%2	%3
-} by {
-	; Peephole 4a'	- eliminated redundant tstb
-	ldab	%1
-	%2	%3
-} if same(%2 'beq' 'bne' 'bmi' 'bpl')
-
-replace {
-	ldaa	%1,x
-	tsta
-	%2	%3
-} by {
-	; Peephole 4d	- eliminated redundant tsta
-	ldaa	%1,x
-	%2	%3
-} if same(%2 'beq' 'bne' 'bmi' 'bpl')
-
-replace {
-	ldab	%1,x
-	tstb
-	%2	%3
-} by {
-	; Peephole 4d'	- eliminated redundant tstb
-	ldab	%1,x
-	%2	%3
-} if same(%2 'beq' 'bne' 'bmi' 'bpl')
-
-replace {
 	%1	%2
 	cpx	#0
 } by {
@@ -234,95 +194,89 @@ replace {
 	%1	%2,x
 } if same(%1 'ldx' 'stx')
 
+// Direct and extended memory operands.
 replace {
-	%1
-	cpx	#0
-	%2	%3
+	ld%1	%2
+	st%1	%2
 } by {
-	; Peephole 4c	- eliminated redundant cpx #0 after %1
-	%1
-	%2	%3
-} if same(%1 'inx' 'dex'), same(%2 'beq' 'bne')
+	ld%1	%2
+} if same(%1 'aa' 'ab' 'x'), notVolatile(%2)
 
 replace {
-	ldx	%1
-	stx	%1
+	st%1	%2
+	ld%1	%2
 } by {
-	; Peephole 11a	- removed redundant stx
-	ldx	%1
+	st%1	%2
+} if same(%1 'aa' 'ab' 'x'), notVolatile(%2)
+
+replace {
+	staa	%1
+	ldab	%1
+} by {
+	staa	%1
+	tab
 } if notVolatile(%1)
 
 replace {
-	stx	%1
-	ldx	%1
+	stab	%1
+	ldaa	%1
 } by {
-	; Peephole 11b	- removed redundant ldx
-	stx	%1
+	stab	%1
+	tba
 } if notVolatile(%1)
+
+// Indexed memory operands.
+replace {
+	ld%1	%2,x
+	st%1	%2,x
+} by {
+	ld%1	%2,x
+} if same(%1 'aa' 'ab'), notVolatile()
+
+replace {
+	st%1	%2,x
+	ld%1	%2,x
+} by {
+	st%1	%2,x
+} if same(%1 'aa' 'ab' 'x'), notVolatile()
 
 replace {
 	staa	%1,x
-	ldaa	%1,x
-} by {
-	; Peephole 11c - removed redundant ldaa
-	staa	%1,x
-} if notVolatile(%1)
-
-replace {
-	stab	%1,x
 	ldab	%1,x
 } by {
-	; Peephole 11d - removed redundant ldab
+	staa	%1,x
+	tab
+} if notVolatile()
+
+replace {
 	stab	%1,x
-} if notVolatile(%1)
+	ldaa	%1,x
+} by {
+	stab	%1,x
+	tba
+} if notVolatile()
 
 replace {
-	jmp	%5
+	%1	%2
 } by {
-	; Peephole 6a  - replaced jmp to rts with rts
 	rts
-} if optimizeReturn(), labelIsReturnOnly(%5), labelRefCountChange(%5 -1)
-
-replace {
-	bra	%5
-} by {
-	; Peephole 6b  - replaced jmp to rts with rts
-	rts
-} if optimizeReturn(), labelIsReturnOnly(%5), labelRefCountChange(%5 -1)
-
-replace {
-        bne     %1
-%1:
-} by {
-        ; Peephole 7a   - eliminated branch
-%1:
-} if labelRefCountChange(%1 -1)
-
-replace {
-        beq     %1
-%1:
-} by {
-        ; Peephole 7b   - eliminated branch
-%1:
-} if labelRefCountChange(%1 -1)
+} if same(%1 'jmp' 'bra'), optimizeReturn(), labelIsReturnOnly(%2), labelRefCountChange(%2 -1)
 
 replace restart {
-        bra     %1
-%1:
+	%1	%2
+%2:
 } by {
-        ; Peephole 7c   - eliminated branch
-%1:
-} if labelRefCountChange(%1 -1)
+%2:
+} if same(%1 'bcc' 'bcs' 'beq' 'bne' 'bge' 'blt' 'bgt' 'ble' 'bhi' 'bls' 'bmi' 'bpl' 'bvc' 'bvs' 'bra' 'jmp'), labelRefCountChange(%2 -1)
 
 replace restart {
-	bra     %1
+	%1	%2
+%3:
 %2:
-%1:
 } by {
-	; Peephole 7d   - eliminated branch
+%3:
 %2:
-%1:
-} if labelRefCountChange(%1 -1)
+} if same(%1 'bcc' 'bcs' 'beq' 'bne' 'bge' 'blt' 'bgt' 'ble' 'bhi' 'bls' 'bmi' 'bpl' 'bvc' 'bvs' 'bra' 'jmp'), labelRefCountChange(%2 -1)
 
 // should be one of the last peepholes
 replace restart {
@@ -338,16 +292,6 @@ replace restart {
 	; Peephole 501 did tail call optimization.
 	jmp	%1
 } if optimizeReturn()
-
-replace {
-	stx	*%1
-	%2	*%3
-	stx	*%1
-} by {
-	; Peephole 13	- removed redundant stx
-	stx	*%1
-	%2	*%3
-} if notSame(%2 'staa' 'stab' 'stx' 'ldx' 'sts' 'lds')
 
 // These instructions set N and Z for the accumulator value and clear V.
 // TST also clears C, so keep it when a later instruction reads C.
