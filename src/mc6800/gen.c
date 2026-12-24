@@ -456,10 +456,7 @@ mc6800_chooseResultAcc (const iCode *ic)
 
   if (mc6800_regDead (B_IDX, ic))
     return mc6800_reg_b;
-  if (mc6800_regDead (A_IDX, ic))
-    return mc6800_reg_a;
-
-  return mc6800_reg_b;
+  return mc6800_reg_a;
 }
 
 int

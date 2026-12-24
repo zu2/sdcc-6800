@@ -1336,26 +1336,36 @@ static void
 genCmpEQorNE_ValueReg (iCode *ic, asmop *left, asmop *right)
 {
   asmop *result = AOP (IC_RESULT (ic));
+  reg_info *acc = mc6800_chooseResultAcc (ic);
 
-  // SBA destroys A. Use A for a memory result.
+  // SBA destroys A.
   if (right->type == AOP_REG)
     {
-      reg_info *acc = mc6800_reg_a;
-      if (IS_AOP_B (result))
-        acc = mc6800_reg_b;
-      int pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_A);
+      int pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_A | acc->mask);
 
       mc6800_emitOp ("sba", MODE_INH, "");
-      mc6800_emitOp ("nega", MODE_INH, "");
-      if (ic->op == EQ_OP)
+      if (acc == mc6800_reg_b)
         {
-          mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x01");
-          mc6800_emitOpWithAcc ("sbc", acc, MODE_IMM, "#0x00");
+          mc6800_emitOp ("clrb", MODE_INH, "");
+          if (ic->op == EQ_OP)
+            mc6800_emitOp ("cmpa", MODE_IMM, "#0x01");
+          else
+            mc6800_emitOp ("nega", MODE_INH, "");
+          mc6800_emitOp ("rolb", MODE_INH, "");
         }
       else
         {
-          mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
-          mc6800_emitOpWithAcc ("rol", acc, MODE_INH, "");
+          mc6800_emitOp ("nega", MODE_INH, "");
+          if (ic->op == EQ_OP)
+            {
+              mc6800_emitOp ("ldaa", MODE_IMM, "#0x01");
+              mc6800_emitOp ("sbca", MODE_IMM, "#0x00");
+            }
+          else
+            {
+              mc6800_emitOp ("ldaa", MODE_IMM, "#0x00");
+              mc6800_emitOp ("rola", MODE_INH, "");
+            }
         }
       mc6800_setupXForAop (result);
       mc6800_storeRegToAop (acc, result, 0);
@@ -1367,7 +1377,6 @@ genCmpEQorNE_ValueReg (iCode *ic, asmop *left, asmop *right)
   symbol *done = NULL;
   if (!dryRun)
     done = newiTempLabel (NULL);
-  reg_info *acc = mc6800_chooseResultAcc (ic);
   int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
   mc6800_setupXForAop (right);
 
