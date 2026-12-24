@@ -1015,30 +1015,69 @@ genCmpEQorNE_JumpX (iCode *ic, iCode *ifx, asmop *left, asmop *right)
 }
 
 static void
-genCmpEQorNE_JumpReg (iCode *ic, iCode *ifx, asmop *left, asmop *right)
+genCmpEQorNE_Jump1 (iCode *ic, iCode *ifx, asmop *left, asmop *right)
 {
+  if (right->type == AOP_REG)
+    mc6800_emitOp ("cba", MODE_INH, "");
+  else if (left->type == AOP_REG)
+    {
+      reg_info *acc = left->aopu.aop_reg[0];
+      mc6800_setupXForAop (right);
+      if (mc6800_aopIsLitVal (right, 0, 1, 0))
+        mc6800_emitOpWithAcc ("tst", acc, MODE_INH, "");
+      else
+        mc6800_accopWithAop ("cmp", acc, right, 0);
+    }
+  else
+    {
+      struct xbases xbases;
+      reg_info *acc = mc6800_chooseAcc (ic, MC6800MASK_D);
+      int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
+      mc6800_setupXBases (&xbases, left, right, NULL);
+
+      mc6800_switchXToAop (&xbases, left);
+      mc6800_loadRegFromAop (acc, left, 0);
+      if (!mc6800_aopIsLitVal (right, 0, 1, 0))
+        {
+          mc6800_switchXToAop (&xbases, right);
+          mc6800_accopWithAop ("cmp", acc, right, 0);
+        }
+
+      // PUL preserves Z.
+      mc6800_pullAccs (pushedaccs);
+      mc6800_freeXBases (&xbases);
+    }
+
+  symbol *next = mc6800_newTempLabel ();
+  if ((ic->op == EQ_OP && IC_TRUE (ifx)) || (ic->op == NE_OP && IC_FALSE (ifx)))
+    mc6800_emitBranch ("bne", next);
+  else
+    mc6800_emitBranch ("beq", next);
+  if (IC_TRUE (ifx))
+    mc6800_emitBranch ("jmp", IC_TRUE (ifx));
+  else
+    mc6800_emitBranch ("jmp", IC_FALSE (ifx));
+  mc6800_emitLabel (next);
+}
+
+static void
+genCmpEQorNE_JumpD (iCode *ic, iCode *ifx, asmop *left, asmop *right)
+{
+  wassert (IS_AOP_D (left));
+
   symbol *done = mc6800_newTempLabel ();
 
   mc6800_setupXForAop (right);
-  if (right->type == AOP_REG)
-    mc6800_emitOp ("cba", MODE_INH, "");
-  else if (IS_AOP_D (left))
-    {
-      if (mc6800_aopIsLitVal (right, 0, 1, 0))
-        mc6800_emitOp ("tstb", MODE_INH, "");
-      else
-        mc6800_accopWithAop ("cmp", mc6800_reg_b, right, 0);
-      mc6800_emitBranch ("bne", done);
-      if (mc6800_aopIsLitVal (right, 1, 1, 0))
-        mc6800_emitOp ("tsta", MODE_INH, "");
-      else
-        mc6800_accopWithAop ("cmp", mc6800_reg_a, right, 1);
-      mc6800_emitLabel (done);
-    }
-  else if (mc6800_aopIsLitVal (right, 0, 1, 0))
-    mc6800_emitOpWithAcc ("tst", left->aopu.aop_reg[0], MODE_INH, "");
+  if (mc6800_aopIsLitVal (right, 0, 1, 0))
+    mc6800_emitOp ("tstb", MODE_INH, "");
   else
-    mc6800_accopWithAop ("cmp", left->aopu.aop_reg[0], right, 0);
+    mc6800_accopWithAop ("cmp", mc6800_reg_b, right, 0);
+  mc6800_emitBranch ("bne", done);
+  if (mc6800_aopIsLitVal (right, 1, 1, 0))
+    mc6800_emitOp ("tsta", MODE_INH, "");
+  else
+    mc6800_accopWithAop ("cmp", mc6800_reg_a, right, 1);
+  mc6800_emitLabel (done);
 
   symbol *next = mc6800_newTempLabel ();
   if ((ic->op == EQ_OP && IC_TRUE (ifx)) || (ic->op == NE_OP && IC_FALSE (ifx)))
@@ -1059,7 +1098,7 @@ genCmpEQorNE_JumpReg (iCode *ic, iCode *ifx, asmop *left, asmop *right)
 //   ldx  left
 //   cpx  right      ; omit for zero
 static void
-genCmpEQorNE_JumpWord (iCode *ic, iCode *ifx, asmop *left, asmop *right)
+genCmpEQorNE_JumpWords (iCode *ic, iCode *ifx, asmop *left, asmop *right)
 {
   struct xbases xbases;
   symbol *equal = mc6800_newTempLabel ();
@@ -1103,37 +1142,17 @@ genCmpEQorNE_JumpWord (iCode *ic, iCode *ifx, asmop *left, asmop *right)
   mc6800_freeXBases (&xbases);
 }
 
+// Example: 16-bit comparison
+//   lda  left+1
+//   cmp  right+1    ; may omit for zero
+//   bne  done
+//   lda  left
+//   cmp  right      ; may omit for zero
+// done:
+//   Z = (left == right)
 static void
-genCmpEQorNE_Jump (iCode *ic, iCode *ifx, asmop *left, asmop *right)
+genCmpEQorNE_JumpBytes (iCode *ic, iCode *ifx, asmop *left, asmop *right)
 {
-  // Register inputs.
-  if (IS_AOP_X (left))
-    {
-      genCmpEQorNE_JumpX (ic, ifx, left, right);
-      return;
-    }
-  if (left->type == AOP_REG)
-    {
-      genCmpEQorNE_JumpReg (ic, ifx, left, right);
-      return;
-    }
-
-  // Compare two bytes at a time.
-  if (left->size % 2 == 0 && right->type != AOP_SOF && mc6800_regDead (X_IDX, ic))
-    {
-      genCmpEQorNE_JumpWord (ic, ifx, left, right);
-      return;
-    }
-
-  // Compare one byte at a time.
-  // Example: 16-bit comparison
-  //   lda  left+1
-  //   cmp  right+1    ; may omit for zero
-  //   bne  done
-  //   lda  left
-  //   cmp  right      ; may omit for zero
-  // done:
-  //   Z = (left == right)
   symbol *done = mc6800_newTempLabel ();
 
   struct xbases xbases;
@@ -1149,7 +1168,7 @@ genCmpEQorNE_Jump (iCode *ic, iCode *ifx, asmop *left, asmop *right)
 
       // cmp right
       // For multi-byte stack operands, X must address right at every exit.
-      if ((left->size > 1 && left->type == AOP_SOF && right->type == AOP_SOF)
+      if ((left->type == AOP_SOF && right->type == AOP_SOF)
           || !mc6800_aopIsLitVal (right, offset, 1, 0))
         {
           mc6800_switchXToAop (&xbases, right);
@@ -1160,8 +1179,7 @@ genCmpEQorNE_Jump (iCode *ic, iCode *ifx, asmop *left, asmop *right)
       if (offset + 1 < left->size)
         mc6800_emitBranch ("bne", done);
     }
-  if (left->size > 1)
-    mc6800_emitLabel (done);
+  mc6800_emitLabel (done);
 
   // PUL preserves Z.
   mc6800_pullAccs (pushedaccs);
@@ -1176,6 +1194,21 @@ genCmpEQorNE_Jump (iCode *ic, iCode *ifx, asmop *left, asmop *right)
   else
     mc6800_emitBranch ("jmp", IC_FALSE (ifx));
   mc6800_emitLabel (next);
+}
+
+static void
+genCmpEQorNE_Jump (iCode *ic, iCode *ifx, asmop *left, asmop *right)
+{
+  if (left->size == 1)
+    genCmpEQorNE_Jump1 (ic, ifx, left, right);
+  else if (IS_AOP_D (left))
+    genCmpEQorNE_JumpD (ic, ifx, left, right);
+  else if (IS_AOP_X (left))
+    genCmpEQorNE_JumpX (ic, ifx, left, right);
+  else if (left->size % 2 == 0 && right->type != AOP_SOF && mc6800_regDead (X_IDX, ic))
+    genCmpEQorNE_JumpWords (ic, ifx, left, right);
+  else
+    genCmpEQorNE_JumpBytes (ic, ifx, left, right);
 }
 
 static void
