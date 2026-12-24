@@ -996,11 +996,8 @@ releaseAsmop:
 }
 
 static bool
-genCmpEQorNE_Shortcut (iCode *ic, iCode *ifx)
+genCmpEQorNE_Shortcut (iCode *ic, iCode *ifx, asmop *left, asmop *right)
 {
-  asmop *left = AOP (IC_LEFT (ic));
-  asmop *right = AOP (IC_RIGHT (ic));
-
   // Two stack addresses have the same base.
   if (left->type != AOP_STL || right->type != AOP_STL)
     return false;
@@ -1605,7 +1602,15 @@ mc6800_genCmpEQorNE (iCode *ic, iCode *ifx)
   wassert (!(left->regmask & right->regmask));
   wassert (left->type != AOP_XPTR && right->type != AOP_XPTR);
 
-  if (genCmpEQorNE_Shortcut (ic, ifx))
+  // Prefer X on the left for CPX.
+  if (IS_AOP_X (right) || mc6800_rhsPriority (left) > mc6800_rhsPriority (right))
+    {
+      asmop *tmp = left;
+      left = right;
+      right = tmp;
+    }
+
+  if (genCmpEQorNE_Shortcut (ic, ifx, left, right))
     goto releaseAsmop;
 
   // Materialize stack addresses.
@@ -1620,16 +1625,17 @@ mc6800_genCmpEQorNE (iCode *ic, iCode *ifx)
       right = rtmp;
     }
 
-  // Prefer X, then A/B/D, then a stack operand on the left.
-  if (IS_AOP_X (right)
-      || (left->type != AOP_REG && right->type == AOP_REG)
-      || (left->type != AOP_REG && right->type == AOP_SOF && left->type != AOP_SOF)
-      || left->type == AOP_LIT || left->type == AOP_IMMD)
+  // A stack address is now a direct operand.
+  if (ltmp && mc6800_rhsPriority (left) > mc6800_rhsPriority (right))
     {
       asmop *tmp = left;
       left = right;
       right = tmp;
     }
+
+  wassert (!IS_AOP_X (right));
+  wassert (right->type != AOP_REG || left->type == AOP_REG);
+  wassert (right->type != AOP_SOF || left->type == AOP_REG || left->type == AOP_SOF);
 
   if (ifx)
     genCmpEQorNE_Jump (ic, ifx, left, right);

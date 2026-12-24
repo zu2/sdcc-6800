@@ -110,6 +110,7 @@ bool mc6800_regallocDryRun (void);
 void mc6800_unimplemented (const char *file, int line);
 void mc6800_accopWithAop (const char *op, reg_info *acc, asmop *aop, int loffset);
 bool mc6800_aopIsLitVal (const asmop *aop, int offset, int size, unsigned long long int val);
+int mc6800_rhsPriority (const asmop *aop);
 void mc6800_aopOp (operand *op, iCode * ic, bool result);
 reg_info *mc6800_chooseAcc (const iCode *ic, unsigned candidates);
 reg_info *mc6800_chooseResultAcc (const iCode *ic);

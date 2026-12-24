@@ -385,6 +385,29 @@ mc6800_aopIsLitVal (const asmop *aop, int offset, int size, unsigned long long i
   return (true);
 }
 
+// Higher priority on the right.
+int
+mc6800_rhsPriority (const asmop *aop)
+{
+  switch (aop->type)
+    {
+    case AOP_LIT:
+      return 5;
+    case AOP_IMMD:
+      return 4;
+    case AOP_DIR:
+    case AOP_EXT:
+      return 3;
+    case AOP_SOF:
+      return 2;
+    case AOP_STL:
+      return 1;
+    case AOP_REG:
+    default:
+      return 0;
+    }
+}
+
 static void
 pushReg (reg_info *reg)
 {
