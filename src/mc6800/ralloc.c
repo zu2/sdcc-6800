@@ -436,11 +436,25 @@ moveSendToCall (iCode *sic, eBBlock *ebp)
 }
 
 
+static bool
+iCodeDominates (iCode *def, iCode *ic, eBBlock **ebbs)
+{
+  if (def->eBBlockNum != ic->eBBlockNum)
+    return bitVectBitValue (ebbs[ic->eBBlockNum]->domVect, def->eBBlockNum);
+
+  // packRegisters() may have changed instruction order without updating seq.
+  for (iCode *prev = ic->prev; prev; prev = prev->prev)
+    if (prev == def)
+      return true;
+
+  return false;
+}
+
 /*---------------------------------------------------------------------*/
 /* removePointerCopy - use the base pointer directly after packing     */
 /*---------------------------------------------------------------------*/
 static void
-removePointerCopy (iCode *dic, eBBlock *ebp)
+removePointerCopy (iCode *dic, eBBlock *ebp, eBBlock **ebbs)
 {
   operand *pointer = IC_RESULT (dic);
   operand *base = IC_RIGHT (dic);
@@ -461,18 +475,33 @@ removePointerCopy (iCode *dic, eBBlock *ebp)
   if (!nuses)
     return;
 
-  iCode *def = NULL;
   if (bitVectnBitsOn (OP_DEFS (base)) == 1)
-    def = hTabItemWithKey (iCodehTab, bitVectFirstBit (OP_DEFS (base)));
-
-  if (!def || def->op != RECEIVE)
     {
+      // The definition of base must dominate the copy.
+      iCode *def = hTabItemWithKey (iCodehTab, bitVectFirstBit (OP_DEFS (base)));
+      if (!def || !iCodeDominates (def, dic, ebbs))
+        return;
+
+      // The copy must dominate all uses.
+      for (int key = 0; key < OP_USES (pointer)->size; key++)
+        if (bitVectBitValue (OP_USES (pointer), key))
+          {
+            iCode *ic = hTabItemWithKey (iCodehTab, key);
+            if (!ic || !iCodeDominates (dic, ic, ebbs))
+              return;
+          }
+    }
+  else
+    {
+      // All uses must precede the next definition of base in this block.
       for (iCode *ic = dic->next; ic; ic = ic->next)
         {
           if (bitVectBitValue (OP_USES (pointer), ic->key))
             nuses--;
-          if (!nuses || (IS_SYMOP (IC_RESULT (ic)) && !POINTER_SET (ic) && IC_RESULT (ic)->key == base->key))
+          if (!nuses)
             break;
+          if (IS_SYMOP (IC_RESULT (ic)) && !POINTER_SET (ic) && IC_RESULT (ic)->key == base->key)
+            return;
         }
       if (nuses)
         return;
@@ -961,7 +990,7 @@ mc6800_assignRegisters (ebbIndex * ebbi)
   for (int i = 0; i < count; i++)
     for (ic = ebbs[i]->sch; ic; ic = ic->next)
       if (ic->op == CAST || (ic->op == '=' && !POINTER_SET (ic)))
-        removePointerCopy (ic, ebbs[i]);
+        removePointerCopy (ic, ebbs[i], ebbs);
 
   /* liveranges probably changed by register packing
      so we compute them again */
