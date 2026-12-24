@@ -1399,23 +1399,7 @@ genCmpEQorNE_ValueReg (iCode *ic, asmop *left, asmop *right)
           mc6800_emitOpWithAcc ("rol", acc, MODE_INH, "");
         }
     }
-  else if (left->aopu.aop_reg[0] != acc)
-    {
-      // Preserve the input.
-      mc6800_emitOpWithAcc ("clr", acc, MODE_INH, "");
-      if (mc6800_aopIsLitVal (right, 0, 1, 0))
-        mc6800_emitOpWithAcc ("tst", left->aopu.aop_reg[0], MODE_INH, "");
-      else
-        mc6800_accopWithAop ("cmp", left->aopu.aop_reg[0], right, 0);
-      if (ic->op == EQ_OP)
-        mc6800_emitBranch ("bne", done);
-      else
-        mc6800_emitBranch ("beq", done);
-      mc6800_emitOpWithAcc ("inc", acc, MODE_INH, "");
-      if (!dryRun)
-        mc6800_emitLabel (done);
-    }
-  else
+  else if (left->aopu.aop_reg[0] == acc)
     {
       // Input and result in the same accumulator.
       if (!mc6800_aopIsLitVal (right, 0, 1, 0))
@@ -1430,6 +1414,52 @@ genCmpEQorNE_ValueReg (iCode *ic, asmop *left, asmop *right)
         {
           mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
           mc6800_emitOpWithAcc ("rol", acc, MODE_INH, "");
+        }
+    }
+  else if (mc6800_regDead (left->aopu.aop_reg[0]->rIdx, ic))
+    {
+      // Different accumulators. Input is dead.
+      reg_info *input = left->aopu.aop_reg[0];
+
+      mc6800_emitOpWithAcc ("clr", acc, MODE_INH, "");
+      if (!mc6800_aopIsLitVal (right, 0, 1, 0))
+        mc6800_accopWithAop ("sub", input, right, 0);
+
+      // CMP #1 sets C for zero. NEG sets C for nonzero.
+      if (ic->op == EQ_OP)
+        mc6800_emitOpWithAcc ("cmp", input, MODE_IMM, "#0x01");
+      else
+        mc6800_emitOpWithAcc ("neg", input, MODE_INH, "");
+      mc6800_emitOpWithAcc ("rol", acc, MODE_INH, "");
+    }
+  else
+    {
+      // Different accumulators. Preserve the input.
+      reg_info *input = left->aopu.aop_reg[0];
+
+      mc6800_emitOpWithAcc ("clr", acc, MODE_INH, "");
+
+      // Shortcut: x == 0.
+      if (ic->op == EQ_OP && mc6800_aopIsLitVal (right, 0, 1, 0))
+        {
+          mc6800_emitOpWithAcc ("cmp", input, MODE_IMM, "#0x01");
+          mc6800_emitOpWithAcc ("rol", acc, MODE_INH, "");
+        }
+      else
+        {
+          // Common case.
+          if (mc6800_aopIsLitVal (right, 0, 1, 0))
+            mc6800_emitOpWithAcc ("tst", input, MODE_INH, "");
+          else
+            mc6800_accopWithAop ("cmp", input, right, 0);
+
+          if (ic->op == EQ_OP)
+            mc6800_emitBranch ("bne", done);
+          else
+            mc6800_emitBranch ("beq", done);
+          mc6800_emitOpWithAcc ("inc", acc, MODE_INH, "");
+          if (!dryRun)
+            mc6800_emitLabel (done);
         }
     }
 
