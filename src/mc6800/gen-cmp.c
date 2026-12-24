@@ -729,26 +729,27 @@ genCmpCommon (iCode *ic, asmop *left, asmop *right, int opcode, int sign, symbol
          (mc6800_aopIsLitVal (right, offset, 1, 0) || mc6800_aopIsLitVal (left, offset, 1, 0xff)))
     offset++;
 
-  reg_info *reg = mc6800_chooseAcc (ic, MC6800MASK_D);
-  reg_info *acc = reg;
-  if (!target)
+  reg_info *acc;
+  if (target)
+    acc = mc6800_chooseAcc (ic, MC6800MASK_D);
+  else
     acc = mc6800_chooseResultAcc (ic);
-  int pushedaccs = mc6800_pushLiveAccs (ic, reg->mask | acc->mask);
+  int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
   mc6800_setupXBases (&xbases, left, right, result);
 
   // Compare the first byte.
   mc6800_switchXToAop (&xbases, left);
-  mc6800_loadRegFromAop (reg, left, offset);
+  mc6800_loadRegFromAop (acc, left, offset);
   mc6800_switchXToAop (&xbases, right);
-  mc6800_accopWithAop ("cmp", reg, right, offset);
+  mc6800_accopWithAop ("cmp", acc, right, offset);
 
   // Use LDA even for zero to preserve the borrow.
   for (offset++; offset < size; offset++)
     {
       mc6800_switchXToAop (&xbases, left);
-      mc6800_accopWithAop ("lda", reg, left, offset);
+      mc6800_accopWithAop ("lda", acc, left, offset);
       mc6800_switchXToAop (&xbases, right);
-      mc6800_accopWithAop ("sbc", reg, right, offset);
+      mc6800_accopWithAop ("sbc", acc, right, offset);
     }
 
   if (target)
