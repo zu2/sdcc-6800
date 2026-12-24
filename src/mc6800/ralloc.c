@@ -325,6 +325,7 @@ packRegsForAssign (iCode * ic, eBBlock * ebp)
 
   remiCodeFromeBBlock (ebp, ic);
   bitVectUnSetBit (OP_DEFS (IC_RESULT (ic)), ic->key);
+  bitVectUnSetBit (OP_USES (IC_RIGHT (ic)), ic->key);
   hTabDeleteItem (&iCodehTab, ic->key, ic, DELETE_ITEM, NULL);
   OP_DEFS (IC_RESULT (dic)) = bitVectSetBit (OP_DEFS (IC_RESULT (dic)), dic->key);
   return 1;
@@ -385,6 +386,8 @@ packRegsForOneuse (iCode *ic, operand **opp, eBBlock *ebp)
 
   bitVectUnSetBit (OP_SYMBOL (op)->defs, dic->key);
   bitVectUnSetBit (OP_SYMBOL (op)->uses, ic->key);
+  bitVectUnSetBit (OP_USES (IC_RIGHT (dic)), dic->key);
+  OP_USES (IC_RIGHT (dic)) = bitVectSetBit (OP_USES (IC_RIGHT (dic)), ic->key);
 
   for (iCode *nic = dic; nic != ic; nic = nic->next)
     bitVectUnSetBit (nic->rlive, op->key);
