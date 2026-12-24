@@ -52,7 +52,6 @@ genAndMemLitIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
   while (size > 0 && byteOfVal (mask, size - 1) == 0)
     --size;
 
-  bool dryRun = mc6800_regallocDryRun ();
   symbol *ifTrue = NULL;
   ifx->generated = 1;
 
@@ -63,8 +62,8 @@ genAndMemLitIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
       if (byte == 0)
         continue;
 
-      if (!ifTrue && !dryRun)
-        ifTrue = newiTempLabel (NULL);
+      if (!ifTrue)
+        ifTrue = mc6800_newTempLabel ();
 
       if (byte == 0x80)
         mc6800_rmwWithAop ("tst", left, offset);
@@ -82,14 +81,12 @@ genAndMemLitIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
 
       if (offset + 1 == size && IC_TRUE (ifx))
         {
-          symbol *next = dryRun ? NULL : newiTempLabel (NULL);
+          symbol *next = mc6800_newTempLabel ();
 
           mc6800_emitBranch (byte == 0x80 ? "bpl" : "beq", next);
-          if (!dryRun)
-            mc6800_emitLabel (ifTrue);
+          mc6800_emitLabel (ifTrue);
           mc6800_emitBranch ("jmp", IC_TRUE (ifx));
-          if (!dryRun)
-            mc6800_emitLabel (next);
+          mc6800_emitLabel (next);
           return true;
         }
 
@@ -201,8 +198,8 @@ genAndIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
 
       if (offset + 1 < size)
         {
-          if (!tested && !mc6800_regallocDryRun ())
-            tested = newiTempLabel (NULL);
+          if (!tested)
+            tested = mc6800_newTempLabel ();
           mc6800_emitBranch ("bne", tested);
         }
     }
@@ -370,8 +367,8 @@ genOrIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
 
       if (offset + 1 < size)
         {
-          if (!tested && !mc6800_regallocDryRun ())
-            tested = newiTempLabel (NULL);
+          if (!tested)
+            tested = mc6800_newTempLabel ();
           mc6800_emitBranch ("bne", tested);
         }
     }
@@ -502,8 +499,7 @@ genXorMemLitIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
   value *mask = right->aopu.aop_lit;
   int size = left->size;
 
-  bool dryRun = mc6800_regallocDryRun ();
-  symbol *ifTrue = dryRun ? NULL : newiTempLabel (NULL);
+  symbol *ifTrue = mc6800_newTempLabel ();
   ifx->generated = 1;
 
   for (int offset = 0; offset < size; ++offset)
@@ -518,14 +514,12 @@ genXorMemLitIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
 
       if (offset + 1 == size && IC_TRUE (ifx))
         {
-          symbol *next = dryRun ? NULL : newiTempLabel (NULL);
+          symbol *next = mc6800_newTempLabel ();
 
           mc6800_emitBranch ("beq", next);
-          if (!dryRun)
-            mc6800_emitLabel (ifTrue);
+          mc6800_emitLabel (ifTrue);
           mc6800_emitBranch ("jmp", IC_TRUE (ifx));
-          if (!dryRun)
-            mc6800_emitLabel (next);
+          mc6800_emitLabel (next);
           return true;
         }
 
@@ -577,8 +571,8 @@ genXorIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
 
       if (offset + 1 < size)
         {
-          if (!tested && !mc6800_regallocDryRun ())
-            tested = newiTempLabel (NULL);
+          if (!tested)
+            tested = mc6800_newTempLabel ();
           mc6800_emitBranch ("bne", tested);
         }
     }

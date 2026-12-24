@@ -106,7 +106,6 @@ void mc6800_loadXFromStl (const iCode *ic, asmop *aop);
 void mc6800_genCmp (iCode * ic, iCode * ifx);
 void mc6800_genCmpEQorNE (iCode * ic, iCode * ifx);
 
-bool mc6800_regallocDryRun (void);
 void mc6800_unimplemented (const char *file, int line);
 void mc6800_accopWithAop (const char *op, reg_info *acc, asmop *aop, int loffset);
 bool mc6800_aopIsLitVal (const asmop *aop, int offset, int size, unsigned long long int val);
@@ -121,6 +120,7 @@ void mc6800_freeAsmop (operand *op, asmop *aaop);
 void mc6800_freeXBases (struct xbases *xbases);
 void mc6800_genIfxJump (iCode * ic, char *jval);
 void mc6800_loadRegFromAop (reg_info * reg, asmop * aop, int loffset);
+symbol *mc6800_newTempLabel (void);
 void mc6800_emitLabel (const symbol *label);
 void mc6800_pullAccs (int pushedaccs);
 int mc6800_pushLiveAccs (const iCode *ic, int mask);

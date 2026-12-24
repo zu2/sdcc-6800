@@ -91,8 +91,6 @@ negatedCmp (int opcode)
 static bool
 genCmpX (iCode *ic, asmop *right, int opcode, int sign, symbol *target)
 {
-  bool dryRun = mc6800_regallocDryRun ();
-
   if (right->type != AOP_LIT || (opcode != '<' && opcode != GE_OP))
     return false;
 
@@ -115,9 +113,7 @@ genCmpX (iCode *ic, asmop *right, int opcode, int sign, symbol *target)
 
   if (target)
     {
-      symbol *next = NULL;
-      if (!dryRun)
-        next = newiTempLabel (NULL);
+      symbol *next = mc6800_newTempLabel ();
 
       if (sign)
         {
@@ -134,21 +130,15 @@ genCmpX (iCode *ic, asmop *right, int opcode, int sign, symbol *target)
             mc6800_emitBranch ("beq", next);
         }
       mc6800_emitBranch ("jmp", target);
-      if (!dryRun)
-        mc6800_emitLabel (next);
+      mc6800_emitLabel (next);
       return true;
     }
 
   asmop *result = AOP (IC_RESULT (ic));
   reg_info *acc = mc6800_chooseResultAcc (ic);
   int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
-  symbol *if_true = NULL;
-  symbol *end = NULL;
-  if (!dryRun)
-    {
-      if_true = newiTempLabel (NULL);
-      end = newiTempLabel (NULL);
-    }
+  symbol *if_true = mc6800_newTempLabel ();
+  symbol *end = mc6800_newTempLabel ();
 
   if (sign)
     {
@@ -166,11 +156,9 @@ genCmpX (iCode *ic, asmop *right, int opcode, int sign, symbol *target)
     }
   mc6800_loadRegFromConst (acc, 0);
   mc6800_emitBranch ("bra", end);
-  if (!dryRun)
-    mc6800_emitLabel (if_true);
+  mc6800_emitLabel (if_true);
   mc6800_loadRegFromConst (acc, 1);
-  if (!dryRun)
-    mc6800_emitLabel (end);
+  mc6800_emitLabel (end);
 
   mc6800_setupXForAop (result);
   mc6800_storeRegToAop (acc, result, 0);
@@ -182,10 +170,7 @@ genCmpX (iCode *ic, asmop *right, int opcode, int sign, symbol *target)
 static void
 genCmpAccJump (reg_info *reg, asmop *right, int offset, int opcode, int sign, symbol *target)
 {
-  bool dryRun = mc6800_regallocDryRun ();
-  symbol *next = NULL;
-  if (!dryRun)
-    next = newiTempLabel (NULL);
+  symbol *next = mc6800_newTempLabel ();
 
   mc6800_setupXForAop (right);
   if (offset == 1 && sign && (opcode == '<' || opcode == GE_OP) &&
@@ -236,8 +221,7 @@ genCmpAccJump (reg_info *reg, asmop *right, int offset, int opcode, int sign, sy
         }
     }
   mc6800_emitBranch ("jmp", target);
-  if (!dryRun)
-    mc6800_emitLabel (next);
+  mc6800_emitLabel (next);
 }
 
 static void
@@ -284,14 +268,8 @@ genCmpAccValue (iCode *ic, reg_info *reg, asmop *right, int offset, int opcode, 
     }
   else
     {
-      bool dryRun = mc6800_regallocDryRun ();
-      symbol *if_true = NULL;
-      symbol *end = NULL;
-      if (!dryRun)
-        {
-          if_true = newiTempLabel (NULL);
-          end = newiTempLabel (NULL);
-        }
+      symbol *if_true = mc6800_newTempLabel ();
+      symbol *end = mc6800_newTempLabel ();
 
       if (offset == 1 && sign && (opcode == '<' || opcode == GE_OP) &&
           mc6800_aopIsLitVal (right, offset, 1, 0))
@@ -335,11 +313,9 @@ genCmpAccValue (iCode *ic, reg_info *reg, asmop *right, int offset, int opcode, 
         }
       mc6800_loadRegFromConst (acc, 0);
       mc6800_emitBranch ("bra", end);
-      if (!dryRun)
-        mc6800_emitLabel (if_true);
+      mc6800_emitLabel (if_true);
       mc6800_loadRegFromConst (acc, 1);
-      if (!dryRun)
-        mc6800_emitLabel (end);
+      mc6800_emitLabel (end);
     }
 
   mc6800_setupXForAop (result);
@@ -360,15 +336,8 @@ genCmpAcc (iCode *ic, reg_info *reg, asmop *right, int offset, int opcode, int s
 static void
 genCmpDJump (iCode *ic, asmop *right, int opcode, int sign, symbol *target)
 {
-  bool dryRun = mc6800_regallocDryRun ();
-  symbol *next = NULL;
-  symbol *done = NULL;
-
-  if (!dryRun)
-    {
-      next = newiTempLabel (NULL);
-      done = newiTempLabel (NULL);
-    }
+  symbol *next = mc6800_newTempLabel ();
+  symbol *done = mc6800_newTempLabel ();
 
   mc6800_setupXForAop (right);
 
@@ -378,8 +347,7 @@ genCmpDJump (iCode *ic, asmop *right, int opcode, int sign, symbol *target)
       mc6800_accopWithAop ("cmp", mc6800_reg_a, right, 1);
       mc6800_emitBranch ("bne", done);
       mc6800_accopWithAop ("cmp", mc6800_reg_b, right, 0);
-      if (!dryRun)
-        mc6800_emitLabel (done);
+      mc6800_emitLabel (done);
 
       switch (opcode)
         {
@@ -496,23 +464,15 @@ genCmpDJump (iCode *ic, asmop *right, int opcode, int sign, symbol *target)
     wassert (0);
 
   mc6800_emitBranch ("jmp", target);
-  if (!dryRun)
-    mc6800_emitLabel (next);
+  mc6800_emitLabel (next);
 }
 
 static void
 genCmpDValue (iCode *ic, asmop *right, int opcode, int sign)
 {
-  bool dryRun = mc6800_regallocDryRun ();
-  symbol *if_true = NULL;
-  symbol *end = NULL;
+  symbol *if_true = mc6800_newTempLabel ();
+  symbol *end = mc6800_newTempLabel ();
   asmop *result = AOP (IC_RESULT (ic));
-
-  if (!dryRun)
-    {
-      if_true = newiTempLabel (NULL);
-      end = newiTempLabel (NULL);
-    }
 
   // x < y, x >= y
   if (opcode == '<' || opcode == GE_OP)
@@ -538,11 +498,9 @@ genCmpDValue (iCode *ic, asmop *right, int opcode, int sign)
 
           mc6800_loadRegFromConst (acc, 0);
           mc6800_emitBranch ("bra", end);
-          if (!dryRun)
-            mc6800_emitLabel (if_true);
+          mc6800_emitLabel (if_true);
           mc6800_loadRegFromConst (acc, 1);
-          if (!dryRun)
-            mc6800_emitLabel (end);
+          mc6800_emitLabel (end);
         }
       else if (opcode == '<')
         {
@@ -586,11 +544,9 @@ genCmpDValue (iCode *ic, asmop *right, int opcode, int sign)
 
           mc6800_loadRegFromConst (acc, 0);
           mc6800_emitBranch ("bra", end);
-          if (!dryRun)
-            mc6800_emitLabel (if_true);
+          mc6800_emitLabel (if_true);
           mc6800_loadRegFromConst (acc, 1);
-          if (!dryRun)
-            mc6800_emitLabel (end);
+          mc6800_emitLabel (end);
         }
       else if (opcode == LE_OP)
         {
@@ -627,11 +583,9 @@ genCmpDValue (iCode *ic, asmop *right, int opcode, int sign)
 
           mc6800_loadRegFromConst (acc, 0);
           mc6800_emitBranch ("bra", end);
-          if (!dryRun)
-            mc6800_emitLabel (if_true);
+          mc6800_emitLabel (if_true);
           mc6800_loadRegFromConst (acc, 1);
-          if (!dryRun)
-            mc6800_emitLabel (end);
+          mc6800_emitLabel (end);
         }
       else if (opcode == LE_OP)
         {
@@ -670,11 +624,9 @@ genCmpDValue (iCode *ic, asmop *right, int opcode, int sign)
 
           mc6800_loadRegFromConst (mc6800_reg_b, 0);
           mc6800_emitBranch ("bra", end);
-          if (!dryRun)
-            mc6800_emitLabel (if_true);
+          mc6800_emitLabel (if_true);
           mc6800_loadRegFromConst (mc6800_reg_b, 1);
-          if (!dryRun)
-            mc6800_emitLabel (end);
+          mc6800_emitLabel (end);
         }
       else if (opcode == LE_OP)
         {
@@ -717,7 +669,6 @@ static void
 genCmpCommon (iCode *ic, asmop *left, asmop *right, int opcode, int sign, symbol *target)
 {
   asmop *result = AOP (IC_RESULT (ic));
-  bool dryRun = mc6800_regallocDryRun ();
   struct xbases xbases;
 
   wassert (opcode == '<' || opcode == GE_OP);
@@ -754,9 +705,7 @@ genCmpCommon (iCode *ic, asmop *left, asmop *right, int opcode, int sign, symbol
 
   if (target)
     {
-      symbol *next = NULL;
-      if (!dryRun)
-        next = newiTempLabel (NULL);
+      symbol *next = mc6800_newTempLabel ();
 
       mc6800_pullAccs (pushedaccs);
       if (sign)
@@ -774,20 +723,14 @@ genCmpCommon (iCode *ic, asmop *left, asmop *right, int opcode, int sign, symbol
             mc6800_emitBranch ("bcs", next);
         }
       mc6800_emitBranch ("jmp", target);
-      if (!dryRun)
-        mc6800_emitLabel (next);
+      mc6800_emitLabel (next);
     }
   else
     {
       if (sign)
         {
-          symbol *if_true = NULL;
-          symbol *end = NULL;
-          if (!dryRun)
-            {
-              if_true = newiTempLabel (NULL);
-              end = newiTempLabel (NULL);
-            }
+          symbol *if_true = mc6800_newTempLabel ();
+          symbol *end = mc6800_newTempLabel ();
 
           if (opcode == '<')
             mc6800_emitBranch ("blt", if_true);
@@ -795,11 +738,9 @@ genCmpCommon (iCode *ic, asmop *left, asmop *right, int opcode, int sign, symbol
             mc6800_emitBranch ("bge", if_true);
           mc6800_loadRegFromConst (acc, 0);
           mc6800_emitBranch ("bra", end);
-          if (!dryRun)
-            mc6800_emitLabel (if_true);
+          mc6800_emitLabel (if_true);
           mc6800_loadRegFromConst (acc, 1);
-          if (!dryRun)
-            mc6800_emitLabel (end);
+          mc6800_emitLabel (end);
         }
       else if (opcode == '<')
         {
@@ -1061,9 +1002,7 @@ genCmpEQorNE_JumpX (iCode *ic, iCode *ifx, asmop *left, asmop *right)
   if (mc6800_regDead (X_IDX, ic))
     mc6800_reg_x->isFree = true;
 
-  symbol *next = NULL;
-  if (!mc6800_regallocDryRun ())
-    next = newiTempLabel (NULL);
+  symbol *next = mc6800_newTempLabel ();
   if ((ic->op == EQ_OP && IC_TRUE (ifx)) || (ic->op == NE_OP && IC_FALSE (ifx)))
     mc6800_emitBranch ("bne", next);
   else
@@ -1072,17 +1011,13 @@ genCmpEQorNE_JumpX (iCode *ic, iCode *ifx, asmop *left, asmop *right)
     mc6800_emitBranch ("jmp", IC_TRUE (ifx));
   else
     mc6800_emitBranch ("jmp", IC_FALSE (ifx));
-  if (!mc6800_regallocDryRun ())
-    mc6800_emitLabel (next);
+  mc6800_emitLabel (next);
 }
 
 static void
 genCmpEQorNE_JumpReg (iCode *ic, iCode *ifx, asmop *left, asmop *right)
 {
-  bool dryRun = mc6800_regallocDryRun ();
-  symbol *done = NULL;
-  if (!dryRun)
-    done = newiTempLabel (NULL);
+  symbol *done = mc6800_newTempLabel ();
 
   mc6800_setupXForAop (right);
   if (right->type == AOP_REG)
@@ -1098,17 +1033,14 @@ genCmpEQorNE_JumpReg (iCode *ic, iCode *ifx, asmop *left, asmop *right)
         mc6800_emitOp ("tsta", MODE_INH, "");
       else
         mc6800_accopWithAop ("cmp", mc6800_reg_a, right, 1);
-      if (!dryRun)
-        mc6800_emitLabel (done);
+      mc6800_emitLabel (done);
     }
   else if (mc6800_aopIsLitVal (right, 0, 1, 0))
     mc6800_emitOpWithAcc ("tst", left->aopu.aop_reg[0], MODE_INH, "");
   else
     mc6800_accopWithAop ("cmp", left->aopu.aop_reg[0], right, 0);
 
-  symbol *next = NULL;
-  if (!mc6800_regallocDryRun ())
-    next = newiTempLabel (NULL);
+  symbol *next = mc6800_newTempLabel ();
   if ((ic->op == EQ_OP && IC_TRUE (ifx)) || (ic->op == NE_OP && IC_FALSE (ifx)))
     mc6800_emitBranch ("bne", next);
   else
@@ -1117,8 +1049,7 @@ genCmpEQorNE_JumpReg (iCode *ic, iCode *ifx, asmop *left, asmop *right)
     mc6800_emitBranch ("jmp", IC_TRUE (ifx));
   else
     mc6800_emitBranch ("jmp", IC_FALSE (ifx));
-  if (!mc6800_regallocDryRun ())
-    mc6800_emitLabel (next);
+  mc6800_emitLabel (next);
 }
 
 // Example: 32-bit comparison
@@ -1131,14 +1062,8 @@ static void
 genCmpEQorNE_JumpWord (iCode *ic, iCode *ifx, asmop *left, asmop *right)
 {
   struct xbases xbases;
-  bool dryRun = mc6800_regallocDryRun ();
-  symbol *equal = NULL;
-  symbol *unequal = NULL;
-  if (!dryRun)
-    {
-      equal = newiTempLabel (NULL);
-      unequal = newiTempLabel (NULL);
-    }
+  symbol *equal = mc6800_newTempLabel ();
+  symbol *unequal = mc6800_newTempLabel ();
   symbol *target = IC_TRUE (ifx);
   if (!target)
     target = IC_FALSE (ifx);
@@ -1166,17 +1091,14 @@ genCmpEQorNE_JumpWord (iCode *ic, iCode *ifx, asmop *left, asmop *right)
     {
       mc6800_emitBranch ("bne", unequal);
       mc6800_emitBranch ("jmp", target);
-      if (!dryRun)
-        mc6800_emitLabel (unequal);
+      mc6800_emitLabel (unequal);
     }
   else
     {
       mc6800_emitBranch ("beq", equal);
-      if (!dryRun)
-        mc6800_emitLabel (unequal);
+      mc6800_emitLabel (unequal);
       mc6800_emitBranch ("jmp", target);
-      if (!dryRun)
-        mc6800_emitLabel (equal);
+      mc6800_emitLabel (equal);
     }
   mc6800_freeXBases (&xbases);
 }
@@ -1212,10 +1134,7 @@ genCmpEQorNE_Jump (iCode *ic, iCode *ifx, asmop *left, asmop *right)
   //   cmp  right      ; may omit for zero
   // done:
   //   Z = (left == right)
-  bool dryRun = mc6800_regallocDryRun ();
-  symbol *done = NULL;
-  if (!dryRun)
-    done = newiTempLabel (NULL);
+  symbol *done = mc6800_newTempLabel ();
 
   struct xbases xbases;
   reg_info *acc = mc6800_chooseAcc (ic, MC6800MASK_D);
@@ -1241,15 +1160,13 @@ genCmpEQorNE_Jump (iCode *ic, iCode *ifx, asmop *left, asmop *right)
       if (offset + 1 < left->size)
         mc6800_emitBranch ("bne", done);
     }
-  if (!dryRun && left->size > 1)
+  if (left->size > 1)
     mc6800_emitLabel (done);
 
   // PUL preserves Z.
   mc6800_pullAccs (pushedaccs);
   mc6800_freeXBases (&xbases);
-  symbol *next = NULL;
-  if (!mc6800_regallocDryRun ())
-    next = newiTempLabel (NULL);
+  symbol *next = mc6800_newTempLabel ();
   if ((ic->op == EQ_OP && IC_TRUE (ifx)) || (ic->op == NE_OP && IC_FALSE (ifx)))
     mc6800_emitBranch ("bne", next);
   else
@@ -1258,18 +1175,14 @@ genCmpEQorNE_Jump (iCode *ic, iCode *ifx, asmop *left, asmop *right)
     mc6800_emitBranch ("jmp", IC_TRUE (ifx));
   else
     mc6800_emitBranch ("jmp", IC_FALSE (ifx));
-  if (!mc6800_regallocDryRun ())
-    mc6800_emitLabel (next);
+  mc6800_emitLabel (next);
 }
 
 static void
 genCmpEQorNE_ValueX (iCode *ic, asmop *left, asmop *right)
 {
   wassert (IS_AOP_X (left));
-  bool dryRun = mc6800_regallocDryRun ();
-  symbol *done = NULL;
-  if (!dryRun)
-    done = newiTempLabel (NULL);
+  symbol *done = mc6800_newTempLabel ();
 
   asmop *result = AOP (IC_RESULT (ic));
   reg_info *acc = mc6800_chooseResultAcc (ic);
@@ -1306,8 +1219,7 @@ genCmpEQorNE_ValueX (iCode *ic, asmop *left, asmop *right)
   else
     mc6800_emitBranch ("beq", done);
   mc6800_emitOpWithAcc ("inc", acc, MODE_INH, "");
-  if (!dryRun)
-    mc6800_emitLabel (done);
+  mc6800_emitLabel (done);
 
   // Restore X after the store.
   if (mc6800_regDead (X_IDX, ic))
@@ -1337,10 +1249,7 @@ genCmpEQorNE_Value1 (iCode *ic, asmop *left, asmop *right)
 {
   asmop *result = AOP (IC_RESULT (ic));
   reg_info *acc = mc6800_chooseResultAcc (ic);
-  bool dryRun = mc6800_regallocDryRun ();
-  symbol *done = NULL;
-  if (!dryRun)
-    done = newiTempLabel (NULL);
+  symbol *done = mc6800_newTempLabel ();
 
   // SBA destroys A.
   if (right->type == AOP_REG)
@@ -1367,8 +1276,7 @@ genCmpEQorNE_Value1 (iCode *ic, asmop *left, asmop *right)
         {
           mc6800_emitBranch ("beq", done);
           mc6800_emitOp ("ldaa", MODE_IMM, "#0x01");
-          if (!dryRun)
-            mc6800_emitLabel (done);
+          mc6800_emitLabel (done);
         }
       mc6800_setupXForAop (result);
       mc6800_storeRegToAop (acc, result, 0);
@@ -1402,8 +1310,7 @@ genCmpEQorNE_Value1 (iCode *ic, asmop *left, asmop *right)
       mc6800_emitOpWithAcc ("cmp", acc, MODE_IMM, "#0x01");
       mc6800_emitBranch ("beq", done);
       mc6800_emitOpWithAcc ("clr", acc, MODE_INH, "");
-      if (!dryRun)
-        mc6800_emitLabel (done);
+      mc6800_emitLabel (done);
       goto storeResult;
     }
 
@@ -1442,8 +1349,7 @@ genCmpEQorNE_Value1 (iCode *ic, asmop *left, asmop *right)
       mc6800_loadRegFromAop (acc, left, 0);
       mc6800_emitBranch ("beq", done);
       mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x01");
-      if (!dryRun)
-        mc6800_emitLabel (done);
+      mc6800_emitLabel (done);
       goto storeResult;
     }
 
@@ -1462,8 +1368,7 @@ genCmpEQorNE_Value1 (iCode *ic, asmop *left, asmop *right)
       else
         mc6800_emitBranch ("beq", done);
       mc6800_emitOpWithAcc ("inc", acc, MODE_INH, "");
-      if (!dryRun)
-        mc6800_emitLabel (done);
+      mc6800_emitLabel (done);
     }
   else if (input != acc && mc6800_regDead (other->rIdx, ic))
     {
@@ -1503,8 +1408,7 @@ genCmpEQorNE_Value1 (iCode *ic, asmop *left, asmop *right)
         {
           mc6800_emitBranch ("beq", done);
           mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x01");
-          if (!dryRun)
-            mc6800_emitLabel (done);
+          mc6800_emitLabel (done);
         }
     }
 
@@ -1518,14 +1422,8 @@ storeResult:
 static void
 genCmpEQorNE_ValueD (iCode *ic, asmop *left, asmop *right)
 {
-  bool dryRun = mc6800_regallocDryRun ();
-  symbol *unequal = NULL;
-  symbol *done = NULL;
-  if (!dryRun)
-    {
-      unequal = newiTempLabel (NULL);
-      done = newiTempLabel (NULL);
-    }
+  symbol *unequal = mc6800_newTempLabel ();
+  symbol *done = mc6800_newTempLabel ();
   asmop *result = AOP (IC_RESULT (ic));
   reg_info *acc = mc6800_chooseResultAcc (ic);
   int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
@@ -1557,14 +1455,12 @@ genCmpEQorNE_ValueD (iCode *ic, asmop *left, asmop *right)
     mc6800_accopWithAop ("cmp", other, right, second);
   mc6800_emitBranch ("beq", done);
 
-  if (!dryRun)
-    mc6800_emitLabel (unequal);
+  mc6800_emitLabel (unequal);
   if (ic->op == EQ_OP)
     mc6800_emitOpWithAcc ("clr", acc, MODE_INH, "");
   else
     mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x01");
-  if (!dryRun)
-    mc6800_emitLabel (done);
+  mc6800_emitLabel (done);
 
   mc6800_setupXForAop (result);
   mc6800_storeRegToAop (acc, result, 0);
@@ -1581,14 +1477,8 @@ static void
 genCmpEQorNE_ValueWords (iCode *ic, asmop *left, asmop *right)
 {
   struct xbases xbases;
-  bool dryRun = mc6800_regallocDryRun ();
-  symbol *equal = NULL;
-  symbol *unequal = NULL;
-  if (!dryRun)
-    {
-      equal = newiTempLabel (NULL);
-      unequal = newiTempLabel (NULL);
-    }
+  symbol *equal = mc6800_newTempLabel ();
+  symbol *unequal = mc6800_newTempLabel ();
   asmop *result = AOP (IC_RESULT (ic));
   reg_info *acc = mc6800_chooseResultAcc (ic);
   int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
@@ -1615,17 +1505,14 @@ genCmpEQorNE_ValueWords (iCode *ic, asmop *left, asmop *right)
     {
       mc6800_emitBranch ("bne", unequal);
       mc6800_emitOpWithAcc ("inc", acc, MODE_INH, "");
-      if (!dryRun)
-        mc6800_emitLabel (unequal);
+      mc6800_emitLabel (unequal);
     }
   else
     {
       mc6800_emitBranch ("beq", equal);
-      if (!dryRun)
-        mc6800_emitLabel (unequal);
+      mc6800_emitLabel (unequal);
       mc6800_emitOpWithAcc ("inc", acc, MODE_INH, "");
-      if (!dryRun)
-        mc6800_emitLabel (equal);
+      mc6800_emitLabel (equal);
     }
 
   mc6800_switchXToAop (&xbases, result);
@@ -1638,14 +1525,8 @@ static void
 genCmpEQorNE_ValueBytes (iCode *ic, asmop *left, asmop *right)
 {
   struct xbases xbases;
-  bool dryRun = mc6800_regallocDryRun ();
-  symbol *earlyExit = NULL;
-  symbol *done = NULL;
-  if (!dryRun)
-    {
-      earlyExit = newiTempLabel (NULL);
-      done = newiTempLabel (NULL);
-    }
+  symbol *earlyExit = mc6800_newTempLabel ();
+  symbol *done = mc6800_newTempLabel ();
   asmop *result = AOP (IC_RESULT (ic));
   reg_info *acc = mc6800_chooseResultAcc (ic);
   int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
@@ -1665,11 +1546,9 @@ genCmpEQorNE_ValueBytes (iCode *ic, asmop *left, asmop *right)
       mc6800_loadRegFromAop (acc, left, 0);
       mc6800_emitOpWithAcc ("cmp", acc, MODE_IMM, "#0x01");
       mc6800_emitBranch ("beq", done);
-      if (!dryRun)
-        mc6800_emitLabel (earlyExit);
+      mc6800_emitLabel (earlyExit);
       mc6800_emitOpWithAcc ("clr", acc, MODE_INH, "");
-      if (!dryRun)
-        mc6800_emitLabel (done);
+      mc6800_emitLabel (done);
       goto storeResult;
     }
 
@@ -1714,8 +1593,7 @@ genCmpEQorNE_ValueBytes (iCode *ic, asmop *left, asmop *right)
   if (ic->op == EQ_OP)
     {
       // earlyExit: Acc holds zero iff all bytes match.
-      if (!dryRun)
-        mc6800_emitLabel (earlyExit);
+      mc6800_emitLabel (earlyExit);
       mc6800_emitOpWithAcc ("neg", acc, MODE_INH, "");
       mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x01");
       mc6800_emitOpWithAcc ("sbc", acc, MODE_IMM, "#0x00");
@@ -1727,11 +1605,9 @@ genCmpEQorNE_ValueBytes (iCode *ic, asmop *left, asmop *right)
       //   lda #1
       // done:
       mc6800_emitBranch ("beq", done);
-      if (!dryRun)
-        mc6800_emitLabel (earlyExit);
+      mc6800_emitLabel (earlyExit);
       mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x01");
-      if (!dryRun)
-        mc6800_emitLabel (done);
+      mc6800_emitLabel (done);
     }
 
 storeResult:
