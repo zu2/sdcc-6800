@@ -1577,10 +1577,43 @@ genCmpEQorNE_Value (iCode *ic, asmop *left, asmop *right)
 
   // Compare one byte at a time.
   struct xbases xbases;
+  bool dryRun = mc6800_regallocDryRun ();
+  symbol *earlyExit = NULL;
+  symbol *done = NULL;
+  if (!dryRun)
+    {
+      earlyExit = newiTempLabel (NULL);
+      done = newiTempLabel (NULL);
+    }
   asmop *result = AOP (IC_RESULT (ic));
   reg_info *acc = mc6800_chooseResultAcc (ic);
   int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
   mc6800_setupXBases (&xbases, left, right, result);
+
+  // Shortcut: left == 1.
+  if (ic->op == EQ_OP && right->type == AOP_LIT && mc6800_aopIsLitVal (right, 0, right->size, 1))
+    {
+      mc6800_switchXToAop (&xbases, left);
+      // All upper bytes must be zero.
+      if (left->size > 1)
+        {
+          mc6800_loadRegFromAop (acc, left, 1);
+          for (int offset = 2; offset < left->size; offset++)
+            mc6800_accopWithAop ("ora", acc, left, offset);
+          mc6800_emitBranch ("bne", earlyExit);
+        }
+
+      // The low byte already holds 1 on a match.
+      mc6800_loadRegFromAop (acc, left, 0);
+      mc6800_emitOpWithAcc ("cmp", acc, MODE_IMM, "#0x01");
+      mc6800_emitBranch ("beq", done);
+      if (!dryRun)
+        mc6800_emitLabel (earlyExit);
+      mc6800_emitOpWithAcc ("clr", acc, MODE_INH, "");
+      if (!dryRun)
+        mc6800_emitLabel (done);
+      goto storeResult;
+    }
 
   // Shortcut: compare with zero.
   if (right->type == AOP_LIT && mc6800_aopIsLitVal (right, 0, right->size, 0))
@@ -1596,17 +1629,9 @@ genCmpEQorNE_Value (iCode *ic, asmop *left, asmop *right)
       // Example: 16-bit comparison
       //   lda  left+1
       //   sub  right+1    ; may omit for zero
-      //   bne  done
+      //   bne  earlyExit
       //   lda  left
       //   sub  right      ; may omit for zero
-      // done:
-      //   neg
-      //   C = (left != right)
-      bool dryRun = mc6800_regallocDryRun ();
-      symbol *done = NULL;
-      if (!dryRun)
-        done = newiTempLabel (NULL);
-
       for (int offset = 0; offset < left->size; offset++)
         {
           // lda left
@@ -1622,26 +1647,36 @@ genCmpEQorNE_Value (iCode *ic, asmop *left, asmop *right)
               mc6800_accopWithAop ("sub", acc, right, offset);
             }
 
-          // bne done
+          // bne earlyExit
           if (offset + 1 < left->size)
-            mc6800_emitBranch ("bne", done);
+            mc6800_emitBranch ("bne", earlyExit);
         }
-      if (!dryRun && left->size > 1)
-        mc6800_emitLabel (done);
     }
 
-  // C = (difference != 0)
-  mc6800_emitOpWithAcc ("neg", acc, MODE_INH, "");
   if (ic->op == EQ_OP)
     {
+      // earlyExit: Acc holds zero iff all bytes match.
+      if (!dryRun)
+        mc6800_emitLabel (earlyExit);
+      mc6800_emitOpWithAcc ("neg", acc, MODE_INH, "");
       mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x01");
       mc6800_emitOpWithAcc ("sbc", acc, MODE_IMM, "#0x00");
     }
   else
     {
-      mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
-      mc6800_emitOpWithAcc ("rol", acc, MODE_INH, "");
+      // beq done         ; Acc already holds zero
+      // earlyExit:
+      //   lda #1
+      // done:
+      mc6800_emitBranch ("beq", done);
+      if (!dryRun)
+        mc6800_emitLabel (earlyExit);
+      mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x01");
+      if (!dryRun)
+        mc6800_emitLabel (done);
     }
+
+storeResult:
   mc6800_switchXToAop (&xbases, result);
   mc6800_storeRegToAop (acc, result, 0);
   mc6800_pullAccs (pushedaccs);
