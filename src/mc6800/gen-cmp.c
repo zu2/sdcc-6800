@@ -1524,47 +1524,59 @@ genCmpEQorNE_Value (iCode *ic, asmop *left, asmop *right)
     }
 
   // Compare one byte at a time.
-  // Example: 16-bit comparison
-  //   lda  left+1
-  //   sub  right+1    ; may omit for zero
-  //   bne  done
-  //   lda  left
-  //   sub  right      ; may omit for zero
-  // done:
-  //   neg
-  //   C = (left != right)
-  bool dryRun = mc6800_regallocDryRun ();
-  symbol *done = NULL;
-  if (!dryRun)
-    done = newiTempLabel (NULL);
-
   struct xbases xbases;
   asmop *result = AOP (IC_RESULT (ic));
   reg_info *acc = mc6800_chooseResultAcc (ic);
   int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
   mc6800_setupXBases (&xbases, left, right, result);
 
-  for (int offset = 0; offset < left->size; offset++)
+  // Shortcut: compare with zero.
+  if (right->type == AOP_LIT && mc6800_aopIsLitVal (right, 0, right->size, 0))
     {
-      // lda left
       mc6800_switchXToAop (&xbases, left);
-      mc6800_loadRegFromAop (acc, left, offset);
-
-      // sub right
-      // For multi-byte stack operands, X must address right at every exit.
-      if ((left->size > 1 && left->type == AOP_SOF && right->type == AOP_SOF)
-          || !mc6800_aopIsLitVal (right, offset, 1, 0))
-        {
-          mc6800_switchXToAop (&xbases, right);
-          mc6800_accopWithAop ("sub", acc, right, offset);
-        }
-
-      // bne done
-      if (offset + 1 < left->size)
-        mc6800_emitBranch ("bne", done);
+      mc6800_loadRegFromAop (acc, left, 0);
+      for (int offset = 1; offset < left->size; offset++)
+        mc6800_accopWithAop ("ora", acc, left, offset);
     }
-  if (!dryRun && left->size > 1)
-    mc6800_emitLabel (done);
+  else
+    {
+      // Common case.
+      // Example: 16-bit comparison
+      //   lda  left+1
+      //   sub  right+1    ; may omit for zero
+      //   bne  done
+      //   lda  left
+      //   sub  right      ; may omit for zero
+      // done:
+      //   neg
+      //   C = (left != right)
+      bool dryRun = mc6800_regallocDryRun ();
+      symbol *done = NULL;
+      if (!dryRun)
+        done = newiTempLabel (NULL);
+
+      for (int offset = 0; offset < left->size; offset++)
+        {
+          // lda left
+          mc6800_switchXToAop (&xbases, left);
+          mc6800_loadRegFromAop (acc, left, offset);
+
+          // sub right
+          // For multi-byte stack operands, X must address right at every exit.
+          if ((left->size > 1 && left->type == AOP_SOF && right->type == AOP_SOF)
+              || !mc6800_aopIsLitVal (right, offset, 1, 0))
+            {
+              mc6800_switchXToAop (&xbases, right);
+              mc6800_accopWithAop ("sub", acc, right, offset);
+            }
+
+          // bne done
+          if (offset + 1 < left->size)
+            mc6800_emitBranch ("bne", done);
+        }
+      if (!dryRun && left->size > 1)
+        mc6800_emitLabel (done);
+    }
 
   // C = (difference != 0)
   mc6800_emitOpWithAcc ("neg", acc, MODE_INH, "");
