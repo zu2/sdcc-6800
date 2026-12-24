@@ -1127,28 +1127,12 @@ genCmpEQorNE_JumpReg (iCode *ic, iCode *ifx, asmop *left, asmop *right)
 static void
 genCmpEQorNE_CmpWord (struct xbases *xbases, asmop *left, asmop *right, int offset)
 {
-  if (right->type == AOP_SOF)
-    {
-      // Both operands need X as the stack base.
-      asmop *tmp = mc6800_allocTempAop (2);
-      mc6800_switchXToAop (xbases, right);
-      mc6800_loadRegFromAop (mc6800_reg_x, right, offset);
-      mc6800_storeRegToAop (mc6800_reg_x, tmp, 0);
-      mc6800_reg_x->isFree = true;
+  mc6800_switchXToAop (xbases, left);
+  mc6800_loadRegFromAop (mc6800_reg_x, left, offset);
 
-      mc6800_switchXToAop (xbases, left);
-      mc6800_loadRegFromAop (mc6800_reg_x, left, offset);
-      mc6800_emitOpw_o ("cpx", tmp, 0);
-      mc6800_freeTempAop (tmp);
-    }
-  else
-    {
-      mc6800_switchXToAop (xbases, left);
-      mc6800_loadRegFromAop (mc6800_reg_x, left, offset);
-      // LDX already set Z.
-      if (!mc6800_aopIsLitVal (right, offset, 2, 0))
-        mc6800_emitOpw_o ("cpx", right, offset);
-    }
+  // LDX already set Z.
+  if (!mc6800_aopIsLitVal (right, offset, 2, 0))
+    mc6800_emitOpw_o ("cpx", right, offset);
   mc6800_reg_x->isFree = true;
 }
 
@@ -1214,7 +1198,7 @@ genCmpEQorNE_Jump (iCode *ic, iCode *ifx, asmop *left, asmop *right)
     }
 
   // Compare two bytes at a time.
-  if (left->size % 2 == 0 && mc6800_regDead (X_IDX, ic))
+  if (left->size % 2 == 0 && right->type != AOP_SOF && mc6800_regDead (X_IDX, ic))
     {
       genCmpEQorNE_JumpWord (ic, ifx, left, right);
       return;
@@ -1508,7 +1492,7 @@ genCmpEQorNE_Value (iCode *ic, asmop *left, asmop *right)
     }
 
   // Compare two bytes at a time.
-  if (left->size % 2 == 0 && mc6800_regDead (X_IDX, ic))
+  if (left->size % 2 == 0 && right->type != AOP_SOF && mc6800_regDead (X_IDX, ic))
     {
       genCmpEQorNE_ValueWord (ic, left, right);
       return;
