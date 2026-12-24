@@ -1123,19 +1123,12 @@ genCmpEQorNE_JumpReg (iCode *ic, iCode *ifx, asmop *left, asmop *right)
     mc6800_emitLabel (next);
 }
 
-// Compare one word and leave Z set if equal.
-static void
-genCmpEQorNE_CmpWord (struct xbases *xbases, asmop *left, asmop *right, int offset)
-{
-  mc6800_switchXToAop (xbases, left);
-  mc6800_loadRegFromAop (mc6800_reg_x, left, offset);
-
-  // LDX already set Z.
-  if (!mc6800_aopIsLitVal (right, offset, 2, 0))
-    mc6800_emitOpw_o ("cpx", right, offset);
-  mc6800_reg_x->isFree = true;
-}
-
+// Example: 32-bit comparison
+//   ldx  left+2
+//   cpx  right+2    ; omit for zero
+//   bne  unequal
+//   ldx  left
+//   cpx  right      ; omit for zero
 static void
 genCmpEQorNE_JumpWord (iCode *ic, iCode *ifx, asmop *left, asmop *right)
 {
@@ -1154,13 +1147,21 @@ genCmpEQorNE_JumpWord (iCode *ic, iCode *ifx, asmop *left, asmop *right)
 
   mc6800_setupXBases (&xbases, left, right, NULL);
 
-  int last = left->size - 2;
-  for (int offset = 0; offset < last; offset += 2)
+  for (int offset = 0; offset < left->size; offset += 2)
     {
-      genCmpEQorNE_CmpWord (&xbases, left, right, offset);
-      mc6800_emitBranch ("bne", unequal);
+      // ldx left
+      mc6800_switchXToAop (&xbases, left);
+      mc6800_loadRegFromAop (mc6800_reg_x, left, offset);
+
+      // cpx right
+      if (!mc6800_aopIsLitVal (right, offset, 2, 0))
+        mc6800_emitOpw_o ("cpx", right, offset);
+      mc6800_reg_x->isFree = true;
+
+      // bne unequal
+      if (offset + 2 < left->size)
+        mc6800_emitBranch ("bne", unequal);
     }
-  genCmpEQorNE_CmpWord (&xbases, left, right, last);
 
   // Jump if equal.
   if ((ic->op == EQ_OP && IC_TRUE (ifx)) || (ic->op == NE_OP && IC_FALSE (ifx)))
@@ -1205,6 +1206,14 @@ genCmpEQorNE_Jump (iCode *ic, iCode *ifx, asmop *left, asmop *right)
     }
 
   // Compare one byte at a time.
+  // Example: 16-bit comparison
+  //   lda  left+1
+  //   cmp  right+1    ; may omit for zero
+  //   bne  done
+  //   lda  left
+  //   cmp  right      ; may omit for zero
+  // done:
+  //   Z = (left == right)
   bool dryRun = mc6800_regallocDryRun ();
   symbol *done = NULL;
   if (!dryRun)
@@ -1217,15 +1226,20 @@ genCmpEQorNE_Jump (iCode *ic, iCode *ifx, asmop *left, asmop *right)
 
   for (int offset = 0; offset < left->size; offset++)
     {
+      // lda left
       mc6800_switchXToAop (&xbases, left);
       mc6800_loadRegFromAop (acc, left, offset);
-      // End each comparison with the same X base.
+
+      // cmp right
+      // For multi-byte stack operands, X must address right at every exit.
       if ((left->size > 1 && left->type == AOP_SOF && right->type == AOP_SOF)
           || !mc6800_aopIsLitVal (right, offset, 1, 0))
         {
           mc6800_switchXToAop (&xbases, right);
           mc6800_accopWithAop ("cmp", acc, right, offset);
         }
+
+      // bne done
       if (offset + 1 < left->size)
         mc6800_emitBranch ("bne", done);
     }
@@ -1427,6 +1441,12 @@ genCmpEQorNE_ValueReg (iCode *ic, asmop *left, asmop *right)
   mc6800_pullAccs (pushedaccs);
 }
 
+// Example: 32-bit comparison
+//   ldx  left+2
+//   cpx  right+2    ; omit for zero
+//   bne  unequal
+//   ldx  left
+//   cpx  right      ; omit for zero
 static void
 genCmpEQorNE_ValueWord (iCode *ic, asmop *left, asmop *right)
 {
@@ -1445,13 +1465,21 @@ genCmpEQorNE_ValueWord (iCode *ic, asmop *left, asmop *right)
   mc6800_setupXBases (&xbases, left, right, result);
   mc6800_emitOpWithAcc ("clr", acc, MODE_INH, "");
 
-  int last = left->size - 2;
-  for (int offset = 0; offset < last; offset += 2)
+  for (int offset = 0; offset < left->size; offset += 2)
     {
-      genCmpEQorNE_CmpWord (&xbases, left, right, offset);
-      mc6800_emitBranch ("bne", unequal);
+      // ldx left
+      mc6800_switchXToAop (&xbases, left);
+      mc6800_loadRegFromAop (mc6800_reg_x, left, offset);
+
+      // cpx right
+      if (!mc6800_aopIsLitVal (right, offset, 2, 0))
+        mc6800_emitOpw_o ("cpx", right, offset);
+      mc6800_reg_x->isFree = true;
+
+      // bne unequal
+      if (offset + 2 < left->size)
+        mc6800_emitBranch ("bne", unequal);
     }
-  genCmpEQorNE_CmpWord (&xbases, left, right, last);
 
   if (ic->op == EQ_OP)
     {
@@ -1499,6 +1527,15 @@ genCmpEQorNE_Value (iCode *ic, asmop *left, asmop *right)
     }
 
   // Compare one byte at a time.
+  // Example: 16-bit comparison
+  //   lda  left+1
+  //   sub  right+1    ; may omit for zero
+  //   bne  done
+  //   lda  left
+  //   sub  right      ; may omit for zero
+  // done:
+  //   neg
+  //   C = (left != right)
   bool dryRun = mc6800_regallocDryRun ();
   symbol *done = NULL;
   if (!dryRun)
@@ -1512,15 +1549,20 @@ genCmpEQorNE_Value (iCode *ic, asmop *left, asmop *right)
 
   for (int offset = 0; offset < left->size; offset++)
     {
+      // lda left
       mc6800_switchXToAop (&xbases, left);
       mc6800_loadRegFromAop (acc, left, offset);
-      // End each comparison with the same X base.
+
+      // sub right
+      // For multi-byte stack operands, X must address right at every exit.
       if ((left->size > 1 && left->type == AOP_SOF && right->type == AOP_SOF)
           || !mc6800_aopIsLitVal (right, offset, 1, 0))
         {
           mc6800_switchXToAop (&xbases, right);
           mc6800_accopWithAop ("sub", acc, right, offset);
         }
+
+      // bne done
       if (offset + 1 < left->size)
         mc6800_emitBranch ("bne", done);
     }
