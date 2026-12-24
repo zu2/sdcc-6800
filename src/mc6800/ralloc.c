@@ -506,110 +506,85 @@ removePointerCopy (iCode *dic, eBBlock *ebp)
   hTabDeleteItem (&iCodehTab, dic->key, dic, DELETE_ITEM, NULL);
 }
 
-/*---------------------------------------------------------------------*/
-/* packPointerOp - see if we can move an offset from addition iCode    */
-/*                 to the pointer iCode to used indexed addr mode      */
-/* The z80-related ports do this in SDCCopt.c, offsetFoldUse()         */
-/*---------------------------------------------------------------------*/
+/* Fold pointer addition into indexed loads and stores. */
 static void
-packPointerOp (iCode * ic)
+packPointerOp (iCode *ic)
 {
-  operand * pointer;
-  operand * offsetOp;
-  operand * nonOffsetOp;
-  iCode * dic;
-  iCode * uic;
-  int key;
+  operand *pointer;
 
-  if (POINTER_SET (ic))
-    {
-      pointer = IC_RESULT (ic);
-      offsetOp = IC_LEFT (ic);
-    }
-  else if (POINTER_GET (ic))
-    {
-      pointer = IC_LEFT (ic);
-      offsetOp = IC_RIGHT (ic);
-    }
+  if (POINTER_GET (ic))
+    pointer = IC_LEFT (ic);
+  else if (POINTER_SET (ic))
+    pointer = IC_RESULT (ic);
   else
     return;
 
-  if (!IS_ITEMP (pointer))
+  if (!IS_ITEMP (pointer) || OP_SYMBOL (pointer)->remat ||
+      bitVectnBitsOn (OP_DEFS (pointer)) != 1)
     return;
 
-  /* If the pointer is rematerializable, it's already fully optimized */
-  if (OP_SYMBOL (pointer)->remat)
+  /* pointer = base + literal */
+  iCode *dic = hTabItemWithKey (iCodehTab, bitVectFirstBit (OP_DEFS (pointer)));
+  if (!dic || dic->op != '+' || !IS_OP_LITERAL (IC_RIGHT (dic)))
     return;
 
-  if (offsetOp && IS_OP_LITERAL (offsetOp) && !isEqualVal (OP_VALUE (offsetOp), 0))
-    return;
-  if (offsetOp && IS_SYMOP (offsetOp))
-    return;
-
-  /* There must be only one definition */
-  if (bitVectnBitsOn (OP_DEFS (pointer)) != 1)
-    return;
-  /* find the definition */
-  if (!(dic = hTabItemWithKey (iCodehTab, bitVectFirstBit (OP_DEFS (pointer)))))
+  double displacement = operandLitValue (IC_RIGHT (dic));
+  if (displacement < 0)
     return;
 
-  if (dic->op == '+' && IS_OP_LITERAL (IC_RIGHT (dic)) && operandLitValue (IC_RIGHT (dic)) >= 0)
+  /* narrowRead() may have added an offset to a load.
+     Check the last byte of every access before changing any of them. */
+  for (int key = 0; key < OP_USES (pointer)->size; key++)
     {
-      nonOffsetOp = IC_LEFT (dic);
-      offsetOp = IC_RIGHT (dic);
-    }
-  else
-    return;
+      if (!bitVectBitValue (OP_USES (pointer), key))
+        continue;
 
+      iCode *uic = hTabItemWithKey (iCodehTab, key);
+      operand *offset;
+      int size;
 
-  /* Now check all of the uses to make sure they are all get/set pointer */
-  /* and don't already have a non-zero offset operand */
-  for (key=0; key<OP_USES (pointer)->size; key++)
-    {
-      if (bitVectBitValue (OP_USES (pointer), key))
+      if (POINTER_GET (uic))
         {
-          uic = hTabItemWithKey (iCodehTab, key);
-          if (POINTER_GET (uic))
-            {
-              if (IC_RIGHT (uic) && IS_OP_LITERAL (IC_RIGHT (uic)) && !isEqualVal (OP_VALUE (IC_RIGHT (uic)), 0))
-                return;
-              if (IC_RIGHT (uic) && IS_SYMOP (IC_RIGHT (uic)))
-                return;
-              if (operandLitValue (offsetOp) + getSize (operandType (IC_RESULT (uic))) - 1 > 255)
-                return;
-            }
-          else if (POINTER_SET (uic))
-            {
-              if (!isOperandEqual (IC_RESULT (uic), pointer) || isOperandEqual (IC_RIGHT (uic), pointer))
-                return;
-              if (IC_LEFT (uic) && IS_OP_LITERAL (IC_LEFT (uic)) && !isEqualVal (OP_VALUE (IC_LEFT (uic)), 0))
-                return;
-              if (IC_LEFT (uic) && IS_SYMOP (IC_LEFT (uic)))
-                return;
-              if (operandLitValue (offsetOp) + getSize (operandType (IC_RIGHT (uic))) - 1 > 255)
-                return;
-            }
-          else
+          offset = IC_RIGHT (uic);
+          size = getSize (operandType (IC_RESULT (uic)));
+        }
+      else if (POINTER_SET (uic))
+        {
+          if (!isOperandEqual (IC_RESULT (uic), pointer) || isOperandEqual (IC_RIGHT (uic), pointer))
             return;
+          offset = IC_LEFT (uic);
+          size = getSize (operandType (IC_RIGHT (uic)));
         }
+      else
+        return;
+
+      double first = displacement + mc6800_decodePointerOffset (offset);
+      if (first < 0 || first + size - 1 > 255)
+        return;
     }
 
-  /* Everything checks out. Move the literal or rematerializable offset */
-  /* to the pointer get/set iCodes */
-  for (key=0; key<OP_USES (pointer)->size; key++)
+  /* Each use can have a different offset. */
+  for (int key = 0; key < OP_USES (pointer)->size; key++)
     {
-      if (bitVectBitValue (OP_USES (pointer), key))
+      if (!bitVectBitValue (OP_USES (pointer), key))
+        continue;
+
+      iCode *uic = hTabItemWithKey (iCodehTab, key);
+
+      if (POINTER_GET (uic))
         {
-          uic = hTabItemWithKey (iCodehTab, key);
-          if (POINTER_GET (uic))
-            IC_RIGHT (uic) = offsetOp;
-          else
-            IC_LEFT (uic) = offsetOp;
+          int offset = mc6800_decodePointerOffset (IC_RIGHT (uic));
+          IC_RIGHT (uic) = operandFromLit (displacement + offset);
+        }
+      else
+        {
+          int offset = mc6800_decodePointerOffset (IC_LEFT (uic));
+          IC_LEFT (uic) = operandFromLit (displacement + offset);
         }
     }
 
-  /* Put the remaining operand on the right and convert to assignment     */
-  IC_RIGHT (dic) = nonOffsetOp;
+  /* pointer = base */
+  IC_RIGHT (dic) = IC_LEFT (dic);
   IC_LEFT (dic) = NULL;
   SET_ISADDR (IC_RESULT (dic), 0);
   dic->op = '=';

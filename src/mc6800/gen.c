@@ -5399,11 +5399,10 @@ stackBasedOffset (operand * opOffset)
 }
 
 /*-----------------------------------------------------------------*/
-/* decodePointerOffset - the literal offset of a pointer get/set,  */
-/*                       0 if there is none                        */
+/* Return the byte offset of a pointer load or store.            */
 /*-----------------------------------------------------------------*/
-static int
-decodePointerOffset (operand * opOffset)
+int
+mc6800_decodePointerOffset (const operand *opOffset)
 {
   if (!opOffset)
     return 0;
@@ -5436,7 +5435,7 @@ genUnpackBitsImmed (operand * left, operand *right, operand * result, iCode * ic
 
   D (emitcode (";     genUnpackBitsImmed", ""));
 
-  litOffset = decodePointerOffset (right);
+  litOffset = mc6800_decodePointerOffset (right);
 
   mc6800_aopOp (result, ic, true);
   size = getSize (operandType (result));
@@ -5709,7 +5708,7 @@ genDataPointerGet (operand * left, operand * right, operand * result, iCode * ic
 
   D (emitcode (";     genDataPointerGet", ""));
 
-  litOffset = decodePointerOffset (right);
+  litOffset = mc6800_decodePointerOffset (right);
 
   mc6800_aopOp (result, ic, true);
   size = getSize (operandType (result));
@@ -5835,7 +5834,7 @@ genPackBitsImmed (operand * result, operand * left, sym_link * etype, operand * 
 
   mc6800_aopOp (right, ic, false);
   size = AOP_SIZE (right);
-  litOffset = decodePointerOffset (left);
+  litOffset = mc6800_decodePointerOffset (left);
 
   derefaop = aopDerefAop (AOP (result), litOffset);
   derefaop->size = size;
@@ -6284,7 +6283,7 @@ genDataPointerSet (operand * left, operand * right, operand * result, iCode * ic
 
   mc6800_aopOp (right, ic, false);
   size = AOP_SIZE (right);
-  litOffset = decodePointerOffset (left);
+  litOffset = mc6800_decodePointerOffset (left);
 
   derefaop = aopDerefAop (AOP (result), litOffset);
   derefaop->size = size;
@@ -7761,7 +7760,7 @@ genmc6800iCode (iCode *ic, bool emitGenerated)
           mc6800_aopOp (IC_RESULT (ic), ic, !POINTER_SET (ic));
           if (POINTER_SET (ic))
             {
-              destaop = aopDerefAop (AOP (IC_RESULT (ic)), decodePointerOffset (IC_LEFT (ic)));
+              destaop = aopDerefAop (AOP (IC_RESULT (ic)), mc6800_decodePointerOffset (IC_LEFT (ic)));
               destaop->size = tmpaop[1]->size;
               mc6800_freeAsmop (IC_RESULT (ic), NULL);
             }
