@@ -6280,74 +6280,88 @@ genPointerSet (iCode * ic)
     genPackBitsImmed (result, left, operandType (result)->next, right, ic);
 }
 
-/*-----------------------------------------------------------------*/
-/* genIfx - generate code for Ifx statement                        */
-/*-----------------------------------------------------------------*/
+// Jump if condition is true or false.
 static void
-genIfx (iCode * ic)
+genIfx (iCode *ic)
 {
   operand *cond = IC_COND (ic);
+  symbol *if_thru = mc6800_newTempLabel ();
+  symbol *if_true;
+  symbol *xPointer;
 
   D (emitcode (";     genIfx", ""));
 
+  if (IC_TRUE (ic))
+    if_true = mc6800_newTempLabel ();
+  else
+    if_true = if_thru;
+
   mc6800_aopOp (cond, ic, false);
-  mc6800_setupXForAop (AOP (cond));
+  asmop *aop = AOP (cond);
 
-  /* If the condition is a literal, we can just do an unconditional */
-  /* branch or no branch */
-  if (AOP_TYPE (cond) == AOP_LIT || AOP_TYPE (cond) == AOP_STL)
+  // Constant or stack address.
+  if (aop->type == AOP_LIT || aop->type == AOP_STL)
     {
-      unsigned long long lit = AOP_TYPE (cond) == AOP_STL ? 1 : ullFromVal (AOP (cond)->aopu.aop_lit);
-      mc6800_freeAsmop (cond, NULL);
-
-      if (lit)
+      if (aop->type == AOP_STL || ullFromVal (aop->aopu.aop_lit))
         {
           if (IC_TRUE (ic))
             mc6800_emitBranch ("jmp", IC_TRUE (ic));
         }
-      else
-        {
-          if (IC_FALSE (ic))
-            mc6800_emitBranch ("jmp", IC_FALSE (ic));
-        }
-      ic->generated = 1;
-      return;
+      else if (IC_FALSE (ic))
+        mc6800_emitBranch ("jmp", IC_FALSE (ic));
+      goto release;
     }
 
-  /* evaluate the operand */
-  asmop *aop = AOP (cond);
-  int offset = aop->size - 1;
-  reg_info *reg = aop->type == AOP_REG ? aop->aopu.aop_reg[0] : NULL;
-
-  if (aop->size == 1 && (reg == mc6800_reg_a || reg == mc6800_reg_b))
-    mc6800_emitOpWithAcc ("tst", reg, MODE_INH, "");
-  else if (IS_AOP_X (aop))
-    mc6800_emitOp ("cpx", MODE_IMM, "#0");
+  // A or B
+  if (IS_AOP_A (aop) || IS_AOP_B (aop))
+    mc6800_emitOpWithAcc ("tst", aop->aopu.aop_reg[0], MODE_INH, "");
   else if (IS_AOP_D (aop))
     {
-      symbol *tlbl = mc6800_newTempLabel ();
-
-      mc6800_emitOp ("tstb", MODE_INH, "");
-      mc6800_emitBranch ("bne", tlbl);
-      mc6800_emitOp ("tsta", MODE_INH, "");
-      mc6800_emitLabel (tlbl);
+      if (mc6800_regDead (A_IDX, ic))
+        {
+          // A + B == 256 leaves A = 0 and C = 1.
+          mc6800_emitOp ("aba", MODE_INH, "");
+          mc6800_emitOp ("adca", MODE_IMM, "#0");
+        }
+      else
+        {
+          mc6800_emitOp ("tstb", MODE_INH, "");
+          mc6800_emitBranch ("bne", if_true);
+          mc6800_emitOp ("tsta", MODE_INH, "");
+        }
     }
+  else if (IS_AOP_X (aop))
+    mc6800_emitOp ("cpx", MODE_IMM, "#0");
   else if (aop->type == AOP_REG)
     werror (E_INTERNAL_ERROR, __FILE__, __LINE__, "Bad rIdx in genIfx");
-  else if (aop->size == 2 && !IS_FLOAT (operandType (cond)) && mc6800_regDead (X_IDX, ic) &&
-    (aop->type == AOP_DIR || aop->type == AOP_EXT || aop->type == AOP_IMMD))
-    {
-      mc6800_emitOpw_o ("ldx", aop, 0);
-      mc6800_reg_x->aop = NULL;
-    }
+  // One byte, both accumulators live.
   else if (aop->size == 1 && !mc6800_regDead (A_IDX, ic) && !mc6800_regDead (B_IDX, ic))
-    mc6800_rmwWithAop ("tst", aop, 0);
+    {
+      mc6800_setupXForAop (aop);
+      mc6800_rmwWithAop ("tst", aop, 0);
+    }
+  // Words, low word first. Each LDX destroys the stack base.
+  else if (mc6800_regDead (X_IDX, ic) && !IS_FLOAT (operandType (cond)) &&
+           (aop->size == 2 || (aop->size % 2 == 0 && !isOperandVolatile (cond, false) &&
+            !(aop->type == AOP_SOF && mc6800_far_frame))))
+    {
+      for (int offset = 0; offset < aop->size; offset += 2)
+        {
+          mc6800_setupXForAop (aop);
+          mc6800_loadRegFromAop (mc6800_reg_x, aop, offset);
+          mc6800_reg_x->isFree = true;
+          if (offset + 2 < aop->size)
+            mc6800_emitBranch ("bne", if_true);
+        }
+    }
+  // Bytes. Ignore the sign of floating-point zero.
   else
     {
-      int pushedaccs;
+      int offset = aop->size - 1;
+      reg_info *reg = mc6800_chooseAcc (ic, MC6800MASK_D);
 
-      reg = mc6800_chooseAcc (ic, MC6800MASK_D);
-      pushedaccs = mc6800_pushLiveAccs (ic, reg->mask);
+      mc6800_setupXForAop (aop);
+      int pushedaccs = mc6800_pushLiveAccs (ic, reg->mask);
       mc6800_loadRegFromAop (reg, aop, offset--);
       if (IS_FLOAT (operandType (cond)))
         mc6800_emitOpWithAcc ("and", reg, MODE_IMM, "#0x7F");
@@ -6355,11 +6369,25 @@ genIfx (iCode * ic)
         mc6800_accopWithAop ("ora", reg, aop, offset--);
       mc6800_pullAccs (pushedaccs);
     }
-  /* the result is now in the z flag bit */
+
+  // Z is set if the condition is zero.
+  xPointer = _G.xPointer;
+  if (IC_TRUE (ic))
+    {
+      mc6800_emitBranch ("beq", if_thru);
+      mc6800_emitLabel (if_true);
+      mc6800_emitBranch ("jmp", IC_TRUE (ic));
+    }
+  else
+    {
+      mc6800_emitBranch ("bne", if_thru);
+      mc6800_emitBranch ("jmp", IC_FALSE (ic));
+    }
+  mc6800_emitLabel (if_thru);
+  _G.xPointer = xPointer;
+
+release:
   mc6800_freeAsmop (cond, NULL);
-
-  mc6800_genIfxJump (ic, "a");
-
   ic->generated = 1;
 }
 
