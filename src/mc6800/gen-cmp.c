@@ -1330,6 +1330,19 @@ genCmpEQorNE_Value1 (iCode *ic, asmop *left, asmop *right)
 
   // Try shortcuts.
 
+  // Compare _Bool with zero.
+  //   ldab left
+  //   eorb #1       ; EQ only
+  if (left->op && IS_BOOL (operandType (left->op))
+      && mc6800_aopIsLitVal (right, 0, 1, 0))
+    {
+      mc6800_switchXToAop (&xbases, left);
+      mc6800_loadRegFromAop (acc, left, 0);
+      if (ic->op == EQ_OP)
+        mc6800_emitOpWithAcc ("eor", acc, MODE_IMM, "#0x01");
+      goto storeResult;
+    }
+
   // Compare with zero.
   //   clrb
   //   cmpb left     ; C = (left != 0)
