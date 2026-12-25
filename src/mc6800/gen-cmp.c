@@ -668,7 +668,7 @@ genCmpD (iCode *ic, asmop *right, int opcode, int sign, symbol *target)
 static void
 genCmpCommon (iCode *ic, asmop *left, asmop *right, int opcode, int sign, symbol *target)
 {
-  asmop *result = AOP (IC_RESULT (ic));
+  asmop *result = NULL;
   struct xbases xbases;
 
   wassert (opcode == '<' || opcode == GE_OP);
@@ -684,7 +684,10 @@ genCmpCommon (iCode *ic, asmop *left, asmop *right, int opcode, int sign, symbol
   if (target)
     acc = mc6800_chooseAcc (ic, MC6800MASK_D);
   else
-    acc = mc6800_chooseResultAcc (ic);
+    {
+      result = AOP (IC_RESULT (ic));
+      acc = mc6800_chooseResultAcc (ic);
+    }
   int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
   mc6800_setupXBases (&xbases, left, right, result);
 
@@ -837,7 +840,8 @@ mc6800_genCmp (iCode *ic, iCode *ifx)
 
   mc6800_aopOp (IC_LEFT (ic), ic, false);
   mc6800_aopOp (IC_RIGHT (ic), ic, false);
-  mc6800_aopOp (IC_RESULT (ic), ic, true);
+  if (!ifx)
+    mc6800_aopOp (IC_RESULT (ic), ic, true);
   asmop *left = AOP (IC_LEFT (ic));
   asmop *right = AOP (IC_RIGHT (ic));
 
@@ -932,9 +936,10 @@ releaseAsmop:
     mc6800_freeTempAop (ltmp);
   mc6800_freeAsmop (IC_RIGHT (ic), NULL);
   mc6800_freeAsmop (IC_LEFT (ic), NULL);
-  mc6800_freeAsmop (IC_RESULT (ic), NULL);
   if (ifx)
     ifx->generated = 1;
+  else
+    mc6800_freeAsmop (IC_RESULT (ic), NULL);
 }
 
 static bool
@@ -1730,7 +1735,8 @@ mc6800_genCmpEQorNE (iCode *ic, iCode *ifx)
 
   mc6800_aopOp (IC_LEFT (ic), ic, false);
   mc6800_aopOp (IC_RIGHT (ic), ic, false);
-  mc6800_aopOp (IC_RESULT (ic), ic, true);
+  if (!ifx)
+    mc6800_aopOp (IC_RESULT (ic), ic, true);
   asmop *left = AOP (IC_LEFT (ic));
   asmop *right = AOP (IC_RIGHT (ic));
 
@@ -1785,7 +1791,8 @@ releaseAsmop:
     mc6800_freeTempAop (ltmp);
   mc6800_freeAsmop (IC_RIGHT (ic), NULL);
   mc6800_freeAsmop (IC_LEFT (ic), NULL);
-  mc6800_freeAsmop (IC_RESULT (ic), NULL);
   if (ifx)
     ifx->generated = 1;
+  else
+    mc6800_freeAsmop (IC_RESULT (ic), NULL);
 }

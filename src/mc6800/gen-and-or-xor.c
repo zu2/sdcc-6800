@@ -275,19 +275,12 @@ genAndToAop (asmop *left, asmop *right, asmop *result, iCode *ic)
 void
 mc6800_genAnd (iCode * ic, iCode * ifx)
 {
-  operand *left, *right, *result;
+  operand *left, *right;
 
   D (emitcode (";     genAnd", ""));
 
   mc6800_aopOp ((left = IC_LEFT (ic)), ic, false);
   mc6800_aopOp ((right = IC_RIGHT (ic)), ic, false);
-  mc6800_aopOp ((result = IC_RESULT (ic)), ic, true);
-
-  if (IS_AOP_X (AOP (result)) && (AOP_TYPE (left) == AOP_SOF || AOP_TYPE (right) == AOP_SOF))
-    {
-      mc6800_unimplemented (__FILE__, __LINE__);
-      goto release;
-    }
 
   /* if left is a literal & right is not then exchange them */
   if (AOP_TYPE (left) == AOP_LIT && AOP_TYPE (right) != AOP_LIT)
@@ -305,15 +298,21 @@ mc6800_genAnd (iCode * ic, iCode * ifx)
       left = tmp;
     }
 
-  if (AOP_TYPE (result) == AOP_CRY)
+  if (ifx)
     genAndIfx (AOP (left), AOP (right), ic, ifx);
   else
-    genAndToAop (AOP (left), AOP (right), AOP (result), ic);
+    {
+      operand *result = IC_RESULT (ic);
+      mc6800_aopOp (result, ic, true);
+      if (IS_AOP_X (AOP (result)) && (AOP_TYPE (left) == AOP_SOF || AOP_TYPE (right) == AOP_SOF))
+        mc6800_unimplemented (__FILE__, __LINE__);
+      else
+        genAndToAop (AOP (left), AOP (right), AOP (result), ic);
+      mc6800_freeAsmop (result, NULL);
+    }
 
-release:
   mc6800_freeAsmop (left, NULL);
   mc6800_freeAsmop (right, NULL);
-  mc6800_freeAsmop (result, NULL);
 }
 
 static bool
@@ -444,19 +443,12 @@ genOrToAop (asmop *left, asmop *right, asmop *result, iCode *ic)
 void
 mc6800_genOr (iCode * ic, iCode * ifx)
 {
-  operand *left, *right, *result;
+  operand *left, *right;
 
   D (emitcode (";     genOr", ""));
 
   mc6800_aopOp ((left = IC_LEFT (ic)), ic, false);
   mc6800_aopOp ((right = IC_RIGHT (ic)), ic, false);
-  mc6800_aopOp ((result = IC_RESULT (ic)), ic, true);
-
-  if (IS_AOP_X (AOP (result)) && (AOP_TYPE (left) == AOP_SOF || AOP_TYPE (right) == AOP_SOF))
-    {
-      mc6800_unimplemented (__FILE__, __LINE__);
-      goto release;
-    }
 
   /* if left is a literal & right is not then exchange them */
   if (AOP_TYPE (left) == AOP_LIT && AOP_TYPE (right) != AOP_LIT)
@@ -474,15 +466,21 @@ mc6800_genOr (iCode * ic, iCode * ifx)
       left = tmp;
     }
 
-  if (AOP_TYPE (result) == AOP_CRY)
+  if (ifx)
     genOrIfx (AOP (left), AOP (right), ic, ifx);
   else
-    genOrToAop (AOP (left), AOP (right), AOP (result), ic);
+    {
+      operand *result = IC_RESULT (ic);
+      mc6800_aopOp (result, ic, true);
+      if (IS_AOP_X (AOP (result)) && (AOP_TYPE (left) == AOP_SOF || AOP_TYPE (right) == AOP_SOF))
+        mc6800_unimplemented (__FILE__, __LINE__);
+      else
+        genOrToAop (AOP (left), AOP (right), AOP (result), ic);
+      mc6800_freeAsmop (result, NULL);
+    }
 
-release:
   mc6800_freeAsmop (left, NULL);
   mc6800_freeAsmop (right, NULL);
-  mc6800_freeAsmop (result, NULL);
 }
 
 static bool
@@ -643,19 +641,12 @@ genXorToAop (asmop *left, asmop *right, asmop *result, iCode *ic)
 void
 mc6800_genXor (iCode * ic, iCode * ifx)
 {
-  operand *left, *right, *result;
+  operand *left, *right;
 
   D (emitcode (";     genXor", ""));
 
   mc6800_aopOp ((left = IC_LEFT (ic)), ic, false);
   mc6800_aopOp ((right = IC_RIGHT (ic)), ic, false);
-  mc6800_aopOp ((result = IC_RESULT (ic)), ic, true);
-
-  if (IS_AOP_X (AOP (result)) && (AOP_TYPE (left) == AOP_SOF || AOP_TYPE (right) == AOP_SOF))
-    {
-      mc6800_unimplemented (__FILE__, __LINE__);
-      goto release;
-    }
 
   /* if left is a literal & right is not then exchange them */
   if (AOP_TYPE (left) == AOP_LIT && AOP_TYPE (right) != AOP_LIT)
@@ -673,13 +664,19 @@ mc6800_genXor (iCode * ic, iCode * ifx)
       left = tmp;
     }
 
-  if (AOP_TYPE (result) == AOP_CRY)
+  if (ifx)
     genXorIfx (AOP (left), AOP (right), ic, ifx);
   else
-    genXorToAop (AOP (left), AOP (right), AOP (result), ic);
+    {
+      operand *result = IC_RESULT (ic);
+      mc6800_aopOp (result, ic, true);
+      if (IS_AOP_X (AOP (result)) && (AOP_TYPE (left) == AOP_SOF || AOP_TYPE (right) == AOP_SOF))
+        mc6800_unimplemented (__FILE__, __LINE__);
+      else
+        genXorToAop (AOP (left), AOP (right), AOP (result), ic);
+      mc6800_freeAsmop (result, NULL);
+    }
 
-release:
   mc6800_freeAsmop (left, NULL);
   mc6800_freeAsmop (right, NULL);
-  mc6800_freeAsmop (result, NULL);
 }

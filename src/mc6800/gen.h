@@ -28,7 +28,6 @@ typedef enum
   AOP_REG,       /* is in registers */
   AOP_DIR,       /* operand using direct addressing mode */
   AOP_IMMD,      /* immediate value for eg. remateriazable */
-  AOP_CRY,       /* the condition flags contain the value of this */
   AOP_EXT,       /* operand using extended addressing mode */
   AOP_SOF,       /* operand at an offset on the stack */
   AOP_STL,       /* operand is an address on the stack */
