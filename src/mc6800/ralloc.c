@@ -690,21 +690,21 @@ splitPointerStore (iCode *ic, eBBlock *ebp)
   addiCodeToeBBlock (ebp, load, ic);
 }
 
-// !(x < y) -> x >= y, !(x > y) -> x <= y
-static void
+// Fold one NOT into the preceding comparison.
+static bool
 packCmpNot (iCode *ic, eBBlock *ebp)
 {
   iCode *notic = ic->next;
 
   if (!notic || notic->op != '!')
-    return;
+    return false;
 
   sym_link *left = operandType (IC_LEFT (ic));
   sym_link *right = operandType (IC_RIGHT (ic));
 
   if (!(IS_INTEGRAL (left) && IS_INTEGRAL (right)) &&
       !(IS_PTR (left) && IS_PTR (right)))
-    return;
+    return false;
 
   operand *tmp = IC_RESULT (ic);
   operand *result = IC_RESULT (notic);
@@ -712,16 +712,35 @@ packCmpNot (iCode *ic, eBBlock *ebp)
   if (!IS_ITEMP (tmp) || !IS_ITEMP (IC_LEFT (notic)) || tmp->key != IC_LEFT (notic)->key ||
       !IS_ITEMP (result) || operandSize (tmp) != 1 || operandSize (result) != 1 ||
       IS_OP_VOLATILE (tmp) || IS_OP_VOLATILE (result) || IS_BITFIELD (operandType (result)))
-    return;
+    return false;
 
   if (bitVectnBitsOn (OP_DEFS (tmp)) != 1 || !bitVectBitValue (OP_DEFS (tmp), ic->key) ||
       bitVectnBitsOn (OP_USES (tmp)) != 1 || !bitVectBitValue (OP_USES (tmp), notic->key))
-    return;
+    return false;
 
-  if (ic->op == '<')
-    ic->op = GE_OP;
-  else
-    ic->op = LE_OP;
+  switch (ic->op)
+    {
+    case '<':
+      ic->op = GE_OP;
+      break;
+    case '>':
+      ic->op = LE_OP;
+      break;
+    case LE_OP:
+      ic->op = '>';
+      break;
+    case GE_OP:
+      ic->op = '<';
+      break;
+    case EQ_OP:
+      ic->op = NE_OP;
+      break;
+    case NE_OP:
+      ic->op = EQ_OP;
+      break;
+    default:
+      return false;
+    }
 
   bitVectUnSetBit (OP_DEFS (tmp), ic->key);
   bitVectUnSetBit (OP_USES (tmp), notic->key);
@@ -734,6 +753,7 @@ packCmpNot (iCode *ic, eBBlock *ebp)
 
   remiCodeFromeBBlock (ebp, notic);
   hTabDeleteItem (&iCodehTab, notic->key, notic, DELETE_ITEM, NULL);
+  return true;
 }
 
 // (char)(x < y) -> x < y
@@ -787,11 +807,24 @@ packRegisters (eBBlock ** ebpp, int count)
 
       for (ic = ebp->sch; ic; ic = ic->next)
         {
-          if (ic->op == '<' || ic->op == '>')
-            packCmpNot (ic, ebp);
+          // !x -> x == 0
+          if (ic->op == '!')
+            {
+              sym_link *type = operandType (IC_LEFT (ic));
+
+              if (IS_INTEGRAL (type) || IS_PTR (type))
+                {
+                  ic->op = EQ_OP;
+                  IC_RIGHT (ic) = operandFromValue (valCastLiteral (type, 0, 0), false);
+                }
+            }
 
           if (IS_CONDITIONAL (ic))
-            packCmpCast (ic, ebp);
+            {
+              while (packCmpNot (ic, ebp))
+                ;
+              packCmpCast (ic, ebp);
+            }
         }
 
       do
