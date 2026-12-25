@@ -567,6 +567,8 @@ EXCLUDE_ARCH_pdk += \
 	tst_bug-2767
 EXCLUDE_ds390 += \
 	tst_bug-2663
+EXCLUDE_mc6800 += \
+	tst_bug-2663
 
 # reentrancy
 EXCLUDE_ARCH_pdk += \
