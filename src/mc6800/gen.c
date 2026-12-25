@@ -2074,88 +2074,55 @@ aopGet (asmop * aop, int loffset)
 /* genNot - generate code for ! operation                          */
 /*-----------------------------------------------------------------*/
 static void
-genNot (iCode * ic)
+genNot (iCode *ic)
 {
-  int pushedaccs;
-  reg_info *reg;
-  asmop *aop;
-  int offset;
+  sym_link *type = operandType (IC_LEFT (ic));
   struct xbases xbases;
 
   D (emitcode (";     genNot", ""));
 
-  /* assign asmOps to operand & result */
+  // packRegisters() converts !x to x == 0 for integers and pointers.
+  // Only floats and function symbols remain.
   mc6800_aopOp (IC_LEFT (ic), ic, false);
   mc6800_aopOp (IC_RESULT (ic), ic, true);
-  aop = AOP (IC_LEFT (ic));
-  if (IS_AOP_A (AOP (IC_RESULT (ic))) || IS_AOP_B (AOP (IC_RESULT (ic))))
-    reg = AOP (IC_RESULT (ic))->aopu.aop_reg[0];
-  else if (IS_AOP_D (aop))
-    reg = mc6800_reg_a;
-  else
-    reg = mc6800_chooseAcc (ic, MC6800MASK_D & ~(aop->type == AOP_REG ? aop->aopu.aop_reg[0]->mask : 0));
-  pushedaccs = mc6800_pushLiveAccs (ic, reg->mask | (IS_AOP_D (aop) ? MC6800MASK_A : 0));
-  mc6800_setupXBases (&xbases, aop, NULL, AOP (IC_RESULT (ic)));
-  mc6800_switchXToAop (&xbases, aop);
+  asmop *left = AOP (IC_LEFT (ic));
+  asmop *result = AOP (IC_RESULT (ic));
 
-  offset = aop->size - 1;
-  if (IS_BOOL (operandType (IC_LEFT (ic))))
+  reg_info *acc = mc6800_chooseResultAcc (ic);
+  int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
+  mc6800_setupXBases (&xbases, left, NULL, result);
+  mc6800_switchXToAop (&xbases, left);
+
+  if (IS_FLOAT (type))
     {
-      mc6800_loadRegFromAop (reg, aop, 0);
-      mc6800_emitOpWithAcc ("eor", reg, MODE_IMM, "#0x01");
+      // Ignore the sign bit so +0.0 and -0.0 compare equal.
+      mc6800_loadRegFromAop (acc, left, 3);
+      mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x7F");
+      mc6800_accopWithAop ("ora", acc, left, 2);
+      mc6800_accopWithAop ("ora", acc, left, 1);
+      mc6800_accopWithAop ("ora", acc, left, 0);
+
+      // NEG sets C if x != 0. Result = 1 - C.
+      mc6800_emitOpWithAcc ("neg", acc, MODE_INH, "");
+      mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x01");
+      mc6800_emitOpWithAcc ("sbc", acc, MODE_IMM, "#0x00");
     }
-  else if (aop->type == AOP_LIT)
-    mc6800_loadRegFromConst (reg, !ullFromVal (aop->aopu.aop_lit));
-  else if (aop->type == AOP_STL)
-    mc6800_loadRegFromConst (reg, 0);
-  else if (aop->type == AOP_REG && aop->size == 1)
+  else if (IS_FUNC (type))
     {
-      mc6800_emitOpWithAcc ("cmp", aop->aopu.aop_reg[0], MODE_IMM, "#0x01");
-      mc6800_emitOpWithAcc ("lda", reg, MODE_IMM, "#0x00");
-      mc6800_emitOpWithAcc ("rol", reg, MODE_INH, "");
-    }
-  else if (aop->type != AOP_REG && aop->size == 1)
-    {
-      mc6800_loadRegFromConst (reg, 0);
-      mc6800_accopWithAop ("cmp", reg, aop, 0);
-      mc6800_emitOpWithAcc ("sbc", reg, MODE_IMM, "#0xff");
+      // Test both bytes of the function address.
+      mc6800_loadRegFromAop (acc, left, 1);
+      mc6800_accopWithAop ("ora", acc, left, 0);
+
+      // NEG sets C if x != 0. Result = 1 - C.
+      mc6800_emitOpWithAcc ("neg", acc, MODE_INH, "");
+      mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x01");
+      mc6800_emitOpWithAcc ("sbc", acc, MODE_IMM, "#0x00");
     }
   else
-    {
-      if (IS_AOP_D (aop))
-        {
-          mc6800_emitOp ("aba", MODE_INH, "");
-          mc6800_emitOp ("adca", MODE_IMM, "#0xff");
-        }
-      else if (IS_AOP_X (aop))
-        {
-          const char *tmp = allocTemp ();
+    wassert (0);
 
-          mc6800_emitOp ("stx", MODE_DIR, "*%s", tmp);
-          mc6800_emitOpWithAcc ("lda", reg, MODE_DIR, "*%s", tmp);
-          mc6800_emitOpWithAcc ("add", reg, MODE_DIR, "*%s+1", tmp);
-          mc6800_emitOpWithAcc ("adc", reg, MODE_IMM, "#0xff");
-          freeTemp (tmp);
-        }
-      else if (aop->type == AOP_REG)
-        werror (E_INTERNAL_ERROR, __FILE__, __LINE__, "Bad rIdx in genNot");
-      else
-        {
-          mc6800_loadRegFromAop (reg, aop, offset--);
-          if (IS_FLOAT (operandType (IC_LEFT (ic))))
-            mc6800_emitOpWithAcc ("and", reg, MODE_IMM, "#0x7F");
-          mc6800_accopWithAop ("add", reg, aop, offset--);
-          while (offset >= 0)
-            mc6800_accopWithAop ("adc", reg, aop, offset--);
-          mc6800_emitOpWithAcc ("adc", reg, MODE_IMM, "#0xff");
-        }
-      mc6800_emitOpWithAcc ("lda", reg, MODE_IMM, "#0x00");
-      mc6800_emitOpWithAcc ("sbc", reg, MODE_IMM, "#0xff");
-    }
-  if (IS_AOP_X (aop) && mc6800_regDead (X_IDX, ic))
-    mc6800_reg_x->isFree = true;
-  mc6800_switchXToAop (&xbases, AOP (IC_RESULT (ic)));
-  mc6800_storeRegToAop (reg, AOP (IC_RESULT (ic)), 0);
+  mc6800_switchXToAop (&xbases, result);
+  mc6800_storeRegToAop (acc, result, 0);
   mc6800_freeXBases (&xbases);
   mc6800_pullAccs (pushedaccs);
 
