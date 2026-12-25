@@ -987,8 +987,8 @@ mc6800_assignRegisters (ebbIndex * ebbi)
 
   packRegisters (ebbs, count);
 
-  for (int i = 0; i < count; i++)
-    for (ic = ebbs[i]->sch; ic; ic = ic->next)
+  for (int i = count - 1; i >= 0; i--)
+    for (ic = ebbs[i]->ech; ic; ic = ic->prev)
       if (ic->op == CAST || (ic->op == '=' && !POINTER_SET (ic)))
         removePointerCopy (ic, ebbs[i], ebbs);
 
