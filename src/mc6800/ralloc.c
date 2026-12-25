@@ -453,7 +453,7 @@ iCodeDominates (iCode *def, iCode *ic, eBBlock **ebbs)
 /*---------------------------------------------------------------------*/
 /* removePointerCopy - use the base pointer directly after packing     */
 /*---------------------------------------------------------------------*/
-static void
+static bool
 removePointerCopy (iCode *dic, eBBlock *ebp, eBBlock **ebbs)
 {
   operand *pointer = IC_RESULT (dic);
@@ -464,18 +464,18 @@ removePointerCopy (iCode *dic, eBBlock *ebp, eBBlock **ebbs)
       OP_SYMBOL (pointer)->remat || IS_OP_VOLATILE (pointer) || IS_OP_VOLATILE (base) ||
       bitVectnBitsOn (OP_DEFS (pointer)) != 1 || pointer->key == base->key ||
       dic->seq < ebp->fSeq || dic->seq > ebp->lSeq)
-    return;
+    return false;
 
   int nuses = bitVectnBitsOn (OP_USES (pointer));
   if (!nuses)
-    return;
+    goto remove;
 
   if (bitVectnBitsOn (OP_DEFS (base)) == 1)
     {
       // The definition of base must dominate the copy.
       iCode *def = hTabItemWithKey (iCodehTab, bitVectFirstBit (OP_DEFS (base)));
       if (!def || !iCodeDominates (def, dic, ebbs))
-        return;
+        return false;
 
       // The copy must dominate all uses.
       for (int key = 0; key < OP_USES (pointer)->size; key++)
@@ -483,7 +483,7 @@ removePointerCopy (iCode *dic, eBBlock *ebp, eBBlock **ebbs)
           {
             iCode *ic = hTabItemWithKey (iCodehTab, key);
             if (!ic || !iCodeDominates (dic, ic, ebbs))
-              return;
+              return false;
           }
     }
   else
@@ -496,10 +496,10 @@ removePointerCopy (iCode *dic, eBBlock *ebp, eBBlock **ebbs)
           if (!nuses)
             break;
           if (IS_SYMOP (IC_RESULT (ic)) && !POINTER_SET (ic) && IC_RESULT (ic)->key == base->key)
-            return;
+            return false;
         }
       if (nuses)
-        return;
+        return false;
     }
 
   for (int key = 0; key < OP_USES (pointer)->size; key++)
@@ -513,35 +513,60 @@ removePointerCopy (iCode *dic, eBBlock *ebp, eBBlock **ebbs)
         if (ic->op == IPUSH && ic->parmPush && IC_LEFT (ic)->key == pointer->key)
           continue;
 
+        // Pointer arithmetic.
+        if (ic->op == '+' || ic->op == '-')
+          {
+            if (ic->op == '+' && IC_LEFT (ic)->key == IC_RIGHT (ic)->key)
+              return false;
+            continue;
+          }
+
         // Dereference the pointer.
         if (POINTER_GET (ic))
           {
             if (IC_LEFT (ic)->key != pointer->key)
-              return;
+              return false;
           }
         else if (POINTER_SET (ic))
           {
             if (IC_RESULT (ic)->key != pointer->key || isOperandEqual (IC_RIGHT (ic), pointer))
-              return;
+              return false;
           }
         else
-          return;
+          return false;
 
         if (IS_BITVAR (operandType (pointer)->next) || IS_BITVAR (operandType (base)->next) ||
             IS_VOLATILE (operandType (base)->next) != IS_VOLATILE (operandType (pointer)->next) ||
             DCL_TYPE (operandType (base)) != DCL_TYPE (operandType (pointer)))
-          return;
+          return false;
       }
 
   for (int key = 0; key < OP_USES (pointer)->size; key++)
     if (bitVectBitValue (OP_USES (pointer), key))
       {
         iCode *ic = hTabItemWithKey (iCodehTab, key);
+        // p - p after substitution.
+        if (ic->op == '-' &&
+            (IC_LEFT (ic)->key == base->key || IC_RIGHT (ic)->key == base->key ||
+             IC_LEFT (ic)->key == IC_RIGHT (ic)->key))
+          {
+            ic->op = '=';
+            IC_RIGHT (ic) = operandFromValue (valRecastLitVal (operandType (IC_RESULT (ic)), valueFromLit (0.0)), false);
+            IC_LEFT (ic) = NULL;
+            IC_RESULT (ic) = operandFromOperand (IC_RESULT (ic));
+            IC_RESULT (ic)->isaddr = 0;
+            bitVectUnSetBit (OP_USES (base), key);
+            bitVectUnSetBit (OP_USES (pointer), key);
+            continue;
+          }
+
         operand **ptr;
         operand *newop = operandFromOperand (base);
 
         if (POINTER_SET (ic))
           ptr = &IC_RESULT (ic);
+        else if ((ic->op == '+' || ic->op == '-') && IC_RIGHT (ic)->key == pointer->key)
+          ptr = &IC_RIGHT (ic);
         else
           ptr = &IC_LEFT (ic);
 
@@ -551,10 +576,12 @@ removePointerCopy (iCode *dic, eBBlock *ebp, eBBlock **ebbs)
         bitVectUnSetBit (OP_USES (pointer), key);
       }
 
+remove:
   bitVectUnSetBit (OP_USES (base), dic->key);
   bitVectUnSetBit (OP_DEFS (pointer), dic->key);
   remiCodeFromeBBlock (ebp, dic);
   hTabDeleteItem (&iCodehTab, dic->key, dic, DELETE_ITEM, NULL);
+  return true;
 }
 
 /* Fold pointer addition into indexed loads and stores. */
@@ -1006,10 +1033,16 @@ mc6800_assignRegisters (ebbIndex * ebbi)
 
   packRegisters (ebbs, count);
 
-  for (int i = count - 1; i >= 0; i--)
-    for (ic = ebbs[i]->ech; ic; ic = ic->prev)
-      if (ic->op == CAST || (ic->op == '=' && !POINTER_SET (ic)))
-        removePointerCopy (ic, ebbs[i], ebbs);
+  bool changed;
+  do
+    {
+      changed = false;
+      for (int i = count - 1; i >= 0; i--)
+        for (ic = ebbs[i]->ech; ic; ic = ic->prev)
+          if (ic->op == CAST || (ic->op == '=' && !POINTER_SET (ic)))
+            changed |= removePointerCopy (ic, ebbs[i], ebbs);
+    }
+  while (changed);
 
   /* liveranges probably changed by register packing
      so we compute them again */
