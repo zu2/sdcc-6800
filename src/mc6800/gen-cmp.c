@@ -1330,6 +1330,19 @@ genCmpEQorNE_Value1 (iCode *ic, asmop *left, asmop *right)
 
   // Try shortcuts.
 
+  // B = (left == 0)
+  //   clrb
+  //   cmpb left
+  //   sbcb #0xff
+  if (ic->op == EQ_OP && !input && mc6800_aopIsLitVal (right, 0, 1, 0))
+    {
+      mc6800_switchXToAop (&xbases, left);
+      mc6800_emitOpWithAcc ("clr", acc, MODE_INH, "");
+      mc6800_accopWithAop ("cmp", acc, left, 0);
+      mc6800_emitOpWithAcc ("sbc", acc, MODE_IMM, "#0xff");
+      goto storeResult;
+    }
+
   // B = (left == 1)
   //   ldab left
   //   cmpb #1
@@ -1455,10 +1468,29 @@ storeResult:
 static void
 genCmpEQorNE_ValueD (iCode *ic, asmop *left, asmop *right)
 {
-  symbol *unequal = mc6800_newTempLabel ();
-  symbol *done = mc6800_newTempLabel ();
   asmop *result = AOP (IC_RESULT (ic));
   reg_info *acc = mc6800_chooseResultAcc (ic);
+
+  // Shortcut for B = (D == 0)
+  //   aba
+  //   adca #0xff    ; C = (D != 0)
+  //   ldab #0
+  //   sbcb #0xff
+  if (ic->op == EQ_OP && mc6800_aopIsLitVal (right, 0, 2, 0))
+    {
+      int pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_A | acc->mask);
+      mc6800_emitOp ("aba", MODE_INH, "");
+      mc6800_emitOp ("adca", MODE_IMM, "#0xff");
+      mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
+      mc6800_emitOpWithAcc ("sbc", acc, MODE_IMM, "#0xff");
+      mc6800_setupXForAop (result);
+      mc6800_storeRegToAop (acc, result, 0);
+      mc6800_pullAccs (pushedaccs);
+      return;
+    }
+
+  symbol *unequal = mc6800_newTempLabel ();
+  symbol *done = mc6800_newTempLabel ();
   int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
   mc6800_setupXForAop (right);
 
