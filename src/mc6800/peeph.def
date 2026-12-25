@@ -55,123 +55,130 @@ replace {
 
 replace {
 	bcs	%1
-	jmp	%5
+	%3	%5
 %1:
 } by {
-	; Peephole 2a	- eliminated jmp
+	; Peephole 2a	- eliminated jmp/bra
 	bcc	%5
 %1:
-} if labelInRange(%5), labelRefCountChange(%1 -1)
+} if same(%3 'jmp' 'bra'), labelInRange(%5), labelRefCountChange(%1 -1)
 
 replace {
 	bcc	%1
-	jmp	%5
+	%3	%5
 %1:
 } by {
-	; Peephole 2b	- eliminated jmp
+	; Peephole 2b	- eliminated jmp/bra
 	bcs	%5
 %1:
-} if labelInRange(%5), labelRefCountChange(%1 -1)
+} if same(%3 'jmp' 'bra'), labelInRange(%5), labelRefCountChange(%1 -1)
 
 replace {
 	beq	%1
-	jmp	%5
+	%3	%5
 %1:
 } by {
-	; Peephole 2c	- eliminated jmp
+	; Peephole 2c	- eliminated jmp/bra
 	bne	%5
 %1:
-} if labelInRange(%5), labelRefCountChange(%1 -1)
+} if same(%3 'jmp' 'bra'), labelInRange(%5), labelRefCountChange(%1 -1)
 
 replace {
 	bne	%1
-	jmp	%5
+	%3	%5
 %1:
 } by {
-	; Peephole 2d	- eliminated jmp
+	; Peephole 2d	- eliminated jmp/bra
 	beq	%5
 %1:
-} if labelInRange(%5), labelRefCountChange(%1 -1)
+} if same(%3 'jmp' 'bra'), labelInRange(%5), labelRefCountChange(%1 -1)
 
 replace {
 	bls	%1
-	jmp	%5
+	%3	%5
 %1:
 } by {
-	; Peephole 2g	- eliminated jmp
+	; Peephole 2g	- eliminated jmp/bra
 	bhi	%5
 %1:
-} if labelInRange(%5), labelRefCountChange(%1 -1)
+} if same(%3 'jmp' 'bra'), labelInRange(%5), labelRefCountChange(%1 -1)
 
 replace {
 	bhi	%1
-	jmp	%5
+	%3	%5
 %1:
 } by {
-	; Peephole 2h	- eliminated jmp
+	; Peephole 2h	- eliminated jmp/bra
 	bls	%5
 %1:
-} if labelInRange(%5), labelRefCountChange(%1 -1)
+} if same(%3 'jmp' 'bra'), labelInRange(%5), labelRefCountChange(%1 -1)
 
 replace {
 	ble	%1
-	jmp	%5
+	%3	%5
 %1:
 } by {
-	; Peephole 2i	- eliminated jmp
+	; Peephole 2i	- eliminated jmp/bra
 	bgt	%5
 %1:
-} if labelInRange(%5), labelRefCountChange(%1 -1)
+} if same(%3 'jmp' 'bra'), labelInRange(%5), labelRefCountChange(%1 -1)
 
 replace {
 	bgt	%1
-	jmp	%5
+	%3	%5
 %1:
 } by {
-	; Peephole 2j	- eliminated jmp
+	; Peephole 2j	- eliminated jmp/bra
 	ble	%5
 %1:
-} if labelInRange(%5), labelRefCountChange(%1 -1)
+} if same(%3 'jmp' 'bra'), labelInRange(%5), labelRefCountChange(%1 -1)
 
 replace {
 	bge	%1
-	jmp	%5
+	%3	%5
 %1:
 } by {
-	; Peephole 2k	- eliminated jmp
+	; Peephole 2k	- eliminated jmp/bra
 	blt	%5
 %1:
-} if labelInRange(%5), labelRefCountChange(%1 -1)
+} if same(%3 'jmp' 'bra'), labelInRange(%5), labelRefCountChange(%1 -1)
 
 replace {
 	blt	%1
-	jmp	%5
+	%3	%5
 %1:
 } by {
-	; Peephole 2l	- eliminated jmp
+	; Peephole 2l	- eliminated jmp/bra
 	bge	%5
 %1:
-} if labelInRange(%5), labelRefCountChange(%1 -1)
+} if same(%3 'jmp' 'bra'), labelInRange(%5), labelRefCountChange(%1 -1)
 
 replace {
 	bmi     %1
-	jmp     %5
+	%3	%5
 %1:
 } by {
-	; Peephole 2m   - eliminated jmp
+	; Peephole 2m   - eliminated jmp/bra
 	bpl     %5
 %1:
-} if labelInRange(%5), labelRefCountChange(%1 -1)
+} if same(%3 'jmp' 'bra'), labelInRange(%5), labelRefCountChange(%1 -1)
 
 replace {
 	bpl     %1
-	jmp     %5
+	%3	%5
 %1:
 } by {
-	; Peephole 2n   - eliminated jmp
+	; Peephole 2n   - eliminated jmp/bra
 	bmi     %5
 %1:
-} if labelInRange(%5), labelRefCountChange(%1 -1)
+} if same(%3 'jmp' 'bra'), labelInRange(%5), labelRefCountChange(%1 -1)
+
+replace restart {
+	%1	%5
+} by {
+	; Peephole BRJMP - branch to final target
+	%1	%6
+} if same(%1 'bcc' 'bcs' 'beq' 'bne' 'bge' 'blt' 'bgt' 'ble' 'bhi' 'bls' 'bmi' 'bpl' 'bvc' 'bvs' 'bra'), label5IsUncondJumpTo6(%5), notSame(%5 %6), labelInRange(%6), labelRefCountChange(%5 -1), labelRefCountChange(%6 +1)
 
 replace restart {
 	jmp	%5
