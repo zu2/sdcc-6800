@@ -466,11 +466,6 @@ removePointerCopy (iCode *dic, eBBlock *ebp, eBBlock **ebbs)
       dic->seq < ebp->fSeq || dic->seq > ebp->lSeq)
     return;
 
-  if (IS_BITVAR (operandType (pointer)->next) || IS_BITVAR (operandType (base)->next) ||
-      IS_VOLATILE (operandType (base)->next) != IS_VOLATILE (operandType (pointer)->next) ||
-      DCL_TYPE (operandType (base)) != DCL_TYPE (operandType (pointer)))
-    return;
-
   int nuses = bitVectnBitsOn (OP_USES (pointer));
   if (!nuses)
     return;
@@ -512,19 +507,43 @@ removePointerCopy (iCode *dic, eBBlock *ebp, eBBlock **ebbs)
       {
         iCode *ic = hTabItemWithKey (iCodehTab, key);
 
-        if (POINTER_GET (ic) && IC_LEFT (ic)->key == pointer->key)
+        // Pass the pointer value.
+        if (ic->op == SEND && !ic->builtinSEND && IC_LEFT (ic)->key == pointer->key)
           continue;
-        if (POINTER_SET (ic) && IC_RESULT (ic)->key == pointer->key && !isOperandEqual (IC_RIGHT (ic), pointer))
+        if (ic->op == IPUSH && ic->parmPush && IC_LEFT (ic)->key == pointer->key)
           continue;
-        return;
+
+        // Dereference the pointer.
+        if (POINTER_GET (ic))
+          {
+            if (IC_LEFT (ic)->key != pointer->key)
+              return;
+          }
+        else if (POINTER_SET (ic))
+          {
+            if (IC_RESULT (ic)->key != pointer->key || isOperandEqual (IC_RIGHT (ic), pointer))
+              return;
+          }
+        else
+          return;
+
+        if (IS_BITVAR (operandType (pointer)->next) || IS_BITVAR (operandType (base)->next) ||
+            IS_VOLATILE (operandType (base)->next) != IS_VOLATILE (operandType (pointer)->next) ||
+            DCL_TYPE (operandType (base)) != DCL_TYPE (operandType (pointer)))
+          return;
       }
 
   for (int key = 0; key < OP_USES (pointer)->size; key++)
     if (bitVectBitValue (OP_USES (pointer), key))
       {
         iCode *ic = hTabItemWithKey (iCodehTab, key);
-        operand **ptr = POINTER_GET (ic) ? &IC_LEFT (ic) : &IC_RESULT (ic);
+        operand **ptr;
         operand *newop = operandFromOperand (base);
+
+        if (POINTER_SET (ic))
+          ptr = &IC_RESULT (ic);
+        else
+          ptr = &IC_LEFT (ic);
 
         newop->isaddr = (*ptr)->isaddr;
         *ptr = newop;
