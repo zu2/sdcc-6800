@@ -1782,7 +1782,7 @@ mc6800_aopOp (operand *op, iCode * ic, bool result)
               else if (sym->usl.spillLoc)
                 aop->aopu.aop_stk = sym->usl.spillLoc->stack;
               else
-                aop->aopu.aop_stk = -getSize (sym->type);
+                aop->aopu.aop_stk = 8 - _G.stackOfs;
             }
           else if (sym->usl.spillLoc)
             sym->aop = op->aop = aop = aopForSym (ic, sym->usl.spillLoc, result);

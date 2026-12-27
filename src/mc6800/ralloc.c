@@ -1092,13 +1092,12 @@ mc6800_assignRegisters (ebbIndex * ebbi)
   serialRegMark (ebbs, count);
 
   /* The new register allocator invokes its magic */
-  ic = mc6800_ralloc2_cc (ebbi);
+  ic = mc6800_ralloc2_cc (ebbi, mc6800_call_stack_size);
 
-  if (currFunc && currFunc->stack + mc6800_call_stack_size > 255)
+  if (mc6800_far_frame)
     {
-      mc6800_far_frame = true;
       serialRegMark (ebbs, count);
-      ic = mc6800_ralloc2_cc (ebbi);
+      ic = mc6800_ralloc2_cc (ebbi, mc6800_call_stack_size);
     }
 
   if (options.dump_i_code)

@@ -508,6 +508,13 @@ void mc6800_placeFixedStackVars (void)
       fixed_stack_size += getSize (sym->type) + sym->flexArrayLength;
     }
 
+  std::stable_sort (fixed_stack_vars.begin (), fixed_stack_vars.end (),
+    [](const symbol *a, const symbol *b)
+      {
+        return getSize (a->type) + a->flexArrayLength
+             < getSize (b->type) + b->flexArrayLength;
+      });
+
   int kpos = 0;
   for (symbol *sym : fixed_stack_vars)
     {
@@ -517,7 +524,7 @@ void mc6800_placeFixedStackVars (void)
   mc6800_stack_base = fixed_stack_size;
 }
 
-iCode *mc6800_ralloc2_cc(ebbIndex *ebbi)
+iCode *mc6800_ralloc2_cc(ebbIndex *ebbi, int call_stack_size)
 {
 #ifdef DEBUG_RALLOC_DEC
   std::cout << "Processing " << (currFunc ? currFunc->name : "[NOFUNC]") << " from " << dstFileName << "\n"; std::cout.flush();
@@ -527,7 +534,8 @@ iCode *mc6800_ralloc2_cc(ebbIndex *ebbi)
 
   con_t conflict_graph;
 
-  port->num_regs = currFunc && (options.stackAuto || IFFUNC_ISREENT (currFunc->type)) ? 9 : 8;
+  const bool stack_auto = currFunc && (options.stackAuto || IFFUNC_ISREENT (currFunc->type));
+  port->num_regs = stack_auto ? 9 : 8;
   iCode *ic = create_cfg(control_flow_graph, conflict_graph, ebbi);
 
   make_value_graph(control_flow_graph, conflict_graph);
@@ -584,7 +592,7 @@ iCode *mc6800_ralloc2_cc(ebbIndex *ebbi)
       stack_conflict_graph[edge].alignment_conflict_only = false;
     }
 
-  if(currFunc && (options.stackAuto || IFFUNC_ISREENT(currFunc->type)))
+  if (stack_auto)
     {
       std::set<var_t, std::greater<var_t> > fixed_vertices;
       for(symbol *sym : fixed_stack_vars)
@@ -603,15 +611,37 @@ iCode *mc6800_ralloc2_cc(ebbIndex *ebbi)
 
       currFunc->stack += fixed_stack_size;
       SPEC_STAK (currFunc->etype) += fixed_stack_size;
-      for(symbol *sym : fixed_stack_vars)
-        SPEC_STAK (sym->etype) = sym->stack += mc6800_stack_base - currFunc->stack;
+    }
+  else if(currFunc)
+    merge_spill_locations(stack_conflict_graph);
+
+  if (currFunc && currFunc->stack + call_stack_size > 255)
+    mc6800_far_frame = true;
+
+  if (stack_auto)
+    {
+      if (mc6800_far_frame)
+        {
+          // Place spill slots below fixed variables.
+          std::set<symbol *> slots;
+          for (var_t v = 0; v < (var_t)boost::num_vertices (stack_conflict_graph); v++)
+            {
+              symbol *sym = stack_conflict_graph[v].sym;
+              symbol *slot = (sym->isspilt && sym->usl.spillLoc) ? sym->usl.spillLoc : sym;
+              slots.insert (slot);
+            }
+          for (symbol *slot : slots)
+            SPEC_STAK (slot->etype) = slot->stack -= fixed_stack_size;
+        }
+      else
+        for (symbol *sym : fixed_stack_vars)
+          SPEC_STAK (sym->etype) = sym->stack += mc6800_stack_base - currFunc->stack;
+
       mc6800_stack_base = currFunc->stack;
 
       if(options.dump_graphs)
         dump_scon(stack_conflict_graph);
     }
-  else if(currFunc)
-    merge_spill_locations(stack_conflict_graph);
 
   return(ic);
 }

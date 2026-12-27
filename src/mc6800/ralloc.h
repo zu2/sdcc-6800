@@ -86,7 +86,7 @@ extern reg_info *mc6800_reg_sp;
 
 reg_info *mc6800_regWithIdx (int);
 
-iCode *mc6800_ralloc2_cc(ebbIndex *ebbi);
+iCode *mc6800_ralloc2_cc(ebbIndex *ebbi, int call_stack_size);
 void mc6800_placeFixedStackVars (void);
 extern int mc6800_stack_base;
 void mc6800SpillThis (symbol *sym);
