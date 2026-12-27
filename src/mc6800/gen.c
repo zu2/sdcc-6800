@@ -7535,6 +7535,9 @@ genmc6800iCode (iCode *ic, bool emitGenerated)
   else if (ic->op == '=' && IS_TRUE_SYMOP (IC_RESULT (ic)))
     storetype = operandType (IC_RESULT (ic));
 
+  /* I/O ports > 2 bytes: rare
+     Large copies need more TEMP slots
+     Current volatile limit: 2 bytes */
   bool volatilestore = false;
   if (!POINTER_SET (ic) || !IS_BITVAR (storetype))
     volatilestore = IS_VOLATILE (storetype) && getSize (storetype) <= 2;
