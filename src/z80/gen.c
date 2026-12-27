@@ -6118,8 +6118,6 @@ genMove_o (asmop *result, int roffset, asmop *source, int soffset, int size, boo
       else if (source->type == AOP_STL)
         {
           int abso = source->aopu.aop_stk + _G.stack.offset + (source->aopu.aop_stk > 0 ? _G.stack.param_offset : 0);
-          if (!hl_dead && (result->regs[L_IDX] > roffset || result->regs[H_IDX] > roffset))
-            UNIMPLEMENTED;
           if (!hl_dead)
             _push (PAIR_HL);
           if (i + soffset > 1)
@@ -6142,7 +6140,12 @@ genMove_o (asmop *result, int roffset, asmop *source, int soffset, int size, boo
           genMove_o (result, roffset + i, ASMOP_HL, soffset + i, size, a_dead, true, de_dead_global, iy_dead, f_dead);
           if (!hl_dead)
             {
-              _pop (PAIR_HL);
+              if (result->regs[L_IDX] >= roffset && result->regs[L_IDX] <= roffset + 1)
+                poppairwithsavedreg (PAIR_HL, L_IDX, -1);
+              else if (result->regs[H_IDX] >= roffset && result->regs[H_IDX] <= roffset + 1)
+                poppairwithsavedreg (PAIR_HL, H_IDX, -1);
+              else
+                _pop (PAIR_HL);
               spillPair (PAIR_HL);
             }
           i += 2;
@@ -10680,7 +10683,7 @@ genPlus (iCode * ic)
         if (ic->result->aop->regs[A_IDX] >= 0 && ic->result->aop->regs[A_IDX] != size) // Don't overwrite still-needed a.
           {
             if ((aopInReg (ic->result->aop, cached[size], H_IDX) || isRegDead (H_IDX, ic) && ic->result->aop->regs[H_IDX] < 0) &&
-              isRegDead (L_IDX, ic) && ic->result->aop->regs[L_IDX] < 0)
+              (aopInReg (ic->result->aop, cached[size], L_IDX) || isRegDead (L_IDX, ic) && ic->result->aop->regs[L_IDX] < 0))
               {
                 _pop (PAIR_HL);
                 cheapMove (ic->result->aop, cached[size], ASMOP_H, 0, false);
@@ -13297,6 +13300,7 @@ gencjneshort (operand *left, operand *right, symbol *lbl, const iCode *ic)
            right->aop->type == AOP_STK ||
            right->aop->type == AOP_EXSTK ||
            right->aop->type == AOP_IMMD ||
+           right->aop->type == AOP_STL ||
            AOP_IS_PAIRPTR (right, PAIR_HL) || AOP_IS_PAIRPTR (right, PAIR_IX) || AOP_IS_PAIRPTR (right, PAIR_IY))
     {
       while (size--)

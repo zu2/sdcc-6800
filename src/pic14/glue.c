@@ -129,6 +129,12 @@ emitPseudoStack (struct dbuf_s *oBuf, struct dbuf_s *oBufExt)
    *      required by larger devices but only up to STK03 might
    *      be defined using smaller devices. */
   shared = pic14_getSharedStack (&low, &high, &size);
+
+  /* Variadic argument buffer, defined in the library
+   * (_vaargarea.s): referenced by genCall for variadic calls and by
+   * va_start() (__va_start) in variadic callees. */
+  dbuf_printf (oBufExt, "\textern __va_arg_area\n");
+
   DBG_MSG ("emitPseudoStack shared %d low %d high %d size %d library %s enhanced %s",
            shared, low, high, size, pic14_options.isLibrarySource ? "yes" : "no", pic->isEnhancedCore ? "yes" : "no");
   if (!pic14_options.isLibrarySource)
@@ -1432,7 +1438,11 @@ pic14_printIvalBitFields (symbol **sym, initList **ilist, struct dbuf_s *oBuf)
               werror (W_LIT_OVERFLOW);
             }
 
-          ival |= (ulFromVal (val) & ((1ul << bit_length) - 1ul)) << bit_start;
+          /* a bool bit-field is 1 for each value other than 0 */
+          if (SPEC_NOUN (lsym->etype) == V_BBITFIELD)
+            ival |= (floatFromVal (val) ? 1ul : 0ul) << bit_start;
+          else
+            ival |= (ulFromVal (val) & ((1ul << bit_length) - 1ul)) << bit_start;
           DBG_MSG ("(bitfield member) %s value 0x%02lx (%d bits, starting at %d) new value 0x%02lx",
                    lsym->name, ulFromVal (val), bit_length, bit_start, ival);
           lilist = lilist ? lilist->next : NULL;
@@ -1969,8 +1979,11 @@ pic14_printIvalPtr (symbol *sym, sym_link *type, initList *ilist, struct dbuf_s 
       printFromToType (val->type, type);
     }
 
-  /* if val is literal */
-  if (IS_LITERAL (val->etype))
+  /* Named literals carry the string's symbol name, not a numeric
+     target pointer in CVAL.  Retain the string when emitting its label. */
+  if (IS_LITERAL (val->etype) && val->name[0])
+    pic14_printIvalCharPtr (sym, type, val, oBuf);
+  else if (IS_LITERAL (val->etype))
     pic14_printPtrLiteral (sym, type, val, oBuf);
   else
     pic14_printPtrLabel (sym, type, val, oBuf);

@@ -1,15 +1,132 @@
+2026-12-26 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* src/SDCCralloc.hpp:
+	  Fix bug #4422, via patch by IvanTheGeek.
+	* support/regression/tests/bug-1581.c:
+	  Fix bug #4425, via patch by IvanTheGeek.
+
+2026-12-26 Christopher Bazley <chris.bazley.wg14@gmail.com>
+
+	* src/SDCCcflow.c,
+	  support/regression/tests/bug-4282.c:
+	  Fix bug #4282.
+	  Based on a patch by Philipp Klaus Krause.
+
+2026-12-26 Christopher Bazley <chris.bazley.wg14@gmail.com>
+
+	* support/regression/tests/bug-4406.c:
+	  Correct spelling and punctuation in a comment.
+
+2026-12-26 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* src/z80/gen.c:
+	  Fix a ifx codegen visible in pseudorandomised regression tests.
+	* support/regression/tests/bug-4406.c:
+	  Fix bug #4406.
+
+2026-12-26 Christopher Bazley <chris.bazley.wg14@gmail.com>
+
+	* src/SDCCast.c (decorateType): Diagnose casts of array and function
+	  operands to floating types before pointer conversion (bug #4088).
+	* support/valdiag/tests/bug-4088.c: Extend diagnostic tests.
+
+2026-12-26 Christopher Bazley <chris.bazley.wg14@gmail.com>
+
+	* src/SDCCglue.c (printIvalPtr),
+	  src/pic14/glue.c (pic14_printIvalPtr):
+	  Emit symbol references for named literal pointer initialisers
+	  and retain referenced strings (bug #3973).
+	  Based on a patch by Philipp Klaus Krause.
+	* support/regression/tests/bug-3973.c:
+	  Add regression tests, using portable wide-character types.
+
+2026-12-26 Gabriele Gorla <gorlik@yahoo.com>
+
+	* src/pic14/gen.c,
+	  src/pic14/glue.c,
+	  src/pic14/main.c:
+	  Fix PIC14 va_args
+	* src/mos6502/gen.c,
+	  src/mos6502/subport.h:
+	  Fix bug #4394.
+	* support/regression/MakeList:
+	  Re-enable bug-1372 for mos6502.
+
+2026-12-25 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* device/lib/ports.mk:
+	  Fix r6k-small library name for install.
+	* src/z80/peeph.def:
+	  Fix a condition in a z80(-related) peephole optimiser rule visible in pseudorandomised regression tests.
+
+2026-12-24 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* src/z80/gen.c:
+	  Fix a z80(-related) codegen bug visible in pseudorandomised sm83 regression tests.
+	* src/z80/peeph.def:
+	  Fix a condition in a z80(-related) peephole optimiser rule visible in pseudorandomised regression tests.
+
+2026-12-24 Christopher Bazley <chris.bazley.wg14@gmail.com>
+
+	* src/SDCCmem.h (defaultAutoLocalOClass): Declare.
+	* src/SDCCmem.c (defaultAutoLocalOClass): Select the default address
+	  space of an automatic object without allocating it.
+	* src/SDCCmem.c (allocLocal): Use the shared default address-space
+	  selection for automatic objects.
+	* src/SDCCast.c (decorateType): Determine the pointer space when
+	  taking the address of an automatic compound literal before its
+	  backing object is allocated (bug #4349).
+	* support/regression/tests/bug-4349.c (testExplicitArrayPointerLiteral):
+	  Check explicit __pdata and __xdata pointer-to-array initialisers.
+
+2026-12-24 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* src/z80/gen.c:
+	  Fix a z80(-related) codegen issue visible in pseudorandomised z180 regression tests.
+
+2026-12-24 Maarten Brock <sourceforge.brock AT dse.nl>
+
+	* support/regression/MakeList: disabled bug-1372.c for MOS, see bug #4394
+	* support/regression/tests/bug-1581.c: fixed warning, enabled for ds390
+	* support/regression/tests/bug-1727.c: use __data from testfwk.h,
+	  disabled test for small __data spaces,
+	  suppress expected warnings
+
+2026-12-24 Philipp Klaus Krause <philipp@colecovision.eu>
+
+	* support/regression/ports/ucez80/spec.mk:
+	  Adjust --data-loc for ez80 regression testing, to avoid code / data overlap in regression tests.
+
+2026-12-24 Gabriele Gorla <gorlik@yahoo.com>
+
+	* src/pic14/gen.c,
+	  src/pic14/genarith.c,
+	  src/pic14/glue.c,
+	  src/pic14/pcoderegs.c,
+	  support/regression/ports/pic14/spec.mk:
+	  Several PIC14 bitfield fixes.
+
+2026-12-23 Maarten Brock <sourceforge.brock AT dse.nl>
+
+	* support/regression/tests/bug-1372.c: applied patch from zeynelsagcan
+	  to modify the test and move register F from global to local and fix
+	  illegal register on extern
+
 2026-12-23 Philipp Klaus Krause <philipp@colecovision.eu>
 
 	* src/z80/gen.c,
 	  support/regression/tests/bug-4389.c:
 	  Fix bug #4389.
 	* support/regression/MakeList:
-	  Exclude a test for pdk14, where it is just on the edge of running out of memory, and thus fails depending on host machine configuration details (such as library versions).
+	  Exclude a test for pdk14, where it is just on the edge of running out
+	  of memory, and thus fails depending on host machine configuration details
+	  (such as library versions).
 
 2026-12-22 Philipp Klaus Krause <philipp@colecovision.eu>
 
 	* support/regression/MakeList:
-	  Disable two more tests for targets, for which they should never have been enabled in the first place, since those targets just don't have enough memory for those tests.
+	  Disable two more tests for targets, for which they should never have been
+	  enabled in the first place, since those targets just don't have enough memory for those tests.
 	* support/regression/tests/bitintshift.c.in:
 	  Fix test fallback for targets where the maxmimum width of _BitInt is less than 48.
 	* device/lib/memrchr.c:
