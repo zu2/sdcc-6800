@@ -5510,10 +5510,14 @@ finish:
   if (!ifx)
     mc6800_freeAsmop (result, NULL);
 
-  mc6800_pullAccs (pushedaccs);
-
   if (xsave)
-    restoreX (xsave);
+    {
+      restoreX (xsave);
+      if (ifx)
+        mc6800_emitOpWithAcc ("tst", reg, MODE_INH, "");
+    }
+
+  mc6800_pullAccs (pushedaccs);
 
   if (ifx && !ifx->generated)
     mc6800_genIfxJump (ifx, "a");
@@ -5697,6 +5701,8 @@ genDataPointerGet (operand * left, operand * right, operand * result, iCode * ic
           pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
           mc6800_setupXForAop (derefaop);
           mc6800_loadRegFromAop (acc, derefaop, size - 1);
+          if (IS_FLOAT (operandType (result)))
+            mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x7F");
           for (offset = size - 2; offset >= 0; offset--)
             mc6800_accopWithAop ("ora", acc, derefaop, offset);
         }
