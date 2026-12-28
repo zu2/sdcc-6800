@@ -231,69 +231,48 @@ packRegsForAssign (iCode * ic, eBBlock * ebp)
       return 0;
     }
 
-  /* find the definition of iTempNN scanning backwards if we find
-     a use of the true symbol before we find the definition then
-     we cannot */
+  if (IS_VOLATILE (operandType (IC_RESULT (ic))))
+    return 0;
+
   for (dic = ic->prev; dic; dic = dic->prev)
     {
+      // True symbols may alias *p.
+      if (dic != ic->prev && IS_TRUE_SYMOP (IC_RESULT (ic)))
+        return 0;
+
       if (dic->op == CRITICAL || dic->op == INLINEASM)
-        {
-          dic = NULL;
-          break;
-        }
+        return 0;
 
       if (SKIP_IC2 (dic))
         continue;
-
-      if (IS_TRUE_SYMOP (IC_RESULT (dic)) &&
-          IS_OP_VOLATILE (IC_RESULT (dic)))
-        {
-          dic = NULL;
-          break;
-        }
 
       if (IS_SYMOP (IC_RESULT (dic)) &&
           IC_RESULT (dic)->key == IC_RIGHT (ic)->key)
         {
           if (POINTER_SET (dic))
-            dic = NULL;
+            return 0;
           break;
         }
 
       if (IS_SYMOP (IC_RIGHT (dic)) &&
           (IC_RIGHT (dic)->key == IC_RESULT (ic)->key ||
            IC_RIGHT (dic)->key == IC_RIGHT (ic)->key))
-        {
-          dic = NULL;
-          break;
-        }
+        return 0;
 
       if (IS_SYMOP (IC_LEFT (dic)) &&
           (IC_LEFT (dic)->key == IC_RESULT (ic)->key ||
            IC_LEFT (dic)->key == IC_RIGHT (ic)->key))
-        {
-          dic = NULL;
-          break;
-        }
+        return 0;
 
       if (POINTER_SET (dic) &&
           IC_RESULT (dic)->key == IC_RESULT (ic)->key)
-        {
-          dic = NULL;
-          break;
-        }
+        return 0;
 
       if (dic->op == CALL || dic->op == PCALL)
-        {
-          dic = NULL;
-          break;
-        }
+        return 0;
     }
 
   if (!dic)
-    return 0;                   /* did not find */
-
-  if (IS_VOLATILE (operandType (IC_RESULT (ic))))
     return 0;
 
   /* check that right is not a bit */
