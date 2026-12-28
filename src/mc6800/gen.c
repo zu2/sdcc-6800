@@ -964,9 +964,7 @@ mc6800_storeConstToAop (int c, asmop * aop, int loffset, reg_info *acc)
     case AOP_EXT:
     case AOP_DIR:
     case AOP_SOF:
-      /* clr operates with read-modify-write cycles, so don't use if the */
-      /* destination is volatile to avoid the read side-effect. */
-      if (!c && !(aop->op && isOperandVolatile (aop->op, false)))
+      if (!c)
         {
           emitOp_o ("clr", aop, loffset);
           break;
@@ -1283,8 +1281,7 @@ mc6800_setupXForAop (asmop * aop)
       operand *op = aop->op;
       symbol *tracked = NULL;
 
-      if (!regalloc_dry_run && IS_ITEMP (op)
-          && !isOperandVolatile (op, false) && !IS_VOLATILE (operandType (op)->next))
+      if (!regalloc_dry_run && IS_ITEMP (op))
         {
           symbol *sym = OP_SYMBOL (op);
           if (OP_DEFS (op) && bitVectnBitsOn (OP_DEFS (op)) == 1 && !sym->addrtaken
