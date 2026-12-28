@@ -315,27 +315,18 @@ mc6800_genAnd (iCode * ic, iCode * ifx)
   mc6800_freeAsmop (right, NULL);
 }
 
-static bool
-genOrLitIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
-{
-  if (right->type != AOP_LIT || !ullFromVal (right->aopu.aop_lit))
-    return false;
-  if (left->op && isOperandVolatile (left->op, false))
-    return false;
-
-  if (IC_TRUE (ifx))
-    mc6800_emitBranch ("jmp", IC_TRUE (ifx));
-  ifx->generated = 1;
-  return true;
-}
-
 static void
 genOrIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
 {
   assert (ifx);
 
-  if (genOrLitIfx (left, right, ic, ifx))
-    return;
+  if (right->type == AOP_LIT && ullFromVal (right->aopu.aop_lit))
+    {
+      if (IC_TRUE (ifx))
+        mc6800_emitBranch ("jmp", IC_TRUE (ifx));
+      ifx->generated = 1;
+      return;
+    }
 
   int size = max (left->size, right->size);
   struct xbases xbases;
