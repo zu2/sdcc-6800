@@ -2800,8 +2800,7 @@ genFunction (iCode * ic)
 
       /* If the RECEIVE operand immediately spills to the first entry on the  */
       /* stack, we can push it directly rather than use an sp relative store. */
-      if (rsym->onStack && rsym->stack == -_G.stackPushes - rsymSize &&
-          !isOperandVolatile (IC_RESULT (ric), false))
+      if (rsym->onStack && rsym->stack == -_G.stackPushes - rsymSize)
         {
           int ofs;
 
@@ -2839,7 +2838,7 @@ genFunction (iCode * ic)
           dsym = dsym->usl.spillLoc;
         if (IS_SYMOP (IC_RIGHT (aic)) && dsym == OP_SYMBOL (IC_RIGHT (aic)))
           continue;
-        if (!isOperandEqual (IC_RESULT (ic->next), IC_RIGHT (aic)) || isOperandVolatile (IC_RESULT (aic), false) || !dsym->onStack || dsym->stack != -_G.stackPushes - size
+        if (!isOperandEqual (IC_RESULT (ic->next), IC_RIGHT (aic)) || !dsym->onStack || dsym->stack != -_G.stackPushes - size
             || size != getSize (operandType (IC_RIGHT (aic))))
           break;
         for (int ofs = 0; ofs < size; ofs++, stackAdjust--)
@@ -7596,14 +7595,8 @@ genReceive (iCode * ic)
   if (ic->argreg)
     {
       wassert (size <= 2);
-      if (isOperandVolatile (IC_RESULT (ic), false))
-        for (int offset = size - 1; offset >= 0; offset--)
-          mc6800_storeRegToAop (mc6800_aop_pass[offset + ic->argreg - 1]->aopu.aop_reg[0], AOP (IC_RESULT (ic)), offset);
-      else
-        {
-          reg = size == 2 ? mc6800_reg_d : mc6800_aop_pass[ic->argreg - 1]->aopu.aop_reg[0];
-          mc6800_storeRegToAop (reg, AOP (IC_RESULT (ic)), 0);
-        }
+      reg = size == 2 ? mc6800_reg_d : mc6800_aop_pass[ic->argreg - 1]->aopu.aop_reg[0];
+      mc6800_storeRegToAop (reg, AOP (IC_RESULT (ic)), 0);
     }
 
 release:
