@@ -668,6 +668,32 @@ packPointerOp (iCode *ic)
   dic->op = '=';
 }
 
+static void
+splitLoad (iCode *ic, operand **opp, eBBlock *ebp)
+{
+  operand *src = *opp;
+  iCode *load = newiCode ('=', NULL, src);
+  operand *value = newiTempOperand (operandType (src), false);
+  sym_link *type = operandType (value);
+
+  if (IS_SPEC (type))
+    SPEC_VOLATILE (type) = 0;
+  else if (IS_PTR (type))
+    DCL_PTR_VOLATILE (type) = 0;
+
+  IC_RESULT (load) = value;
+  *opp = operandFromOperand (value);
+  OP_DEFS (value) = bitVectSetBit (OP_DEFS (value), load->key);
+  OP_USES (value) = bitVectSetBit (OP_USES (value), ic->key);
+  if (!(IS_SYMOP (IC_LEFT (ic)) && IC_LEFT (ic)->key == src->key) &&
+      !(IS_SYMOP (IC_RIGHT (ic)) && IC_RIGHT (ic)->key == src->key) &&
+      !(POINTER_SET (ic) && IC_RESULT (ic)->key == src->key))
+    bitVectUnSetBit (OP_USES (src), ic->key);
+  OP_USES (src) = bitVectSetBit (OP_USES (src), load->key);
+  hTabAddItem (&iCodehTab, load->key, load);
+  addiCodeToeBBlock (ebp, load, ic);
+}
+
 /* Expose the stack load to the register allocator before the indirect store. */
 static void
 splitPointerStore (iCode *ic, eBBlock *ebp)
@@ -678,16 +704,30 @@ splitPointerStore (iCode *ic, eBBlock *ebp)
       || isOperandVolatile (rhs, false))
     return;
 
-  iCode *load = newiCode ('=', NULL, rhs);
-  operand *value = newiTempOperand (operandType (rhs), false);
-  IC_RESULT (load) = value;
-  IC_RIGHT (ic) = operandFromOperand (value);
-  OP_DEFS (value) = bitVectSetBit (OP_DEFS (value), load->key);
-  OP_USES (value) = bitVectSetBit (OP_USES (value), ic->key);
-  bitVectUnSetBit (OP_USES (rhs), ic->key);
-  OP_USES (rhs) = bitVectSetBit (OP_USES (rhs), load->key);
-  hTabAddItem (&iCodehTab, load->key, load);
-  addiCodeToeBBlock (ebp, load, ic);
+  splitLoad (ic, &IC_RIGHT (ic), ebp);
+}
+
+static void
+splitVolatileReads (iCode *ic, eBBlock *ebp)
+{
+  if (IC_RESULT (ic) && IS_SYMOP (IC_RESULT (ic)) && isOperandVolatile (IC_RESULT (ic), false) &&
+      ic->op != '=' && ic->op != RECEIVE && ic->op != DUMMY_READ_VOLATILE)
+    fatal (1, E_INTERNAL_ERROR, __FILE__, __LINE__, "volatile result outside assignment");
+
+  if (ic->op == ADDRESS_OF || ic->op == GET_VALUE_AT_ADDRESS ||
+      ic->op == DUMMY_READ_VOLATILE || ic->op == PCALL ||
+      (ic->op == '=' && !POINTER_SET (ic)) ||
+      (ic->op == SEND && operandSize (IC_LEFT (ic)) == 1))
+    return;
+
+  operand **ops[] = { &IC_LEFT (ic), &IC_RIGHT (ic) };
+  for (int i = 0; i < 2; i++)
+    {
+      operand *op = *ops[i];
+      // Volatile limit: 2 bytes (see genAssign).
+      if (IS_TRUE_SYMOP (op) && isOperandVolatile (op, false) && operandSize (op) <= 2)
+        splitLoad (ic, ops[i], ebp);
+    }
 }
 
 // Fold one NOT into the preceding comparison.
@@ -872,6 +912,7 @@ packRegisters (eBBlock ** ebpp, int count)
               !POINTER_SET (ic) &&
               IS_SYMOP (IC_RIGHT (ic)) &&
               OP_SYMBOL (IC_RIGHT (ic))->remat &&
+              !isOperandVolatile (IC_RESULT (ic), false) &&
               bitVectnBitsOn (OP_SYMBOL (IC_RESULT (ic))->defs) <= 1 &&
               !OP_SYMBOL (IC_RESULT (ic))->_isparm &&
               !OP_SYMBOL (IC_RESULT (ic))->addrtaken &&
@@ -933,6 +974,7 @@ packRegisters (eBBlock ** ebpp, int count)
             packPointerOp (ic);
           if (POINTER_SET (ic))
             splitPointerStore (ic, ebp);
+          splitVolatileReads (ic, ebp);
         }
     }
 }

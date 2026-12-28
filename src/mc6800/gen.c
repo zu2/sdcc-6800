@@ -6354,8 +6354,7 @@ genDataPointerSet (operand * left, operand * right, operand * result, iCode * ic
   int size;
   asmop *derefaop;
   int litOffset = 0;
-  bool volatiled = IS_VOLATILE (operandType (result)->next)
-    || (IS_TRUE_SYMOP (right) && IS_VOLATILE (operandType (right)));
+  bool volatiled = IS_VOLATILE (operandType (result)->next);
 
   D (emitcode (";     genDataPointerSet", ""));
 
@@ -6462,7 +6461,7 @@ genIfx (iCode *ic)
     }
   // Words, low word first. Each LDX destroys the stack base.
   else if (mc6800_regDead (X_IDX, ic) && !IS_FLOAT (operandType (cond)) &&
-           (aop->size == 2 || (aop->size % 2 == 0 && !isOperandVolatile (cond, false) &&
+           (aop->size == 2 || (aop->size % 2 == 0 &&
             !(aop->type == AOP_SOF && mc6800_far_frame))))
     {
       for (int offset = 0; offset < aop->size; offset += 2)
@@ -7600,8 +7599,14 @@ genReceive (iCode * ic)
   if (ic->argreg)
     {
       wassert (size <= 2);
-      reg = size == 2 ? mc6800_reg_d : mc6800_aop_pass[ic->argreg - 1]->aopu.aop_reg[0];
-      mc6800_storeRegToAop (reg, AOP (IC_RESULT (ic)), 0);
+      if (isOperandVolatile (IC_RESULT (ic), false))
+        for (int offset = size - 1; offset >= 0; offset--)
+          mc6800_storeRegToAop (mc6800_aop_pass[offset + ic->argreg - 1]->aopu.aop_reg[0], AOP (IC_RESULT (ic)), offset);
+      else
+        {
+          reg = size == 2 ? mc6800_reg_d : mc6800_aop_pass[ic->argreg - 1]->aopu.aop_reg[0];
+          mc6800_storeRegToAop (reg, AOP (IC_RESULT (ic)), 0);
+        }
     }
 
 release:
@@ -7764,82 +7769,6 @@ genmc6800iCode (iCode *ic, bool emitGenerated)
   mc6800_reg_x->isFree = mc6800_regDead (X_IDX, ic) && !(keep & MC6800MASK_X);
 
   int savedtemp = _G.tempOfs;
-  operand *vop[2] = { IC_LEFT (ic), IC_RIGHT (ic) };
-  asmop *tmpaop[2] = { NULL, NULL };
-  if (IC_RESULT (ic) && IS_SYMOP (IC_RESULT (ic)) && isOperandVolatile (IC_RESULT (ic), false) &&
-      ic->op != '=' && ic->op != RECEIVE && ic->op != DUMMY_READ_VOLATILE)
-    fatal (1, E_INTERNAL_ERROR, __FILE__, __LINE__, "volatile result outside assignment");
-  sym_link *storetype = NULL;
-  if (POINTER_SET (ic))
-    storetype = operandType (IC_RESULT (ic))->next;
-  if (ic->op == ADDRESS_OF || ic->op == GET_VALUE_AT_ADDRESS || ic->op == DUMMY_READ_VOLATILE ||
-      (ic->op == '=' && !POINTER_SET (ic)) ||
-      (ic->op == SEND && getSize (operandType (IC_LEFT (ic))) == 1))
-    vop[0] = vop[1] = NULL;
-  if (POINTER_SET (ic) && !IS_BITVAR (storetype) && getSize (storetype) <= 2)
-    vop[1] = NULL;
-  for (int i = 0; i < 2; i++)
-    {
-      asmop *aop;
-
-      sym_link *optype = IS_TRUE_SYMOP (vop[i]) ? operandType (vop[i]) : NULL;
-      // Volatile limit: 2 bytes (see genAssign).
-      bool volatileread = IS_VOLATILE (optype) && getSize (optype) <= 2;
-      if (!vop[i] || !volatileread)
-        {
-          vop[i] = NULL;
-          continue;
-        }
-      mc6800_aopOp (vop[i], ic, false);
-      mc6800_setupXForAop (AOP (vop[i]));
-      aop = mc6800_allocTempAop (AOP_SIZE (vop[i]));
-      aop->op = vop[i];
-      tmpaop[i] = aop;
-      if (IS_AOP_X (AOP (vop[i])))
-        mc6800_storeRegToAop (mc6800_reg_x, aop, 0);
-      else if (AOP_TYPE (vop[i]) == AOP_REG)
-        {
-          for (int offset = aop->size - 1; offset >= 0; offset--)
-            mc6800_storeRegToAop (AOP (vop[i])->aopu.aop_reg[offset], aop, offset);
-        }
-      else if (AOP_TYPE (vop[i]) != AOP_STL && aop->size % 2 == 0 && mc6800_reg_x->isFree)
-        {
-          for (int offset = aop->size - 2; offset >= 0; offset -= 2)
-            {
-              mc6800_setupXForAop (AOP (vop[i]));
-              mc6800_loadRegFromAop (mc6800_reg_x, AOP (vop[i]), offset);
-              mc6800_storeRegToAop (mc6800_reg_x, aop, offset);
-              mc6800_reg_x->isFree = true;
-            }
-        }
-      else
-        {
-          bool a_free = mc6800_regDead (A_IDX, ic) && !(keep & MC6800MASK_A);
-          bool b_free = mc6800_regDead (B_IDX, ic) && !(keep & MC6800MASK_B);
-          reg_info *acc = mc6800_reg_a;
-
-          if (!a_free && b_free)
-            acc = mc6800_reg_b;
-
-          if (!a_free && !b_free)
-            pushReg (acc);
-
-          if (AOP_TYPE (vop[i]) == AOP_STL)
-            makeAopFromStl (aop, AOP (vop[i]), acc);
-          else
-            for (int offset = aop->size - 1; offset >= 0; offset--)
-              {
-                mc6800_loadRegFromAop (acc, AOP (vop[i]), offset);
-                mc6800_storeRegToAop (acc, aop, offset);
-              }
-
-          if (!a_free && !b_free)
-            pullReg (acc);
-        }
-      mc6800_freeAsmop (vop[i], NULL);
-      vop[i]->aop = aop;
-    }
-
   /* depending on the operation */
   switch (ic->op)
     {
@@ -7991,16 +7920,7 @@ genmc6800iCode (iCode *ic, bool emitGenerated)
       break;
 
     case RECEIVE:
-      if (ic->argreg && isOperandVolatile (IC_RESULT (ic), false))
-        {
-          mc6800_aopOp (IC_RESULT (ic), ic, true);
-          mc6800_setupXForAop (AOP (IC_RESULT (ic)));
-          for (int offset = AOP_SIZE (IC_RESULT (ic)) - 1; offset >= 0; offset--)
-            mc6800_storeRegToAop (mc6800_aop_pass[offset + ic->argreg - 1]->aopu.aop_reg[0], AOP (IC_RESULT (ic)), offset);
-          mc6800_freeAsmop (IC_RESULT (ic), NULL);
-        }
-      else
-        genReceive (ic);
+      genReceive (ic);
       break;
 
     case SEND:
@@ -8024,12 +7944,6 @@ genmc6800iCode (iCode *ic, bool emitGenerated)
       fprintf (stderr, "ic->op: %d\n", ic->op);
     }
 
-  for (int i = 1; i >= 0; i--)
-    if (vop[i])
-      {
-        mc6800_freeTempAop (tmpaop[i]);
-        vop[i]->aop = NULL;
-      }
   wassertl (_G.tempOfs == savedtemp, "temporaries not returned");
 }
 
