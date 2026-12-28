@@ -6059,7 +6059,7 @@ genPackBitsImmed (operand *result, operand *left, sym_link *etype, operand *righ
 {
   unsigned blen = SPEC_BLEN (etype);
   unsigned bstr = SPEC_BSTR (etype);
-  bool volatiled = isOperandVolatile (result, false) || IS_VOLATILE (etype);
+  bool volatiled = IS_VOLATILE (etype);
 
   D (emitcode (";     genPackBitsImmed", ""));
   mc6800_aopOp (right, ic, false);
