@@ -751,7 +751,7 @@ packCmpNot (iCode *ic, eBBlock *ebp)
 
   if (!IS_ITEMP (tmp) || !IS_ITEMP (IC_LEFT (notic)) || tmp->key != IC_LEFT (notic)->key ||
       !IS_ITEMP (result) || operandSize (tmp) != 1 || operandSize (result) != 1 ||
-      IS_OP_VOLATILE (tmp) || IS_OP_VOLATILE (result) || IS_BITFIELD (operandType (result)))
+      IS_BITFIELD (operandType (result)))
     return false;
 
   if (bitVectnBitsOn (OP_DEFS (tmp)) != 1 || !bitVectBitValue (OP_DEFS (tmp), ic->key) ||
@@ -809,8 +809,7 @@ packCmpCast (iCode *ic, eBBlock *ebp)
   operand *result = IC_RESULT (cast);
 
   if (!IS_ITEMP (tmp) || !IS_ITEMP (IC_RIGHT (cast)) || tmp->key != IC_RIGHT (cast)->key ||
-      !IS_ITEMP (result) || operandSize (tmp) != 1 || !IS_CHAR (operandType (result)) ||
-      IS_OP_VOLATILE (tmp) || IS_OP_VOLATILE (result))
+      !IS_ITEMP (result) || operandSize (tmp) != 1 || !IS_CHAR (operandType (result)))
     return;
 
   if (bitVectnBitsOn (OP_DEFS (tmp)) != 1 || !bitVectBitValue (OP_DEFS (tmp), ic->key) ||
