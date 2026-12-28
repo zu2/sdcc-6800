@@ -700,8 +700,7 @@ splitPointerStore (iCode *ic, eBBlock *ebp)
 {
   operand *rhs = IC_RIGHT (ic);
   if (!IS_TRUE_SYMOP (rhs) || !OP_SYMBOL (rhs)->onStack
-      || !IS_INTEGRAL (operandType (rhs)) || operandSize (rhs) != 2
-      || isOperandVolatile (rhs, false))
+      || !IS_INTEGRAL (operandType (rhs)) || operandSize (rhs) != 2)
     return;
 
   splitLoad (ic, &IC_RIGHT (ic), ebp);
