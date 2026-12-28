@@ -231,7 +231,7 @@ packRegsForAssign (iCode * ic, eBBlock * ebp)
       return 0;
     }
 
-  if (IS_VOLATILE (operandType (IC_RESULT (ic))))
+  if (isOperandVolatile (IC_RESULT (ic), false))
     return 0;
 
   for (dic = ic->prev; dic; dic = dic->prev)
