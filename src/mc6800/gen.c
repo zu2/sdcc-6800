@@ -5976,7 +5976,7 @@ genPackBitsVolatile (asmop *dst, asmop *right, unsigned blen, unsigned bstr, iCo
 }
 
 static void
-genPackBitsWide (asmop *derefaop, asmop *rightaop, unsigned blen, iCode *ic)
+genPackBitsMANY (asmop *derefaop, asmop *rightaop, unsigned blen, iCode *ic)
 {
   asmop *xsave = NULL;
   int size = derefaop->size;
@@ -6075,7 +6075,7 @@ genPackBitsImmed (operand *result, operand *left, sym_link *etype, operand *righ
   mc6800_freeAsmop (result, NULL);
 
   if (blen > 16)
-    genPackBitsWide (dst, AOP (right), blen, ic);
+    genPackBitsMANY (dst, AOP (right), blen, ic);
   else if (volatiled)
     genPackBitsVolatile (dst, AOP (right), blen, bstr, ic);
   else
@@ -6086,174 +6086,189 @@ genPackBitsImmed (operand *result, operand *left, sym_link *etype, operand *righ
 }
 
 static void
-genDataPointerSet1 (asmop *derefaop, asmop *right, const iCode *ic)
+genDataPointerSetValue (asmop *dst, asmop *right, const iCode *ic)
 {
-  reg_info *acc;
-  int pushedaccs;
+  asmop *xsave = NULL;
+  int size = dst->size;
+  reg_info *acc = mc6800_chooseAcc (ic, MC6800MASK_D);
+  int pushedaccs = 0;
   struct xbases xbases;
+
+  if (IS_AOP_X (right) && IS_AOP_INDEXED (dst) && !IS_AOP_XPTR_IN_X (dst))
+    {
+      xsave = mc6800_allocTempAop (2);
+      mc6800_storeRegToAop (mc6800_reg_x, xsave, 0);
+      mc6800_reg_x->isFree = true;
+      right = xsave;
+    }
+  else if (!IS_AOP_XPTR_IN_X (dst) && (IS_AOP_INDEXED (dst) || right->type == AOP_SOF))
+    xsave = saveXIfSurv (ic);
 
   if (right->type == AOP_REG)
     {
-      mc6800_setupXForAop (derefaop);
-      mc6800_storeRegToAop (right->aopu.aop_reg[0], derefaop, 0);
-      return;
+      mc6800_setupXForAop (dst);
+      if (IS_AOP_X (right))
+        mc6800_storeRegToAop (mc6800_reg_x, dst, 0);
+      else
+        for (int offset = size - 1; offset >= 0; offset--)
+          mc6800_storeRegToAop (right->aopu.aop_reg[offset], dst, offset);
     }
-
-  if (right->type == AOP_LIT && mc6800_aopIsLitVal (right, 0, 1, 0))
+  else if (right->type == AOP_STL)
     {
-      mc6800_setupXForAop (derefaop);
-      emitOp_o ("clr", derefaop, 0);
-      return;
-    }
-
-  if (right->type == AOP_LIT)
-    {
-      acc = mc6800_chooseAcc (ic, MC6800MASK_D);
       pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
-      mc6800_setupXForAop (derefaop);
-      mc6800_storeConstToAop (byteOfVal (right->aopu.aop_lit, 0), derefaop, 0, acc);
-      mc6800_pullAccs (pushedaccs);
-      return;
+      mc6800_setupXForAop (dst);
+      makeAopFromStl (dst, right, acc);
     }
-
-  acc = mc6800_chooseAcc (ic, MC6800MASK_D);
-  pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
-  mc6800_setupXBases (&xbases, right, NULL, derefaop);
-  mc6800_switchXToAop (&xbases, right);
-  mc6800_loadRegFromAop (acc, right, 0);
-  mc6800_switchXToAop (&xbases, derefaop);
-  mc6800_storeRegToAop (acc, derefaop, 0);
-  mc6800_freeXBases (&xbases);
-  mc6800_pullAccs (pushedaccs);
-}
-
-static void
-genDataPointerSet2 (asmop *derefaop, asmop *right, const iCode *ic)
-{
-  reg_info *acc;
-  int pushedaccs;
-  struct xbases xbases;
-  int offset;
-
-  if (IS_AOP_X (right) && derefaop->type == AOP_SOF)
-    {
-      acc = mc6800_chooseAcc (ic, MC6800MASK_D);
-      pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
-      storeXToSof (derefaop, 0, acc, NULL);
-      mc6800_pullAccs (pushedaccs);
-      return;
-    }
-
-  if (IS_AOP_X (right) && derefaop->type == AOP_XPTR)
-    {
-      asmop *rightx = mc6800_allocTempAop (2);
-
-      mc6800_storeRegToAop (mc6800_reg_x, rightx, 0);
-      mc6800_reg_x->isFree = true;
-      genDataPointerSet2 (derefaop, rightx, ic);
-      if (!mc6800_regDead (X_IDX, ic))
-        mc6800_loadRegFromAop (mc6800_reg_x, rightx, 0);
-      mc6800_freeTempAop (rightx);
-      return;
-    }
-
-  if (IS_AOP_X (right))
-    {
-      mc6800_storeRegToAop (mc6800_reg_x, derefaop, 0);
-      return;
-    }
-
-  if (IS_AOP_D (right))
-    {
-      mc6800_setupXForAop (derefaop);
-      mc6800_storeRegToAop (mc6800_reg_a, derefaop, 1);
-      mc6800_storeRegToAop (mc6800_reg_b, derefaop, 0);
-      return;
-    }
-
-  if (right->type == AOP_STL)
-    {
-      acc = mc6800_chooseAcc (ic, MC6800MASK_D);
-      pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
-
-      mc6800_setupXForAop (derefaop);
-      makeAopFromStl (derefaop, right, acc);
-      mc6800_pullAccs (pushedaccs);
-      return;
-    }
-
-  if ((derefaop->type == AOP_DIR || derefaop->type == AOP_EXT) && mc6800_regDead (X_IDX, ic))
+  else if (size == 2 && (dst->type == AOP_DIR || dst->type == AOP_EXT) && mc6800_regDead (X_IDX, ic))
     {
       mc6800_setupXForAop (right);
       mc6800_loadRegFromAop (mc6800_reg_x, right, 0);
-      mc6800_storeRegToAop (mc6800_reg_x, derefaop, 0);
+      mc6800_storeRegToAop (mc6800_reg_x, dst, 0);
       mc6800_reg_x->isFree = true;
-      return;
     }
-
-  if (right->type == AOP_LIT && mc6800_aopIsLitVal (right, 0, 2, 0))
+  else if (right->type == AOP_LIT)
     {
-      mc6800_setupXForAop (derefaop);
-      for (offset = 1; offset >= 0; offset--)
-        emitOp_o ("clr", derefaop, offset);
-      return;
-    }
-
-  if (right->type == AOP_LIT)
-    {
-      acc = mc6800_chooseAcc (ic, MC6800MASK_D);
-      pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
-      mc6800_setupXForAop (derefaop);
-
-      int lo = byteOfVal (right->aopu.aop_lit, 0);
-      int hi = byteOfVal (right->aopu.aop_lit, 1);
-      if (lo == hi)
-        {
-          mc6800_loadRegFromConst (acc, lo);
-          mc6800_storeRegToAop (acc, derefaop, 1);
-          mc6800_storeRegToAop (acc, derefaop, 0);
-          mc6800_pullAccs (pushedaccs);
-          return;
-        }
-      for (offset = 1; offset >= 0; offset--)
+      if (!mc6800_aopIsLitVal (right, 0, size, 0))
+        pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
+      mc6800_setupXForAop (dst);
+      for (int offset = size - 1; offset >= 0; offset--)
         {
           int c = byteOfVal (right->aopu.aop_lit, offset);
 
           if (!c)
-            emitOp_o ("clr", derefaop, offset);
+            emitOp_o ("clr", dst, offset);
+          else if (size == 2 && !offset && c == byteOfVal (right->aopu.aop_lit, 1))
+            mc6800_storeRegToAop (acc, dst, offset);
           else
-            mc6800_storeConstToAop (c, derefaop, offset, acc);
+            mc6800_storeConstToAop (c, dst, offset, acc);
         }
-      mc6800_pullAccs (pushedaccs);
-      return;
     }
-
-  if (mc6800_regDead (A_IDX, ic) && mc6800_regDead (B_IDX, ic))
+  else if (size == 2 && (mc6800_regDead (D_IDX, ic) || (IS_AOP_INDEXED (dst) && IS_AOP_INDEXED (right))))
     {
-      mc6800_setupXBases (&xbases, right, NULL, derefaop);
+      pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_D);
+      mc6800_setupXBases (&xbases, right, NULL, dst);
       mc6800_switchXToAop (&xbases, right);
       mc6800_loadRegFromAop (mc6800_reg_a, right, 1);
       mc6800_loadRegFromAop (mc6800_reg_b, right, 0);
-      mc6800_switchXToAop (&xbases, derefaop);
-      mc6800_storeRegToAop (mc6800_reg_a, derefaop, 1);
-      mc6800_storeRegToAop (mc6800_reg_b, derefaop, 0);
+      mc6800_switchXToAop (&xbases, dst);
+      mc6800_storeRegToAop (mc6800_reg_a, dst, 1);
+      mc6800_storeRegToAop (mc6800_reg_b, dst, 0);
       mc6800_freeXBases (&xbases);
-      return;
+    }
+  else
+    {
+      pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
+      mc6800_setupXBases (&xbases, right, NULL, dst);
+      for (int offset = size - 1; offset >= 0; offset--)
+        {
+          mc6800_switchXToAop (&xbases, right);
+          mc6800_loadRegFromAop (acc, right, offset);
+          mc6800_switchXToAop (&xbases, dst);
+          mc6800_storeRegToAop (acc, dst, offset);
+        }
+      mc6800_freeXBases (&xbases);
     }
 
-  acc = mc6800_chooseAcc (ic, MC6800MASK_D);
-  pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
-  mc6800_setupXBases (&xbases, right, NULL, derefaop);
-  mc6800_switchXToAop (&xbases, right);
-  mc6800_loadRegFromAop (acc, right, 1);
-  mc6800_switchXToAop (&xbases, derefaop);
-  mc6800_storeRegToAop (acc, derefaop, 1);
-  mc6800_switchXToAop (&xbases, right);
-  mc6800_loadRegFromAop (acc, right, 0);
-  mc6800_switchXToAop (&xbases, derefaop);
-  mc6800_storeRegToAop (acc, derefaop, 0);
-  mc6800_freeXBases (&xbases);
+  if (IS_AOP_XPTR_IN_X (dst) && !mc6800_regDead (X_IDX, ic))
+    mc6800_reg_x->isFree = false;
   mc6800_pullAccs (pushedaccs);
+  if (xsave)
+    {
+      if (!mc6800_regDead (X_IDX, ic))
+        restoreX (xsave);
+      else
+        mc6800_freeTempAop (xsave);
+    }
+}
+
+static void
+genDataPointerSetVolatile (asmop *dst, asmop *right, const iCode *ic)
+{
+  asmop *xsave = NULL;
+  int size = dst->size;
+  int pushedaccs = 0;
+  reg_info *acc = mc6800_chooseAcc (ic, MC6800MASK_D);
+  struct xbases xbases;
+
+  if (IS_AOP_X (right) && IS_AOP_INDEXED (dst) && !IS_AOP_XPTR_IN_X (dst))
+    {
+      xsave = mc6800_allocTempAop (2);
+      mc6800_storeRegToAop (mc6800_reg_x, xsave, 0);
+      mc6800_reg_x->isFree = true;
+      right = xsave;
+    }
+  else if (!IS_AOP_XPTR_IN_X (dst) && (IS_AOP_INDEXED (dst) || right->type == AOP_SOF))
+    xsave = saveXIfSurv (ic);
+
+  if (right->type == AOP_REG)
+    {
+      mc6800_setupXForAop (dst);
+      if (IS_AOP_X (right))
+        mc6800_storeRegToAop (mc6800_reg_x, dst, 0);
+      else
+        for (int offset = size - 1; offset >= 0; offset--)
+          mc6800_storeRegToAop (right->aopu.aop_reg[offset], dst, offset);
+    }
+  else if (size == 2 && (dst->type == AOP_DIR || dst->type == AOP_EXT)
+           && right->type != AOP_STL && mc6800_regDead (X_IDX, ic))
+    {
+      mc6800_setupXForAop (right);
+      mc6800_loadRegFromAop (mc6800_reg_x, right, 0);
+      mc6800_storeRegToAop (mc6800_reg_x, dst, 0);
+      mc6800_reg_x->isFree = true;
+    }
+  else if (right->type == AOP_LIT)
+    {
+      pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
+      mc6800_setupXForAop (dst);
+      for (int offset = size - 1; offset >= 0; offset--)
+        {
+          int c = byteOfVal (right->aopu.aop_lit, offset);
+
+          if (offset == size - 1 || c != byteOfVal (right->aopu.aop_lit, offset + 1))
+            mc6800_loadRegFromConst (acc, c);
+          mc6800_storeRegToAop (acc, dst, offset);
+        }
+    }
+  else
+    {
+      // Read all bytes before writing, high byte first.
+      pushedaccs = mc6800_pushLiveAccs (ic, size == 2 ? MC6800MASK_D : acc->mask);
+      mc6800_setupXBases (&xbases, right, NULL, dst);
+      mc6800_switchXToAop (&xbases, right);
+      if (size == 2)
+        {
+          if (right->type == AOP_STL)
+            mc6800_loadRegFromAop (mc6800_reg_d, right, 0);
+          else
+            {
+              mc6800_loadRegFromAop (mc6800_reg_a, right, 1);
+              mc6800_loadRegFromAop (mc6800_reg_b, right, 0);
+            }
+        }
+      else
+        mc6800_loadRegFromAop (acc, right, 0);
+      mc6800_switchXToAop (&xbases, dst);
+      if (size == 2)
+        {
+          mc6800_storeRegToAop (mc6800_reg_a, dst, 1);
+          mc6800_storeRegToAop (mc6800_reg_b, dst, 0);
+        }
+      else
+        mc6800_storeRegToAop (acc, dst, 0);
+      mc6800_freeXBases (&xbases);
+    }
+
+  if (IS_AOP_XPTR_IN_X (dst) && !mc6800_regDead (X_IDX, ic))
+    mc6800_reg_x->isFree = false;
+  mc6800_pullAccs (pushedaccs);
+  if (xsave)
+    {
+      if (!mc6800_regDead (X_IDX, ic))
+        restoreX (xsave);
+      else
+        mc6800_freeTempAop (xsave);
+    }
 }
 
 static void
@@ -6263,6 +6278,10 @@ genDataPointerSetMANY (asmop *derefaop, asmop *right, const iCode *ic)
   int pushedaccs;
   struct xbases xbases;
   int offset;
+  asmop *xsave = NULL;
+
+  if (!IS_AOP_XPTR_IN_X (derefaop) && (IS_AOP_INDEXED (derefaop) || right->type == AOP_SOF))
+    xsave = saveXIfSurv (ic);
 
   if (right->type == AOP_LIT && derefaop->size <= sizeof (unsigned long long)
       && mc6800_aopIsLitVal (right, 0, derefaop->size, 0))
@@ -6270,7 +6289,7 @@ genDataPointerSetMANY (asmop *derefaop, asmop *right, const iCode *ic)
       mc6800_setupXForAop (derefaop);
       for (offset = derefaop->size - 1; offset >= 0; offset--)
         emitOp_o ("clr", derefaop, offset);
-      return;
+      goto release;
     }
 
   if (right->type == AOP_LIT)
@@ -6288,7 +6307,7 @@ genDataPointerSetMANY (asmop *derefaop, asmop *right, const iCode *ic)
             mc6800_storeConstToAop (c, derefaop, offset, acc);
         }
       mc6800_pullAccs (pushedaccs);
-      return;
+      goto release;
     }
 
   if (mc6800_regDead (A_IDX, ic) && mc6800_regDead (B_IDX, ic))
@@ -6306,7 +6325,7 @@ genDataPointerSetMANY (asmop *derefaop, asmop *right, const iCode *ic)
           mc6800_storeRegToAop (mc6800_reg_b, derefaop, offset > 1 ? offset - 2 : 0);
         }
       mc6800_freeXBases (&xbases);
-      return;
+      goto release;
     }
 
   acc = mc6800_chooseAcc (ic, MC6800MASK_D);
@@ -6321,20 +6340,12 @@ genDataPointerSetMANY (asmop *derefaop, asmop *right, const iCode *ic)
     }
   mc6800_freeXBases (&xbases);
   mc6800_pullAccs (pushedaccs);
-}
 
-/*-----------------------------------------------------------------*/
-/* genDataPointerStore - store right to derefaop, by size          */
-/*-----------------------------------------------------------------*/
-static void
-genDataPointerStore (asmop *derefaop, asmop *right, const iCode *ic)
-{
-  if (derefaop->size == 1)
-    genDataPointerSet1 (derefaop, right, ic);
-  else if (derefaop->size == 2)
-    genDataPointerSet2 (derefaop, right, ic);
-  else
-    genDataPointerSetMANY (derefaop, right, ic);
+release:
+  if (IS_AOP_XPTR_IN_X (derefaop) && !mc6800_regDead (X_IDX, ic))
+    mc6800_reg_x->isFree = false;
+  if (xsave)
+    restoreX (xsave);
 }
 
 /*-----------------------------------------------------------------*/
@@ -6346,7 +6357,8 @@ genDataPointerSet (operand * left, operand * right, operand * result, iCode * ic
   int size;
   asmop *derefaop;
   int litOffset = 0;
-  asmop *xsave = NULL;
+  bool volatiled = IS_VOLATILE (operandType (result)->next)
+    || (IS_TRUE_SYMOP (right) && IS_VOLATILE (operandType (right)));
 
   D (emitcode (";     genDataPointerSet", ""));
 
@@ -6358,22 +6370,12 @@ genDataPointerSet (operand * left, operand * right, operand * result, iCode * ic
   derefaop->size = size;
   mc6800_freeAsmop (result, NULL);
 
-  if (IS_AOP_XPTR_IN_X (derefaop) && AOP_TYPE (right) == AOP_SOF && !mc6800_regDead (X_IDX, ic))
-    {
-      UNIMPLEMENTED;
-      mc6800_freeAsmop (right, NULL);
-      mc6800_freeAsmop (NULL, derefaop);
-      return;
-    }
-
-  if ((derefaop->type == AOP_SOF || (derefaop->type == AOP_XPTR && !IS_AOP_XPTR_IN_X (derefaop)))
-      && !IS_AOP_X (AOP (right)))
-    xsave = saveXIfSurv (ic);
-
-  genDataPointerStore (derefaop, AOP (right), ic);
-
-  if (xsave)
-    restoreX (xsave);
+  if (size > 2)
+    genDataPointerSetMANY (derefaop, AOP (right), ic);
+  else if (volatiled)
+    genDataPointerSetVolatile (derefaop, AOP (right), ic);
+  else
+    genDataPointerSetValue (derefaop, AOP (right), ic);
 
   mc6800_freeAsmop (right, NULL);
   mc6800_freeAsmop (NULL, derefaop);
@@ -6678,8 +6680,12 @@ genAssign2 (operand *result, operand *right, iCode *ic)
 
   if (IS_AOP_D (AOP (result)))
     {
+      asmop *xsave = AOP_TYPE (right) == AOP_SOF ? saveXIfSurv (ic) : NULL;
+
       mc6800_setupXForAop (AOP (right));
       mc6800_loadRegFromAop (mc6800_reg_d, AOP (right), 0);
+      if (xsave)
+        restoreX (xsave);
       return;
     }
 
@@ -7654,12 +7660,14 @@ genmc6800iCode (iCode *ic, bool emitGenerated)
      Large copies need more TEMP slots
      Current volatile limit: 2 bytes */
   bool volatilestore = false;
-  if (!POINTER_SET (ic) || !IS_BITVAR (storetype))
+  if (!POINTER_SET (ic))
     volatilestore = IS_VOLATILE (storetype) && getSize (storetype) <= 2;
 
   if (ic->op == ADDRESS_OF || ic->op == GET_VALUE_AT_ADDRESS || ic->op == DUMMY_READ_VOLATILE ||
       (ic->op == SEND && getSize (operandType (IC_LEFT (ic))) == 1))
     vop[0] = vop[1] = NULL;
+  if (POINTER_SET (ic) && !IS_BITVAR (storetype) && getSize (storetype) <= 2)
+    vop[1] = NULL;
   for (int i = 0; i < 2; i++)
     {
       asmop *aop;
@@ -7849,20 +7857,15 @@ genmc6800iCode (iCode *ic, bool emitGenerated)
       break;
 
     case '=':
-      if (volatilestore)
+      if (POINTER_SET (ic))
+        genPointerSet (ic);
+      else if (volatilestore)
         {
           asmop *destaop;
           asmop *xsave = NULL;
 
-          mc6800_aopOp (IC_RESULT (ic), ic, !POINTER_SET (ic));
-          if (POINTER_SET (ic))
-            {
-              destaop = aopDerefAop (AOP (IC_RESULT (ic)), mc6800_decodePointerOffset (IC_LEFT (ic)));
-              destaop->size = tmpaop[1]->size;
-              mc6800_freeAsmop (IC_RESULT (ic), NULL);
-            }
-          else
-            destaop = AOP (IC_RESULT (ic));
+          mc6800_aopOp (IC_RESULT (ic), ic, true);
+          destaop = AOP (IC_RESULT (ic));
 
           if (destaop->type == AOP_SOF || (destaop->type == AOP_XPTR && !IS_AOP_XPTR_IN_X (destaop)))
             xsave = saveXIfSurv (ic);
@@ -7891,13 +7894,8 @@ genmc6800iCode (iCode *ic, bool emitGenerated)
             }
           if (xsave)
             restoreX (xsave);
-          if (POINTER_SET (ic))
-            mc6800_freeAsmop (NULL, destaop);
-          else
-            mc6800_freeAsmop (IC_RESULT (ic), NULL);
+          mc6800_freeAsmop (IC_RESULT (ic), NULL);
         }
-      else if (POINTER_SET (ic))
-        genPointerSet (ic);
       else
         genAssign (ic);
       break;
