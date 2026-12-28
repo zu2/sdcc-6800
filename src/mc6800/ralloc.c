@@ -461,7 +461,7 @@ removePointerCopy (iCode *dic, eBBlock *ebp, eBBlock **ebbs)
 
   if (!IS_ITEMP (pointer) || !IS_PTR (operandType (pointer)) ||
       !IS_ITEMP (base) || !IS_PTR (operandType (base)) ||
-      OP_SYMBOL (pointer)->remat || IS_OP_VOLATILE (pointer) || IS_OP_VOLATILE (base) ||
+      OP_SYMBOL (pointer)->remat ||
       bitVectnBitsOn (OP_DEFS (pointer)) != 1 || pointer->key == base->key ||
       dic->seq < ebp->fSeq || dic->seq > ebp->lSeq)
     return false;
