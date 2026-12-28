@@ -316,8 +316,6 @@ static void extra_ic_generated(iCode *ic)
   if(IS_CONDITIONAL (ic) || IS_BITWISE_OP (ic) || ic->op == GET_VALUE_AT_ADDRESS)
     {
       iCode *ifx;
-      if (ic->op == GET_VALUE_AT_ADDRESS && getSize(operandType(IC_RESULT (ic))) > 1 && IS_BITVAR (getSpec (operandType (IC_RESULT (ic)))))
-        return;
       if (ifx = ifxForOp (IC_RESULT (ic), ic))
         {
           OP_SYMBOL (IC_RESULT (ic))->for_newralloc = false;
