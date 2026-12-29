@@ -2053,7 +2053,7 @@ static void
 genNot (iCode *ic)
 {
   sym_link *type = operandType (IC_LEFT (ic));
-  struct xbases xbases;
+  asmop *xsave = NULL;
 
   D (emitcode (";     genNot", ""));
 
@@ -2066,8 +2066,10 @@ genNot (iCode *ic)
 
   reg_info *acc = mc6800_chooseResultAcc (ic);
   int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
-  mc6800_setupXBases (&xbases, left, NULL, result);
-  mc6800_switchXToAop (&xbases, left);
+  if (left->type == AOP_SOF || result->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
+
+  mc6800_setupXForAop (left);
 
   if (IS_FLOAT (type))
     {
@@ -2097,9 +2099,10 @@ genNot (iCode *ic)
   else
     wassert (0);
 
-  mc6800_switchXToAop (&xbases, result);
+  mc6800_setupXForAop (result);
   mc6800_storeRegToAop (acc, result, 0);
-  mc6800_freeXBases (&xbases);
+  if (xsave)
+    restoreX (xsave);
   mc6800_pullAccs (pushedaccs);
 
   mc6800_freeAsmop (IC_RESULT (ic), NULL);
