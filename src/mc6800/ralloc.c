@@ -887,13 +887,12 @@ packRegisters (eBBlock ** ebpp, int count)
              this is the only definition */
           if (ic->op == '=' &&
               !POINTER_SET (ic) &&
+              IS_ITEMP (IC_RESULT (ic)) &&
               IS_SYMOP (IC_RIGHT (ic)) &&
               OP_SYMBOL (IC_RIGHT (ic))->remat &&
-              !isOperandVolatile (IC_RESULT (ic), false) &&
               bitVectnBitsOn (OP_SYMBOL (IC_RESULT (ic))->defs) <= 1 &&
               !OP_SYMBOL (IC_RESULT (ic))->_isparm &&
-              !OP_SYMBOL (IC_RESULT (ic))->addrtaken &&
-              !isOperandGlobal (IC_RESULT (ic)))
+              !OP_SYMBOL (IC_RESULT (ic))->addrtaken)
             {
               OP_SYMBOL (IC_RESULT (ic))->remat = OP_SYMBOL (IC_RIGHT (ic))->remat;
               OP_SYMBOL (IC_RESULT (ic))->rematiCode = OP_SYMBOL (IC_RIGHT (ic))->rematiCode;
@@ -902,12 +901,12 @@ packRegisters (eBBlock ** ebpp, int count)
           /* if cast to a generic pointer & the pointer being
              cast is remat, then we can remat this cast as well */
           if (ic->op == CAST &&
+              IS_ITEMP (IC_RESULT (ic)) &&
               IS_SYMOP(IC_RIGHT(ic)) &&
               OP_SYMBOL(IC_RIGHT(ic))->remat &&
               bitVectnBitsOn (OP_DEFS (IC_RESULT (ic))) == 1 &&
               !OP_SYMBOL (IC_RESULT (ic))->_isparm &&
-              !OP_SYMBOL (IC_RESULT (ic))->addrtaken &&
-              !isOperandGlobal (IC_RESULT (ic)))
+              !OP_SYMBOL (IC_RESULT (ic))->addrtaken)
             {
               sym_link *to_type = operandType(IC_LEFT(ic));
               sym_link *from_type = operandType(IC_RIGHT(ic));
