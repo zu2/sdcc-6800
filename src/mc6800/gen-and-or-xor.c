@@ -687,7 +687,7 @@ genXorIfx (asmop *left, asmop *right, iCode *ic, iCode *ifx)
 static void
 genXorValue (asmop *left, asmop *right, asmop *result, iCode *ic)
 {
-  reg_info *acc;
+  reg_info *acc = NULL;
   struct xbases xbases;
   int size = result->size;
   asmop *xtmp = NULL;
@@ -712,15 +712,25 @@ genXorValue (asmop *left, asmop *right, asmop *result, iCode *ic)
         mc6800_reg_x->isFree = true;
     }
 
-  {
-    int candidates = MC6800MASK_D & ~(left->regmask | right->regmask);
+  bool inPlace = right->type == AOP_LIT
+                 && (result->type == AOP_DIR || result->type == AOP_EXT || result->type == AOP_SOF)
+                 && mc6800_sameRegs (left, result);
+  bool needAcc = !inPlace;
+  for (int offset = 0; offset < size && !needAcc; ++offset)
+    needAcc = !mc6800_aopIsLitVal (right, offset, 1, 0x00)
+              && !mc6800_aopIsLitVal (right, offset, 1, 0xff);
 
-    if (candidates)
-      acc = mc6800_chooseAcc (ic, candidates);
-    else
-      acc = IS_AOP_WITH_B (right) ? mc6800_reg_a : mc6800_reg_b;
-  }
-  int pushed = mc6800_pushLiveAccs (ic, acc->mask);
+  int pushed = 0;
+  if (needAcc)
+    {
+      int candidates = MC6800MASK_D & ~(left->regmask | right->regmask);
+
+      if (candidates)
+        acc = mc6800_chooseAcc (ic, candidates);
+      else
+        acc = IS_AOP_WITH_B (right) ? mc6800_reg_a : mc6800_reg_b;
+      pushed = mc6800_pushLiveAccs (ic, acc->mask);
+    }
   mc6800_setupXBases (&xbases, left, right, result);
 
   for (int offset = 0; offset < size; ++offset)
@@ -728,6 +738,13 @@ genXorValue (asmop *left, asmop *right, asmop *result, iCode *ic)
       if (mc6800_aopIsLitVal (right, offset, 1, 0x00)
           && mc6800_sameRegs (left, result))
         continue;
+
+      if (inPlace && mc6800_aopIsLitVal (right, offset, 1, 0xff))
+        {
+          mc6800_switchXToAop (&xbases, result);
+          mc6800_rmwWithAop ("com", result, offset);
+          continue;
+        }
 
       reg_info *reg = acc;
 
