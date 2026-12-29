@@ -2111,35 +2111,201 @@ genNot (iCode *ic)
 /* genUminusFloat - unary minus for floating points                */
 /*-----------------------------------------------------------------*/
 static void
-genUminusFloat (operand * op, operand * result, const iCode *ic)
+genUminusFloat (asmop *left, asmop *result, const iCode *ic)
 {
-  int pushedaccs;
-  int size = AOP_SIZE (op);
-  int offset;
-  reg_info *acc;
+  asmop *xsave = NULL;
   struct xbases xbases;
+  reg_info *acc = mc6800_chooseAcc (ic, MC6800MASK_D);
+  int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
 
-  D (emitcode (";     genUminusFloat", ""));
+  if (left->type == AOP_SOF || result->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
 
-  acc = mc6800_chooseAcc (ic, MC6800MASK_D);
-  pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
-  mc6800_setupXBases (&xbases, AOP (op), NULL, AOP (result));
+  mc6800_setupXBases (&xbases, left, NULL, result);
 
-  /* for this we just copy and then flip the bit */
-  for (offset = 0; offset < size - 1; offset++)
+  for (int offset = 0; offset < result->size; offset++)
     {
-      mc6800_switchXToAop (&xbases, AOP (op));
-      mc6800_loadRegFromAop (acc, AOP (op), offset);
-      mc6800_switchXToAop (&xbases, AOP (result));
-      mc6800_storeRegToAop (acc, AOP (result), offset);
+      bool sign = offset == result->size - 1;
+
+      if (!sign && mc6800_sameRegs (left, result))
+        continue;
+      mc6800_switchXToAop (&xbases, left);
+      mc6800_loadRegFromAop (acc, left, offset);
+      if (sign)
+        mc6800_emitOpWithAcc ("eor", acc, MODE_IMM, "#0x80");
+      mc6800_switchXToAop (&xbases, result);
+      mc6800_storeRegToAop (acc, result, offset);
     }
-  mc6800_switchXToAop (&xbases, AOP (op));
-  mc6800_loadRegFromAop (acc, AOP (op), offset);
-  mc6800_emitOpWithAcc ("eor", acc, MODE_IMM, "#0x80");
-  mc6800_switchXToAop (&xbases, AOP (result));
-  mc6800_storeRegToAop (acc, AOP (result), offset);
 
   mc6800_freeXBases (&xbases);
+  if (xsave)
+    restoreX (xsave);
+  mc6800_pullAccs (pushedaccs);
+}
+
+static void
+genUminus1 (asmop *left, asmop *result, const iCode *ic, unsigned topbytemask)
+{
+  asmop *xsave = NULL;
+
+  if (left->type == AOP_SOF || result->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
+
+  if (topbytemask == 0xff
+      && (result->type == AOP_DIR || result->type == AOP_EXT || result->type == AOP_SOF)
+      && mc6800_sameRegs (left, result))
+    {
+      mc6800_setupXForAop (result);
+      mc6800_rmwWithAop ("neg", result, 0);
+    }
+  else
+    {
+      reg_info *acc;
+
+      if (result->type == AOP_REG)
+        acc = result->aopu.aop_reg[0];
+      else if (left->type == AOP_REG && mc6800_regDead (left->aopu.aop_reg[0]->rIdx, ic))
+        acc = left->aopu.aop_reg[0];
+      else
+        acc = mc6800_chooseAcc (ic, MC6800MASK_D & ~left->regmask);
+
+      int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
+      mc6800_setupXForAop (left);
+      mc6800_loadRegFromAop (acc, left, 0);
+      mc6800_emitOpWithAcc ("neg", acc, MODE_INH, "");
+      if (topbytemask != 0xff)
+        mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", topbytemask);
+      mc6800_setupXForAop (result);
+      mc6800_storeRegToAop (acc, result, 0);
+      mc6800_pullAccs (pushedaccs);
+    }
+
+  if (xsave)
+    restoreX (xsave);
+}
+
+static void
+genUminus2 (asmop *left, asmop *result, const iCode *ic, unsigned topbytemask)
+{
+  asmop *xtmp = NULL;
+  bool xresult = IS_AOP_X (result);
+  bool indexed = left->type == AOP_SOF || result->type == AOP_SOF;
+  bool restore = indexed && !xresult && !mc6800_regDead (X_IDX, ic);
+
+  if (IS_AOP_X (left) || restore)
+    {
+      xtmp = mc6800_allocTempAop (2);
+      mc6800_storeRegToAop (mc6800_reg_x, xtmp, 0);
+      if (IS_AOP_X (left))
+        left = xtmp;
+      if (xresult)
+        result = xtmp;
+      if (indexed || mc6800_regDead (X_IDX, ic))
+        mc6800_reg_x->isFree = true;
+    }
+
+  if (topbytemask == 0xff && !xresult
+      && (result->type == AOP_EXT || result->type == AOP_SOF
+          || (result->type == AOP_DIR && !mc6800_regDead (D_IDX, ic)))
+      && mc6800_sameRegs (left, result))
+    {
+      symbol *done = mc6800_newTempLabel ();
+
+      mc6800_setupXForAop (result);
+      mc6800_rmwWithAop ("com", result, 1);
+      mc6800_rmwWithAop ("neg", result, 0);
+      mc6800_emitBranch ("bne", done);
+      float cycles = regalloc_dry_run_cost_cycles;
+      mc6800_rmwWithAop ("inc", result, 1);
+      regalloc_dry_run_cost_cycles = cycles;
+      mc6800_emitLabel (done);
+    }
+  else if (IS_AOP_D (left) || result->type == AOP_REG || xresult || mc6800_regDead (D_IDX, ic))
+    {
+      int pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_D);
+
+      if (IS_AOP_D (left))
+        {
+          mc6800_emitOp ("nega", MODE_INH, "");
+          mc6800_emitOp ("negb", MODE_INH, "");
+          mc6800_emitOp ("sbca", MODE_IMM, "#0x00");
+        }
+      else
+        {
+          mc6800_setupXForAop (left);
+          mc6800_loadRegFromConst (mc6800_reg_a, 0);
+          mc6800_loadRegFromConst (mc6800_reg_b, 0);
+          mc6800_accopWithAop ("sub", mc6800_reg_b, left, 0);
+          mc6800_accopWithAop ("sbc", mc6800_reg_a, left, 1);
+        }
+      if (topbytemask != 0xff)
+        mc6800_emitOp ("anda", MODE_IMM, "#0x%02x", topbytemask);
+      mc6800_setupXForAop (result);
+      mc6800_storeRegToAop (mc6800_reg_d, result, 0);
+      mc6800_pullAccs (pushedaccs);
+    }
+  else
+    {
+      struct xbases xbases;
+      reg_info *acc = mc6800_chooseAcc (ic, MC6800MASK_D);
+      int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
+
+      mc6800_setupXBases (&xbases, left, NULL, result);
+      mc6800_switchXToAop (&xbases, left);
+      mc6800_loadRegFromConst (acc, 0);
+      mc6800_accopWithAop ("sub", acc, left, 0);
+      mc6800_switchXToAop (&xbases, result);
+      mc6800_storeRegToAop (acc, result, 0);
+
+      // LDA #0 preserves C.
+      mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
+      mc6800_switchXToAop (&xbases, left);
+      mc6800_accopWithAop ("sbc", acc, left, 1);
+      if (topbytemask != 0xff)
+        mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", topbytemask);
+      mc6800_switchXToAop (&xbases, result);
+      mc6800_storeRegToAop (acc, result, 1);
+      mc6800_freeXBases (&xbases);
+      mc6800_pullAccs (pushedaccs);
+    }
+
+  if (xtmp)
+    {
+      if (restore || xresult)
+        mc6800_loadRegFromAop (mc6800_reg_x, xtmp, 0);
+      mc6800_freeTempAop (xtmp);
+    }
+}
+
+static void
+genUminusMANY (asmop *left, asmop *result, const iCode *ic, unsigned topbytemask)
+{
+  asmop *xsave = NULL;
+  struct xbases xbases;
+  reg_info *acc = mc6800_chooseAcc (ic, MC6800MASK_D);
+  int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
+
+  if (left->type == AOP_SOF || result->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
+
+  mc6800_setupXBases (&xbases, left, NULL, result);
+  for (int offset = 0; offset < result->size; offset++)
+    {
+      // LDA #0 preserves C.
+      if (offset)
+        mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
+      else
+        mc6800_loadRegFromConst (acc, 0);
+      mc6800_switchXToAop (&xbases, left);
+      mc6800_accopWithAop (offset ? "sbc" : "sub", acc, left, offset);
+      if (topbytemask != 0xff && offset == result->size - 1)
+        mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", topbytemask);
+      mc6800_switchXToAop (&xbases, result);
+      mc6800_storeRegToAop (acc, result, offset);
+    }
+  mc6800_freeXBases (&xbases);
+  if (xsave)
+    restoreX (xsave);
   mc6800_pullAccs (pushedaccs);
 }
 
@@ -2147,118 +2313,29 @@ genUminusFloat (operand * op, operand * result, const iCode *ic)
 /* genUminus - unary minus code generation                         */
 /*-----------------------------------------------------------------*/
 static void
-genUminus (iCode * ic)
+genUminus (iCode *ic)
 {
-  int pushedaccs;
-  int offset, size;
-  reg_info *acc;
-  struct xbases xbases;
-
   sym_link *resulttype = operandType (IC_RESULT (ic));
   unsigned topbytemask = (IS_BITINT (resulttype) && SPEC_USIGN (resulttype) && (SPEC_BITINTWIDTH (resulttype) % 8)) ?
     (0xff >> (8 - SPEC_BITINTWIDTH (resulttype) % 8)) : 0xff;
-  bool maskedtopbyte = (topbytemask != 0xff);
 
   D (emitcode (";     genUminus", ""));
-  /* assign asmops */
   mc6800_aopOp (IC_LEFT (ic), ic, false);
   mc6800_aopOp (IC_RESULT (ic), ic, true);
+  asmop *left = AOP (IC_LEFT (ic));
+  asmop *result = AOP (IC_RESULT (ic));
 
-  if (IS_AOP_X (AOP (IC_LEFT (ic))))
-    {
-      UNIMPLEMENTED;
-      goto release;
-    }
+  wassert (left->size == result->size);
 
-  /* if float then do float stuff */
   if (IS_FLOAT (operandType (IC_LEFT (ic))))
-    {
-      genUminusFloat (IC_LEFT (ic), IC_RESULT (ic), ic);
-      goto release;
-    }
+    genUminusFloat (left, result, ic);
+  else if (result->size == 1)
+    genUminus1 (left, result, ic, topbytemask);
+  else if (result->size == 2)
+    genUminus2 (left, result, ic, topbytemask);
+  else
+    genUminusMANY (left, result, ic, topbytemask);
 
-  /* otherwise subtract from zero */
-  size = AOP_SIZE (IC_LEFT (ic));
-
-  if (size == 1)
-    {
-      if (AOP_TYPE (IC_RESULT (ic)) == AOP_REG)
-        acc = AOP (IC_RESULT (ic))->aopu.aop_reg[0];
-      else if (AOP_TYPE (IC_LEFT (ic)) == AOP_REG && mc6800_regDead (AOP (IC_LEFT (ic))->aopu.aop_reg[0]->rIdx, ic))
-        acc = AOP (IC_LEFT (ic))->aopu.aop_reg[0];
-      else
-        {
-          int candidates = MC6800MASK_D;
-
-          if (AOP_TYPE (IC_LEFT (ic)) == AOP_REG)
-            candidates &= ~AOP (IC_LEFT (ic))->aopu.aop_reg[0]->mask;
-          acc = mc6800_chooseAcc (ic, candidates);
-        }
-      pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
-      mc6800_setupXBases (&xbases, AOP (IC_LEFT (ic)), NULL, AOP (IC_RESULT (ic)));
-      mc6800_switchXToAop (&xbases, AOP (IC_LEFT (ic)));
-      mc6800_loadRegFromAop (acc, AOP (IC_LEFT (ic)), 0);
-      mc6800_emitOpWithAcc ("neg", acc, MODE_INH, "");
-      if (maskedtopbyte)
-        mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", topbytemask);
-      mc6800_switchXToAop (&xbases, AOP (IC_RESULT (ic)));
-      mc6800_storeRegToAop (acc, AOP (IC_RESULT (ic)), 0);
-      mc6800_freeXBases (&xbases);
-      mc6800_pullAccs (pushedaccs);
-      goto release;
-    }
-
-  if (size == 2)
-    {
-      pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_D);
-      mc6800_setupXBases (&xbases, AOP (IC_LEFT (ic)), NULL, AOP (IC_RESULT (ic)));
-      if (IS_AOP_D (AOP (IC_LEFT (ic))))
-        {
-          mc6800_emitOpWithAcc ("neg", mc6800_reg_a, MODE_INH, "");
-          mc6800_emitOpWithAcc ("neg", mc6800_reg_b, MODE_INH, "");
-          mc6800_emitOp ("sbca", MODE_IMM, "#0x00");
-        }
-      else
-        {
-          mc6800_switchXToAop (&xbases, AOP (IC_LEFT (ic)));
-          mc6800_loadRegFromConst (mc6800_reg_a, 0);
-          mc6800_loadRegFromConst (mc6800_reg_b, 0);
-          emitOp_o ("subb", AOP (IC_LEFT (ic)), 0);
-          emitOp_o ("sbca", AOP (IC_LEFT (ic)), 1);
-        }
-      if (maskedtopbyte)
-        mc6800_emitOp ("anda", MODE_IMM, "#0x%02x", topbytemask);
-      mc6800_switchXToAop (&xbases, AOP (IC_RESULT (ic)));
-      mc6800_storeRegToAop (mc6800_reg_d, AOP (IC_RESULT (ic)), 0);
-      mc6800_freeXBases (&xbases);
-      mc6800_pullAccs (pushedaccs);
-      goto release;
-    }
-
-  acc = mc6800_chooseAcc (ic, MC6800MASK_D);
-  pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
-  mc6800_setupXBases (&xbases, AOP (IC_LEFT (ic)), NULL, AOP (IC_RESULT (ic)));
-  for (offset = 0; offset < size; offset++)
-    {
-      /* clra clears the carry, so the borrow would be lost */
-      if (offset)
-        {
-          mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#0x00");
-        }
-      else
-        mc6800_loadRegFromConst (acc, 0);
-      mc6800_switchXToAop (&xbases, AOP (IC_LEFT (ic)));
-      mc6800_accopWithAop (offset ? "sbc" : "sub", acc, AOP (IC_LEFT (ic)), offset);
-      if (maskedtopbyte && offset == size - 1)
-        mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", topbytemask);
-      mc6800_switchXToAop (&xbases, AOP (IC_RESULT (ic)));
-      mc6800_storeRegToAop (acc, AOP (IC_RESULT (ic)), offset);
-    }
-  mc6800_freeXBases (&xbases);
-  mc6800_pullAccs (pushedaccs);
-
-release:
-  /* release the aops */
   mc6800_freeAsmop (IC_RESULT (ic), NULL);
   mc6800_freeAsmop (IC_LEFT (ic), NULL);
 }
