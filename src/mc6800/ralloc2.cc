@@ -152,6 +152,12 @@ static void assign_operands_for_cost(const assignment &a, unsigned short int i, 
     {
       assign_operands_for_cost(a, *(adjacent_vertices(i, G).first), G, I);
     }
+  if (ic->op == RECEIVE && ic->prev && ic->prev->op == RECEIVE)
+    {
+      unsigned short int prev = source (*in_edges (i, G).first, G);
+      wassert (G[prev].ic == ic->prev);
+      assign_operand_for_cost (IC_RESULT (ic->prev), a, prev, G, I);
+    }
 }
 
 // Cost function.
@@ -190,8 +196,8 @@ static float instruction_cost(const assignment &a, unsigned short int i, const G
   if (ic->op == SEND && ic->prev && ic->prev->op == SEND)
     return 0.0f;
 
-  if(ic->op == RECEIVE && ic->next && ic->next->op == RECEIVE && operand_reg(IC_RESULT(ic), a, i, G) == A_IDX)
-    return(std::numeric_limits<float>::infinity());
+  if (ic->op == RECEIVE && ic->next && ic->next->op == RECEIVE)
+    return 0.0f;
 
   if(ic->op == INLINEASM && (survives_in(ic, D_IDX) || survives_in(ic, X_IDX)))
     return(std::numeric_limits<float>::infinity());

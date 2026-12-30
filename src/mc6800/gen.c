@@ -2849,12 +2849,14 @@ genFunction (iCode * ic)
       updateCFA ();
     }
 
-  /* For some cases it is worthwhile to perform a RECEIVE iCode */
-  /* before setting up the stack frame completely. */
-  while (ric && ric->next && ric->next->op == RECEIVE)
-    ric = ric->next;
-  while (ric && IC_RESULT (ric))
+  /* PUSH in stack slot order. */
+  while (ric && ric->op == RECEIVE)
     {
+      if (ric->generated)
+        {
+          ric = ric->next;
+          continue;
+        }
       symbol *rsym = OP_SYMBOL (IC_RESULT (ric));
       int rsymSize = getSize (rsym->type);
 
@@ -2881,8 +2883,10 @@ genFunction (iCode * ic)
             }
           genLine.lineElement.ic = ic;
           ric->generated = 1;
+          ric = ic->next;
         }
-      ric = (ric->prev && ric->prev->op == RECEIVE) ? ric->prev : NULL;
+      else
+        ric = ric->next;
     }
 
   /* A copy of a received parameter to the top of the stack frame can be pushed, too. */
@@ -7505,39 +7509,73 @@ genCast (iCode *ic)
 }
 
 /*-----------------------------------------------------------------*/
+/* genReceivePair - receive B and A                                */
+/*-----------------------------------------------------------------*/
+static void
+genReceivePair (iCode *icb, iCode *ica)
+{
+  wassert (icb->argreg == 1 && ica->argreg == 2);
+  mc6800_aopOp (IC_RESULT (icb), icb, false);
+  mc6800_aopOp (IC_RESULT (ica), ica, false);
+  asmop *dstB = AOP (IC_RESULT (icb));
+  asmop *dstA = AOP (IC_RESULT (ica));
+  wassert (dstB->size == 1 && dstA->size == 1);
+
+  if (IS_AOP_A (dstB) && IS_AOP_B (dstA))
+    {
+      pushReg (mc6800_reg_a);
+      mc6800_emitOp ("tba", MODE_INH, "");
+      pullReg (mc6800_reg_b);
+    }
+  else if (IS_AOP_A (dstB))
+    {
+      mc6800_setupXForAop (dstA);
+      mc6800_storeRegToAop (mc6800_reg_a, dstA, 0);
+      genLine.lineElement.ic = icb;
+      mc6800_storeRegToAop (mc6800_reg_b, dstB, 0);
+    }
+  else
+    {
+      genLine.lineElement.ic = icb;
+      mc6800_setupXForAop (dstB);
+      mc6800_storeRegToAop (mc6800_reg_b, dstB, 0);
+      genLine.lineElement.ic = ica;
+      mc6800_setupXForAop (dstA);
+      mc6800_storeRegToAop (mc6800_reg_a, dstA, 0);
+    }
+
+  genLine.lineElement.ic = ica;
+  mc6800_freeAsmop (IC_RESULT (icb), NULL);
+  mc6800_freeAsmop (IC_RESULT (ica), NULL);
+}
+
+/*-----------------------------------------------------------------*/
 /* genReceive - generate code for a receive iCode                  */
 /*-----------------------------------------------------------------*/
 static void
-genReceive (iCode * ic)
+genReceive (iCode *ic)
 {
-  int size;
-  reg_info *reg;
-  iCode *nic;
-  unsigned keep = 0;
-
   D (emitcode (";", "genReceive"));
 
-  mc6800_aopOp (IC_RESULT (ic), ic, false);
-
-  for (nic = ic->next; nic && nic->op == RECEIVE && nic->argreg; nic = nic->next)
-    keep |= getSize (operandType (IC_RESULT (nic))) == 2 ? MC6800MASK_D : mc6800_aop_pass[nic->argreg - 1]->aopu.aop_reg[0]->mask;
-  if (AOP_TYPE (IC_RESULT (ic)) == AOP_REG && (AOP (IC_RESULT (ic))->regmask & keep))
+  if (ic->next && ic->next->op == RECEIVE && !ic->next->generated)
+    return;
+  if (ic->prev && ic->prev->op == RECEIVE && !ic->prev->generated)
     {
-      UNIMPLEMENTED;
-      goto release;
+      genReceivePair (ic->prev, ic);
+      return;
     }
 
-  mc6800_setupXForAop (AOP (IC_RESULT (ic)));
-  size = AOP_SIZE (IC_RESULT (ic));
+  mc6800_aopOp (IC_RESULT (ic), ic, false);
+  asmop *dst = AOP (IC_RESULT (ic));
+  mc6800_setupXForAop (dst);
 
   if (ic->argreg)
     {
-      wassert (size <= 2);
-      reg = size == 2 ? mc6800_reg_d : mc6800_aop_pass[ic->argreg - 1]->aopu.aop_reg[0];
-      mc6800_storeRegToAop (reg, AOP (IC_RESULT (ic)), 0);
+      wassert (dst->size <= 2);
+      reg_info *reg = dst->size == 2 ? mc6800_reg_d : mc6800_aop_pass[ic->argreg - 1]->aopu.aop_reg[0];
+      mc6800_storeRegToAop (reg, dst, 0);
     }
 
-release:
   mc6800_freeAsmop (IC_RESULT (ic), NULL);
 }
 
