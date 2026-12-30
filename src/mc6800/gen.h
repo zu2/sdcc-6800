@@ -118,6 +118,8 @@ void mc6800_emitOp (const char *inst, int mode, const char *fmt, ...);
 void mc6800_emitOpWithAcc (const char *inst, reg_info *acc, int mode, const char *fmt, ...);
 void mc6800_freeAsmop (operand *op, asmop *aaop);
 void mc6800_freeXBases (struct xbases *xbases);
+asmop *saveXIfSurv (const iCode *ic);
+void restoreX (asmop *xsave);
 void mc6800_genIfxJump (iCode * ic, char *jval);
 void mc6800_loadRegFromAop (reg_info * reg, asmop * aop, int loffset);
 symbol *mc6800_newTempLabel (void);

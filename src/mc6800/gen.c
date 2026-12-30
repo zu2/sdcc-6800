@@ -836,7 +836,7 @@ mc6800_storeRegToAop (reg_info *reg, asmop * aop, int loffset)
 /* saveXIfSurv - Save register X in a temporary if marked surviving. Returns */
 /*               the temporary, or NULL if X was not saved.                 */
 /*--------------------------------------------------------------------------*/
-static asmop *
+asmop *
 saveXIfSurv (const iCode *ic)
 {
   asmop *xsave = NULL;
@@ -853,7 +853,7 @@ saveXIfSurv (const iCode *ic)
 /*--------------------------------------------------------------------------*/
 /* restoreX - Load register X from the temporary xsave and free it.         */
 /*--------------------------------------------------------------------------*/
-static void
+void
 restoreX (asmop *xsave)
 {
   mc6800_loadRegFromAop (mc6800_reg_x, xsave, 0);
@@ -3242,8 +3242,13 @@ genPlusIncr1 (iCode * ic)
   if (!mc6800_sameRegs (AOP (left), AOP (IC_RESULT (ic))))
     return false;
 
+  asmop *xsave = NULL;
+  if (AOP_TYPE (IC_RESULT (ic)) == AOP_SOF)
+    xsave = saveXIfSurv (ic);
   mc6800_setupXForAop (AOP (IC_RESULT (ic)));
   mc6800_rmwWithAop ("inc", AOP (IC_RESULT (ic)), 0);
+  if (xsave)
+    restoreX (xsave);
   mc6800_freeAsmop (IC_RESULT (ic), NULL);
   mc6800_freeAsmop (left, NULL);
   return true;
@@ -3256,6 +3261,7 @@ genPlusIncr2 (iCode * ic)
   operand *left = IC_LEFT (ic);
   operand *right = IC_RIGHT (ic);
   asmop *result;
+  asmop *xsave = NULL;
   int icount;
   float cycles;
   symbol *tlbl;
@@ -3311,6 +3317,9 @@ genPlusIncr2 (iCode * ic)
   if (result->type == AOP_REG)
     return false;
 
+  if (result->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
+
   tlbl = mc6800_newTempLabel ();
   mc6800_setupXForAop (result);
   if (icount == 1)
@@ -3333,6 +3342,8 @@ genPlusIncr2 (iCode * ic)
   mc6800_pullAccs (pushedaccs);
 
 release:
+  if (xsave)
+    restoreX (xsave);
   mc6800_freeAsmop (IC_RESULT (ic), NULL);
   mc6800_freeAsmop (right, NULL);
   mc6800_freeAsmop (left, NULL);
@@ -3346,6 +3357,7 @@ genPlusIncrMANY (iCode * ic)
   operand *left = IC_LEFT (ic);
   operand *right = IC_RIGHT (ic);
   asmop *result;
+  asmop *xsave = NULL;
   int size;
   int icount;
   int offset;
@@ -3370,6 +3382,8 @@ genPlusIncrMANY (iCode * ic)
 
   size = AOP_SIZE (IC_RESULT (ic));
   tlbl = mc6800_newTempLabel ();
+  if (result->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
   mc6800_setupXForAop (result);
   if (icount == 1)
     {
@@ -3394,6 +3408,9 @@ genPlusIncrMANY (iCode * ic)
   regalloc_dry_run_cost_cycles = cycles;
   mc6800_emitLabel (tlbl);
   mc6800_pullAccs (pushedaccs);
+
+  if (xsave)
+    restoreX (xsave);
 
   mc6800_freeAsmop (IC_RESULT (ic), NULL);
   mc6800_freeAsmop (right, NULL);
@@ -3477,6 +3494,9 @@ genPlus1 (iCode *ic)
       rightOp = leftOp;
       leftOp = regOp;
     }
+  asmop *xsave = NULL;
+  if (leftOp->type == AOP_SOF || rightOp->type == AOP_SOF || result->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
   mc6800_setupXBases (&xbases, leftOp, rightOp, result);
 
   mc6800_switchXToAop (&xbases, leftOp);
@@ -3496,6 +3516,8 @@ genPlus1 (iCode *ic)
   mc6800_switchXToAop (&xbases, result);
   mc6800_storeRegToAop (reg, result, 0);
   mc6800_freeXBases (&xbases);
+  if (xsave)
+    restoreX (xsave);
   mc6800_pullAccs (pushedaccs);
 
   mc6800_freeAsmop (IC_RESULT (ic), NULL);
@@ -3529,6 +3551,18 @@ genPlus2 (iCode *ic)
     }
 
   pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_D);
+  asmop *xsave = NULL;
+  if ((leftOp->type == AOP_SOF || rightOp->type == AOP_SOF || result->type == AOP_SOF) && !mc6800_reg_x->isFree)
+    {
+      xsave = mc6800_allocTempAop (2);
+      mc6800_storeRegToAop (mc6800_reg_x, xsave, 0);
+      mc6800_reg_x->isFree = true;
+      if (IS_AOP_X (leftOp))
+        leftOp = xsave;
+      if (IS_AOP_X (rightOp))
+        rightOp = xsave;
+    }
+
   mc6800_setupXBases (&xbases, leftOp, rightOp, result);
 
   if (leftOp->type == AOP_STL || rightOp->type == AOP_STL)
@@ -3591,6 +3625,13 @@ genPlus2 (iCode *ic)
   mc6800_pullAccs (pushedaccs);
 
 release:
+  if (xsave)
+    {
+      if (!mc6800_regDead (X_IDX, ic))
+        restoreX (xsave);
+      else
+        mc6800_freeTempAop (xsave);
+    }
   mc6800_freeAsmop (IC_RESULT (ic), NULL);
   mc6800_freeAsmop (IC_RIGHT (ic), NULL);
   mc6800_freeAsmop (IC_LEFT (ic), NULL);
@@ -3629,6 +3670,9 @@ genPlusMANY (iCode *ic)
   reg = mc6800_chooseAcc (ic, MC6800MASK_D);
 
   pushedaccs = mc6800_pushLiveAccs (ic, reg->mask);
+  asmop *xsave = NULL;
+  if (leftOp->type == AOP_SOF || rightOp->type == AOP_SOF || result->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
   mc6800_setupXBases (&xbases, leftOp, rightOp, result);
 
   offset = 0;
@@ -3660,6 +3704,8 @@ genPlusMANY (iCode *ic)
   mc6800_pullAccs (pushedaccs);
 
   mc6800_freeXBases (&xbases);
+  if (xsave)
+    restoreX (xsave);
   mc6800_freeAsmop (IC_RESULT (ic), NULL);
   mc6800_freeAsmop (IC_RIGHT (ic), NULL);
   mc6800_freeAsmop (IC_LEFT (ic), NULL);
@@ -3702,10 +3748,25 @@ genMinusDec1 (iCode *ic, iCode *ifx)
   if (!mc6800_sameRegs (AOP (IC_LEFT (ic)), AOP (IC_RESULT (ic))))
     return false;
 
+  asmop *xsave = NULL;
+  if (AOP_TYPE (IC_RESULT (ic)) == AOP_SOF)
+    xsave = saveXIfSurv (ic);
   mc6800_setupXForAop (AOP (IC_RESULT (ic)));
   mc6800_rmwWithAop ("dec", AOP (IC_RESULT (ic)), 0);
-  if (ifx)
+  if (ifx && xsave)
+    {
+      symbol *next = mc6800_newTempLabel ();
+      mc6800_emitBranch (IC_TRUE (ifx) ? "beq" : "bne", next);
+      mc6800_loadRegFromAop (mc6800_reg_x, xsave, 0);
+      mc6800_emitBranch ("jmp", IC_TRUE (ifx) ? IC_TRUE (ifx) : IC_FALSE (ifx));
+      mc6800_emitLabel (next);
+      restoreX (xsave);
+      ifx->generated = 1;
+    }
+  else if (ifx)
     mc6800_genIfxJump (ifx, "a");
+  else if (xsave)
+    restoreX (xsave);
   mc6800_freeAsmop (IC_LEFT (ic), NULL);
   mc6800_freeAsmop (IC_RESULT (ic), NULL);
   return true;
@@ -3716,6 +3777,7 @@ genMinusDec2 (iCode *ic, iCode *ifx)
 {
   int pushedaccs;
   asmop *result;
+  asmop *xsave = NULL;
   int icount;
   float cycles;
   symbol *tlbl;
@@ -3769,6 +3831,9 @@ genMinusDec2 (iCode *ic, iCode *ifx)
   if (result->type == AOP_REG)
     return false;
 
+  if (result->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
+
   if (icount == 1)
     {
       tlbl = mc6800_newTempLabel ();
@@ -3797,6 +3862,8 @@ genMinusDec2 (iCode *ic, iCode *ifx)
   mc6800_pullAccs (pushedaccs);
 
 release:
+  if (xsave)
+    restoreX (xsave);
   mc6800_freeAsmop (IC_LEFT (ic), NULL);
   mc6800_freeAsmop (IC_RIGHT (ic), NULL);
   mc6800_freeAsmop (IC_RESULT (ic), NULL);
@@ -3810,6 +3877,7 @@ genMinusDecMANY (iCode * ic)
 {
   int pushedaccs = 0;
   asmop *result;
+  asmop *xsave = NULL;
   int size;
   int icount;
   int offset;
@@ -3830,6 +3898,8 @@ genMinusDecMANY (iCode * ic)
   size = AOP_SIZE (IC_RESULT (ic));
   for (offset = 0; offset < size - 1; offset++)
     tlbl[offset] = mc6800_newTempLabel ();
+  if (result->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
   mc6800_setupXForAop (result);
   if (icount == 1)
     {
@@ -3861,6 +3931,9 @@ genMinusDecMANY (iCode * ic)
   if (icount == 1)
     mc6800_rmwWithAop ("dec", result, 0);
   mc6800_pullAccs (pushedaccs);
+
+  if (xsave)
+    restoreX (xsave);
 
   mc6800_freeAsmop (IC_LEFT (ic), NULL);
   mc6800_freeAsmop (IC_RIGHT (ic), NULL);
@@ -3907,6 +3980,7 @@ genMinus1 (iCode *ic)
   asmop *result;
   reg_info *reg;
   int pushedaccs;
+  asmop *xsave = NULL;
   sym_link *resulttype = operandType (IC_RESULT (ic));
   unsigned topbytemask = (IS_BITINT (resulttype) && SPEC_USIGN (resulttype) && (SPEC_BITINTWIDTH (resulttype) % 8)) ?
     (0xff >> (8 - SPEC_BITINTWIDTH (resulttype) % 8)) : 0xff;
@@ -3919,6 +3993,8 @@ genMinus1 (iCode *ic)
   leftOp = AOP (IC_LEFT (ic));
   rightOp = AOP (IC_RIGHT (ic));
   result = AOP (IC_RESULT (ic));
+  if (leftOp->type == AOP_SOF || rightOp->type == AOP_SOF || result->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
 
   if (IS_AOP_A (rightOp) || IS_AOP_B (rightOp))
     {
@@ -3990,6 +4066,8 @@ genMinus1 (iCode *ic)
   mc6800_pullAccs (pushedaccs);
 
 release:
+  if (xsave)
+    restoreX (xsave);
   mc6800_freeAsmop (IC_LEFT (ic), NULL);
   mc6800_freeAsmop (IC_RIGHT (ic), NULL);
   mc6800_freeAsmop (IC_RESULT (ic), NULL);
@@ -4013,6 +4091,18 @@ genMinus2 (iCode *ic)
   rightOp = AOP (IC_RIGHT (ic));
 
   pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_D);
+
+  asmop *xsave = NULL;
+  if ((leftOp->type == AOP_SOF || rightOp->type == AOP_SOF || AOP (IC_RESULT (ic))->type == AOP_SOF) && !mc6800_reg_x->isFree)
+    {
+      xsave = mc6800_allocTempAop (2);
+      mc6800_storeRegToAop (mc6800_reg_x, xsave, 0);
+      mc6800_reg_x->isFree = true;
+      if (IS_AOP_X (leftOp))
+        leftOp = xsave;
+      if (IS_AOP_X (rightOp))
+        rightOp = xsave;
+    }
 
   mc6800_setupXBases (&xbases, leftOp, rightOp, AOP (IC_RESULT (ic)));
 
@@ -4080,6 +4170,13 @@ genMinus2 (iCode *ic)
   mc6800_switchXToAop (&xbases, AOP (IC_RESULT (ic)));
   mc6800_storeRegToAop (mc6800_reg_d, AOP (IC_RESULT (ic)), 0);
   mc6800_freeXBases (&xbases);
+  if (xsave)
+    {
+      if (!mc6800_regDead (X_IDX, ic))
+        restoreX (xsave);
+      else
+        mc6800_freeTempAop (xsave);
+    }
 
   mc6800_pullAccs (pushedaccs);
 
@@ -4111,6 +4208,9 @@ genMinusMANY (iCode *ic)
   reg = mc6800_chooseAcc (ic, MC6800MASK_D);
 
   pushedaccs = mc6800_pushLiveAccs (ic, reg->mask);
+  asmop *xsave = NULL;
+  if (AOP_TYPE (IC_LEFT (ic)) == AOP_SOF || AOP_TYPE (IC_RIGHT (ic)) == AOP_SOF || result->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
   mc6800_setupXBases (&xbases, AOP (IC_LEFT (ic)), AOP (IC_RIGHT (ic)), result);
 
   offset = 0;
@@ -4142,6 +4242,8 @@ genMinusMANY (iCode *ic)
   mc6800_pullAccs (pushedaccs);
 
   mc6800_freeXBases (&xbases);
+  if (xsave)
+    restoreX (xsave);
   mc6800_freeAsmop (IC_LEFT (ic), NULL);
   mc6800_freeAsmop (IC_RIGHT (ic), NULL);
   mc6800_freeAsmop (IC_RESULT (ic), NULL);
@@ -6409,6 +6511,7 @@ genIfx (iCode *ic)
   symbol *if_thru = mc6800_newTempLabel ();
   symbol *if_true;
   symbol *xPointer;
+  asmop *xsave = NULL;
 
   D (emitcode (";     genIfx", ""));
 
@@ -6419,6 +6522,8 @@ genIfx (iCode *ic)
 
   mc6800_aopOp (cond, ic, false);
   asmop *aop = AOP (cond);
+  if (aop->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
 
   // Constant or stack address.
   if (aop->type == AOP_LIT || aop->type == AOP_STL)
@@ -6488,6 +6593,12 @@ genIfx (iCode *ic)
         mc6800_emitOpWithAcc ("and", reg, MODE_IMM, "#0x7F");
       while (offset >= 0)
         mc6800_accopWithAop ("ora", reg, aop, offset--);
+      if (xsave)
+        {
+          restoreX (xsave);
+          mc6800_emitOpWithAcc ("tst", reg, MODE_INH, "");
+          xsave = NULL;
+        }
       mc6800_pullAccs (pushedaccs);
     }
 
@@ -6497,14 +6608,20 @@ genIfx (iCode *ic)
     {
       mc6800_emitBranch ("beq", if_thru);
       mc6800_emitLabel (if_true);
+      if (xsave)
+        mc6800_loadRegFromAop (mc6800_reg_x, xsave, 0);
       mc6800_emitBranch ("jmp", IC_TRUE (ic));
     }
   else
     {
       mc6800_emitBranch ("bne", if_thru);
+      if (xsave)
+        mc6800_loadRegFromAop (mc6800_reg_x, xsave, 0);
       mc6800_emitBranch ("jmp", IC_FALSE (ic));
     }
   mc6800_emitLabel (if_thru);
+  if (xsave)
+    restoreX (xsave);
   _G.xPointer = xPointer;
 
 release:

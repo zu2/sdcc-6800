@@ -160,8 +160,13 @@ genCmpX (iCode *ic, asmop *right, int opcode, int sign, symbol *target)
   mc6800_loadRegFromConst (acc, 1);
   mc6800_emitLabel (end);
 
+  asmop *xsave = NULL;
+  if (result->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
   mc6800_setupXForAop (result);
   mc6800_storeRegToAop (acc, result, 0);
+  if (xsave)
+    restoreX (xsave);
   mc6800_pullAccs (pushedaccs);
   return true;
 }
@@ -171,6 +176,14 @@ static void
 genCmpAccJump (reg_info *reg, asmop *right, int offset, int opcode, int sign, symbol *target)
 {
   symbol *next = mc6800_newTempLabel ();
+
+  asmop *xsave = NULL;
+  if (right->type == AOP_SOF && !mc6800_reg_x->isFree)
+    {
+      xsave = mc6800_allocTempAop (2);
+      mc6800_storeRegToAop (mc6800_reg_x, xsave, 0);
+      mc6800_reg_x->isFree = true;
+    }
 
   mc6800_setupXForAop (right);
   if (offset == 1 && sign && (opcode == '<' || opcode == GE_OP) &&
@@ -202,6 +215,11 @@ genCmpAccJump (reg_info *reg, asmop *right, int offset, int opcode, int sign, sy
     }
   else
     {
+      if (xsave && (opcode == '<' || opcode == GE_OP))
+        {
+          restoreX (xsave);
+          xsave = NULL;
+        }
       switch (opcode)
         {
         case '<':
@@ -220,14 +238,21 @@ genCmpAccJump (reg_info *reg, asmop *right, int offset, int opcode, int sign, sy
           wassert (0);
         }
     }
+  if (xsave)
+    mc6800_loadRegFromAop (mc6800_reg_x, xsave, 0);
   mc6800_emitBranch ("jmp", target);
   mc6800_emitLabel (next);
+  if (xsave)
+    restoreX (xsave);
 }
 
 static void
 genCmpAccValue (iCode *ic, reg_info *reg, asmop *right, int offset, int opcode, int sign)
 {
   asmop *result = AOP (IC_RESULT (ic));
+  asmop *xsave = NULL;
+  if (right->type == AOP_SOF || result->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
   reg_info *acc = mc6800_chooseResultAcc (ic);
   int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
 
@@ -321,6 +346,8 @@ genCmpAccValue (iCode *ic, reg_info *reg, asmop *right, int offset, int opcode, 
   mc6800_setupXForAop (result);
   mc6800_storeRegToAop (acc, result, 0);
   mc6800_pullAccs (pushedaccs);
+  if (xsave)
+    restoreX (xsave);
 }
 
 static void
@@ -339,6 +366,19 @@ genCmpDJump (iCode *ic, asmop *right, int opcode, int sign, symbol *target)
   symbol *next = mc6800_newTempLabel ();
   symbol *done = mc6800_newTempLabel ();
 
+  asmop *xsave = NULL;
+  asmop *xtmp = NULL;
+  if (right->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
+  else if (IS_AOP_X (right))
+    {
+      xtmp = mc6800_allocTempAop (2);
+      mc6800_storeRegToAop (mc6800_reg_x, xtmp, 0);
+      if (mc6800_regDead (X_IDX, ic))
+        mc6800_reg_x->isFree = true;
+      right = xtmp;
+    }
+
   mc6800_setupXForAop (right);
 
   // Preserve D. Unsigned comparison.
@@ -349,6 +389,11 @@ genCmpDJump (iCode *ic, asmop *right, int opcode, int sign, symbol *target)
       mc6800_accopWithAop ("cmp", mc6800_reg_b, right, 0);
       mc6800_emitLabel (done);
 
+      if (xsave && (opcode == '<' || opcode == GE_OP))
+        {
+          restoreX (xsave);
+          xsave = NULL;
+        }
       switch (opcode)
         {
         case '<':
@@ -385,6 +430,11 @@ genCmpDJump (iCode *ic, asmop *right, int opcode, int sign, symbol *target)
         }
       else
         {
+          if (xsave)
+            {
+              restoreX (xsave);
+              xsave = NULL;
+            }
           if (opcode == '<')
             mc6800_emitBranch ("bcc", next);
           else
@@ -435,6 +485,11 @@ genCmpDJump (iCode *ic, asmop *right, int opcode, int sign, symbol *target)
         }
       else
         {
+          if (xsave)
+            {
+              restoreX (xsave);
+              xsave = NULL;
+            }
           if (opcode == '>')
             mc6800_emitBranch ("bcs", next);
           else
@@ -463,8 +518,14 @@ genCmpDJump (iCode *ic, asmop *right, int opcode, int sign, symbol *target)
   else
     wassert (0);
 
+  if (xsave)
+    mc6800_loadRegFromAop (mc6800_reg_x, xsave, 0);
   mc6800_emitBranch ("jmp", target);
   mc6800_emitLabel (next);
+  if (xsave)
+    restoreX (xsave);
+  if (xtmp)
+    mc6800_freeTempAop (xtmp);
 }
 
 static void
@@ -473,6 +534,22 @@ genCmpDValue (iCode *ic, asmop *right, int opcode, int sign)
   symbol *if_true = mc6800_newTempLabel ();
   symbol *end = mc6800_newTempLabel ();
   asmop *result = AOP (IC_RESULT (ic));
+
+  asmop *xsave = NULL;
+  if (right->type == AOP_SOF || result->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
+  asmop *xtmp = NULL;
+  if (IS_AOP_X (right))
+    {
+      if (!xsave)
+        {
+          xtmp = mc6800_allocTempAop (2);
+          mc6800_storeRegToAop (mc6800_reg_x, xtmp, 0);
+          if (mc6800_regDead (X_IDX, ic))
+            mc6800_reg_x->isFree = true;
+        }
+      right = xsave ? xsave : xtmp;
+    }
 
   // x < y, x >= y
   if (opcode == '<' || opcode == GE_OP)
@@ -645,6 +722,10 @@ genCmpDValue (iCode *ic, asmop *right, int opcode, int sign)
     }
   else
     wassert (0);
+  if (xsave)
+    restoreX (xsave);
+  if (xtmp)
+    mc6800_freeTempAop (xtmp);
 }
 
 static void
@@ -668,10 +749,29 @@ genCmpD (iCode *ic, asmop *right, int opcode, int sign, symbol *target)
 static void
 genCmpCommon (iCode *ic, asmop *left, asmop *right, int opcode, int sign, symbol *target)
 {
-  asmop *result = NULL;
+  asmop *result = target ? NULL : AOP (IC_RESULT (ic));
   struct xbases xbases;
 
   wassert (opcode == '<' || opcode == GE_OP);
+
+  asmop *xsave = NULL;
+  if (left->type == AOP_SOF || right->type == AOP_SOF || (result && result->type == AOP_SOF))
+    xsave = saveXIfSurv (ic);
+  asmop *xtmp = NULL;
+  if (IS_AOP_X (left) || IS_AOP_X (right))
+    {
+      if (!xsave)
+        {
+          xtmp = mc6800_allocTempAop (2);
+          mc6800_storeRegToAop (mc6800_reg_x, xtmp, 0);
+          if (mc6800_regDead (X_IDX, ic))
+            mc6800_reg_x->isFree = true;
+        }
+      if (IS_AOP_X (left))
+        left = xsave ? xsave : xtmp;
+      else
+        right = xsave ? xsave : xtmp;
+    }
 
   // Skip low bytes that cannot produce a borrow.
   int size = left->size;
@@ -684,10 +784,7 @@ genCmpCommon (iCode *ic, asmop *left, asmop *right, int opcode, int sign, symbol
   if (target)
     acc = mc6800_chooseAcc (ic, MC6800MASK_D);
   else
-    {
-      result = AOP (IC_RESULT (ic));
-      acc = mc6800_chooseResultAcc (ic);
-    }
+    acc = mc6800_chooseResultAcc (ic);
   int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
   mc6800_setupXBases (&xbases, left, right, result);
 
@@ -711,6 +808,7 @@ genCmpCommon (iCode *ic, asmop *left, asmop *right, int opcode, int sign, symbol
       symbol *next = mc6800_newTempLabel ();
 
       mc6800_pullAccs (pushedaccs);
+      mc6800_freeXBases (&xbases);
       if (sign)
         {
           if (opcode == '<')
@@ -720,13 +818,22 @@ genCmpCommon (iCode *ic, asmop *left, asmop *right, int opcode, int sign, symbol
         }
       else
         {
+          if (xsave)
+            {
+              restoreX (xsave);
+              xsave = NULL;
+            }
           if (opcode == '<')
             mc6800_emitBranch ("bcc", next);
           else
             mc6800_emitBranch ("bcs", next);
         }
+      if (xsave)
+        mc6800_loadRegFromAop (mc6800_reg_x, xsave, 0);
       mc6800_emitBranch ("jmp", target);
       mc6800_emitLabel (next);
+      if (xsave)
+        restoreX (xsave);
     }
   else
     {
@@ -758,8 +865,12 @@ genCmpCommon (iCode *ic, asmop *left, asmop *right, int opcode, int sign, symbol
       mc6800_switchXToAop (&xbases, result);
       mc6800_storeRegToAop (acc, result, 0);
       mc6800_pullAccs (pushedaccs);
+      mc6800_freeXBases (&xbases);
+      if (xsave)
+        restoreX (xsave);
     }
-  mc6800_freeXBases (&xbases);
+  if (xtmp)
+    mc6800_freeTempAop (xtmp);
 }
 
 static bool
@@ -796,8 +907,13 @@ genCmpShortcut (iCode *ic, iCode *ifx)
           reg_info *acc = mc6800_chooseResultAcc (ic);
           int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
           mc6800_loadRegFromConst (acc, cond);
+          asmop *xsave = NULL;
+          if (result->type == AOP_SOF)
+            xsave = saveXIfSurv (ic);
           mc6800_setupXForAop (result);
           mc6800_storeRegToAop (acc, result, 0);
+          if (xsave)
+            restoreX (xsave);
           mc6800_pullAccs (pushedaccs);
         }
       else if (cond && IC_TRUE (ifx))
@@ -834,7 +950,6 @@ mc6800_genCmp (iCode *ic, iCode *ifx)
   symbol *target = NULL;
   asmop *ltmp = NULL;
   asmop *rtmp = NULL;
-  asmop *xtmp = NULL;
 
   D (emitcode (";     genCmp", "(%s)", getTableEntry (ic->op)->printName));
 
@@ -893,16 +1008,6 @@ mc6800_genCmp (iCode *ic, iCode *ifx)
         }
       else if (genCmpX (ic, left, exchangedCmp (opcode), sign, target))
         goto releaseAsmop;
-
-      // Save X once for both bytes.
-      xtmp = mc6800_allocTempAop (2);
-      mc6800_storeRegToAop (mc6800_reg_x, xtmp, 0);
-      if (IS_AOP_X (left))
-        left = xtmp;
-      else
-        right = xtmp;
-      if (mc6800_regDead (X_IDX, ic))
-        mc6800_reg_x->isFree = true;
     }
 
   // A or B. Prefer A for CBA.
@@ -928,8 +1033,6 @@ mc6800_genCmp (iCode *ic, iCode *ifx)
     genCmpCommon (ic, left, right, opcode, sign, target);
 
 releaseAsmop:
-  if (xtmp)
-    mc6800_freeTempAop (xtmp);
   if (rtmp)
     mc6800_freeTempAop (rtmp);
   if (ltmp)
@@ -957,8 +1060,13 @@ genCmpEQorNE_Shortcut (iCode *ic, iCode *ifx, asmop *left, asmop *right)
       int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
 
       mc6800_loadRegFromConst (acc, cond);
+      asmop *xsave = NULL;
+      if (result->type == AOP_SOF)
+        xsave = saveXIfSurv (ic);
       mc6800_setupXForAop (result);
       mc6800_storeRegToAop (acc, result, 0);
+      if (xsave)
+        restoreX (xsave);
       mc6800_pullAccs (pushedaccs);
     }
   else if (cond && IC_TRUE (ifx))
@@ -1022,6 +1130,10 @@ genCmpEQorNE_JumpX (iCode *ic, iCode *ifx, asmop *left, asmop *right)
 static void
 genCmpEQorNE_Jump1 (iCode *ic, iCode *ifx, asmop *left, asmop *right)
 {
+  asmop *xsave = NULL;
+  if (left->type == AOP_SOF || right->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
+
   if (right->type == AOP_REG)
     mc6800_emitOp ("cba", MODE_INH, "");
   else if (left->type == AOP_REG)
@@ -1058,16 +1170,24 @@ genCmpEQorNE_Jump1 (iCode *ic, iCode *ifx, asmop *left, asmop *right)
     mc6800_emitBranch ("bne", next);
   else
     mc6800_emitBranch ("beq", next);
+  if (xsave)
+    mc6800_loadRegFromAop (mc6800_reg_x, xsave, 0);
   if (IC_TRUE (ifx))
     mc6800_emitBranch ("jmp", IC_TRUE (ifx));
   else
     mc6800_emitBranch ("jmp", IC_FALSE (ifx));
   mc6800_emitLabel (next);
+  if (xsave)
+    restoreX (xsave);
 }
 
 static void
 genCmpEQorNE_JumpD (iCode *ic, iCode *ifx, asmop *left, asmop *right)
 {
+  asmop *xsave = NULL;
+  if (right->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
+
   wassert (IS_AOP_D (left));
 
   symbol *done = mc6800_newTempLabel ();
@@ -1089,11 +1209,15 @@ genCmpEQorNE_JumpD (iCode *ic, iCode *ifx, asmop *left, asmop *right)
     mc6800_emitBranch ("bne", next);
   else
     mc6800_emitBranch ("beq", next);
+  if (xsave)
+    mc6800_loadRegFromAop (mc6800_reg_x, xsave, 0);
   if (IC_TRUE (ifx))
     mc6800_emitBranch ("jmp", IC_TRUE (ifx));
   else
     mc6800_emitBranch ("jmp", IC_FALSE (ifx));
   mc6800_emitLabel (next);
+  if (xsave)
+    restoreX (xsave);
 }
 
 // Example: 32-bit comparison
@@ -1158,6 +1282,10 @@ genCmpEQorNE_JumpWords (iCode *ic, iCode *ifx, asmop *left, asmop *right)
 static void
 genCmpEQorNE_JumpBytes (iCode *ic, iCode *ifx, asmop *left, asmop *right)
 {
+  asmop *xsave = NULL;
+  if (left->type == AOP_SOF || right->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
+
   symbol *done = mc6800_newTempLabel ();
 
   struct xbases xbases;
@@ -1194,11 +1322,15 @@ genCmpEQorNE_JumpBytes (iCode *ic, iCode *ifx, asmop *left, asmop *right)
     mc6800_emitBranch ("bne", next);
   else
     mc6800_emitBranch ("beq", next);
+  if (xsave)
+    mc6800_loadRegFromAop (mc6800_reg_x, xsave, 0);
   if (IC_TRUE (ifx))
     mc6800_emitBranch ("jmp", IC_TRUE (ifx));
   else
     mc6800_emitBranch ("jmp", IC_FALSE (ifx));
   mc6800_emitLabel (next);
+  if (xsave)
+    restoreX (xsave);
 }
 
 static void
@@ -1286,6 +1418,9 @@ static void
 genCmpEQorNE_Value1 (iCode *ic, asmop *left, asmop *right)
 {
   asmop *result = AOP (IC_RESULT (ic));
+  asmop *xsave = NULL;
+  if (left->type == AOP_SOF || right->type == AOP_SOF || result->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
   reg_info *acc = mc6800_chooseResultAcc (ic);
   symbol *done = mc6800_newTempLabel ();
 
@@ -1319,6 +1454,8 @@ genCmpEQorNE_Value1 (iCode *ic, asmop *left, asmop *right)
       mc6800_setupXForAop (result);
       mc6800_storeRegToAop (acc, result, 0);
       mc6800_pullAccs (pushedaccs);
+      if (xsave)
+        restoreX (xsave);
       return;
     }
 
@@ -1486,12 +1623,17 @@ storeResult:
   mc6800_storeRegToAop (acc, result, 0);
   mc6800_pullAccs (pushedaccs);
   mc6800_freeXBases (&xbases);
+  if (xsave)
+    restoreX (xsave);
 }
 
 static void
 genCmpEQorNE_ValueD (iCode *ic, asmop *left, asmop *right)
 {
   asmop *result = AOP (IC_RESULT (ic));
+  asmop *xsave = NULL;
+  if (right->type == AOP_SOF || result->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
   reg_info *acc = mc6800_chooseResultAcc (ic);
 
   // Shortcut: compare D with zero.
@@ -1514,6 +1656,8 @@ genCmpEQorNE_ValueD (iCode *ic, asmop *left, asmop *right)
       mc6800_setupXForAop (result);
       mc6800_storeRegToAop (acc, result, 0);
       mc6800_pullAccs (pushedaccs);
+      if (xsave)
+        restoreX (xsave);
       return;
     }
 
@@ -1558,6 +1702,8 @@ genCmpEQorNE_ValueD (iCode *ic, asmop *left, asmop *right)
   mc6800_setupXForAop (result);
   mc6800_storeRegToAop (acc, result, 0);
   mc6800_pullAccs (pushedaccs);
+  if (xsave)
+    restoreX (xsave);
 }
 
 // Example: 32-bit comparison
@@ -1621,6 +1767,9 @@ genCmpEQorNE_ValueBytes (iCode *ic, asmop *left, asmop *right)
   symbol *earlyExit = mc6800_newTempLabel ();
   symbol *done = mc6800_newTempLabel ();
   asmop *result = AOP (IC_RESULT (ic));
+  asmop *xsave = NULL;
+  if (left->type == AOP_SOF || right->type == AOP_SOF || result->type == AOP_SOF)
+    xsave = saveXIfSurv (ic);
   reg_info *acc = mc6800_chooseResultAcc (ic);
   int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
   mc6800_setupXBases (&xbases, left, right, result);
@@ -1708,6 +1857,8 @@ storeResult:
   mc6800_storeRegToAop (acc, result, 0);
   mc6800_pullAccs (pushedaccs);
   mc6800_freeXBases (&xbases);
+  if (xsave)
+    restoreX (xsave);
 }
 
 static void
