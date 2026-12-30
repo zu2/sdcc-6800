@@ -6905,56 +6905,44 @@ release:
 static void
 genJumpTab (iCode * ic)
 {
-  symbol *jtab;
-  symbol *jtablbl = mc6800_newTempLabel ();
-  asmop *tmpaop;
-  asmop *cond;
-  int n = elementsInSet (IC_JTLABELS (ic));
-  int pushedaccs;
-  reg_info *reg;
-
   D (emitcode (";     genJumpTab", ""));
 
   mc6800_aopOp (IC_JTCOND (ic), ic, false);
 
-  cond = AOP (IC_JTCOND (ic));
+  asmop *cond = AOP (IC_JTCOND (ic));
+  int n = elementsInSet (IC_JTLABELS (ic));
+  bool xlive = !mc6800_regDead (X_IDX, ic);
+  bool indexInAcc = IS_AOP_A (cond) || IS_AOP_B (cond) || IS_AOP_D (cond);
+  reg_info *reg = indexInAcc ? cond->aopu.aop_reg[0] : mc6800_chooseAcc (ic, MC6800MASK_D);
+  bool acclive = !mc6800_regDead (reg->rIdx, ic);
 
-  reg = mc6800_chooseAcc (ic, MC6800MASK_D);
-  if ((IS_AOP_B (cond) || IS_AOP_D (cond)) && mc6800_regDead (B_IDX, ic))
-    reg = mc6800_reg_b;
-
-  if ((n <= 4 || !mc6800_regDead (X_IDX, ic)) && mc6800_regDead (reg->rIdx, ic))
+  // Sequential comparisons.
+  if (n <= (xlive ? 6 : 5) && (indexInAcc || !acclive))
     {
-      int count = n;
+      asmop *xsave = cond->type == AOP_SOF ? saveXIfSurv (ic) : NULL;
 
-      if (cond->type == AOP_REG && cond->aopu.aop_reg[0] == reg)
-        mc6800_emitOpWithAcc ("tst", reg, MODE_INH, "");
-      else
-        {
-          asmop *xsave = cond->type == AOP_SOF ? saveXIfSurv (ic) : NULL;
-
-          mc6800_setupXForAop (cond);
-          mc6800_loadRegFromAop (reg, cond, 0);
-          if (xsave)
-            {
-              restoreX (xsave);
-              mc6800_emitOpWithAcc ("tst", reg, MODE_INH, "");
-            }
-        }
+      mc6800_setupXForAop (cond);
+      mc6800_loadRegFromAop (reg, cond, 0);
+      if (xsave)
+        restoreX (xsave);
       mc6800_freeAsmop (IC_JTCOND (ic), NULL);
 
-      for (jtab = setFirstItem (IC_JTLABELS (ic)); jtab; jtab = setNextItem (IC_JTLABELS (ic)))
+      int index = 0;
+      for (symbol *jtab = setFirstItem (IC_JTLABELS (ic)); jtab; jtab = setNextItem (IC_JTLABELS (ic)), index++)
         {
-          symbol *tlbl;
-
-          if (--count == 0)
+          if (index == n - 1)
             {
               mc6800_emitBranch ("jmp", jtab);
               break;
             }
-          if (count + 1 < n)
+          if (!index)
+            mc6800_emitOpWithAcc ("tst", reg, MODE_INH, "");
+          else if (acclive)
+            mc6800_emitOpWithAcc ("cmp", reg, MODE_IMM, "#%d", index);
+          else
             mc6800_emitOpWithAcc ("dec", reg, MODE_INH, "");
-          tlbl = mc6800_newTempLabel ();
+
+          symbol *tlbl = mc6800_newTempLabel ();
           mc6800_emitBranch ("bne", tlbl);
           mc6800_emitBranch ("jmp", jtab);
           mc6800_emitLabel (tlbl);
@@ -6967,28 +6955,82 @@ genJumpTab (iCode * ic)
       return;
     }
 
-  if (!mc6800_regDead (X_IDX, ic))
-    UNIMPLEMENTED;
+  symbol *jtablbl = mc6800_newTempLabel ();
 
-  mc6800_setupXForAop (cond);
-  pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_D);
-  mc6800_loadRegFromAop (mc6800_reg_b, cond, 0);
-  mc6800_freeAsmop (IC_JTCOND (ic), NULL);
-  mc6800_emitOp ("clra", MODE_INH, "");
-  mc6800_emitOp ("aslb", MODE_INH, "");
-  mc6800_emitOp ("rola", MODE_INH, "");
-  mc6800_emitOp ("addb", MODE_IMM, "#<%05d$", labelKey2num (jtablbl->key));
-  mc6800_emitOp ("adca", MODE_IMM, "#>%05d$", labelKey2num (jtablbl->key));
-  tmpaop = mc6800_allocTempAop (2);
-  mc6800_storeRegToAop (mc6800_reg_d, tmpaop, 0);
-  mc6800_loadRegFromAop (mc6800_reg_x, tmpaop, 0);
-  mc6800_freeTempAop (tmpaop);
-  mc6800_emitOp ("ldx", MODE_IDX, "0,x");
-  mc6800_pullAccs (pushedaccs);
-  mc6800_emitOp ("jmp", MODE_IDX, "0,x");
+  // Jump table, X dead.
+  if (!xlive)
+    {
+      mc6800_setupXForAop (cond);
+      int pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_D);
+      mc6800_loadRegFromAop (mc6800_reg_b, cond, 0);
+      mc6800_freeAsmop (IC_JTCOND (ic), NULL);
+
+      mc6800_emitOp ("clra", MODE_INH, "");
+      mc6800_emitOp ("aslb", MODE_INH, "");
+      mc6800_emitOp ("rola", MODE_INH, "");
+      mc6800_emitOp ("addb", MODE_IMM, "#<%05d$", labelKey2num (jtablbl->key));
+      mc6800_emitOp ("adca", MODE_IMM, "#>%05d$", labelKey2num (jtablbl->key));
+      asmop *tmpaop = mc6800_allocTempAop (2);
+      mc6800_storeRegToAop (mc6800_reg_d, tmpaop, 0);
+      mc6800_loadRegFromAop (mc6800_reg_x, tmpaop, 0);
+      mc6800_freeTempAop (tmpaop);
+
+      mc6800_emitOp ("ldx", MODE_IDX, "0,x");
+      mc6800_pullAccs (pushedaccs);
+      mc6800_emitOp ("jmp", MODE_IDX, "0,x");
+    }
+  else
+    {
+      // Jump table, X live.
+      asmop *xsave = saveXIfSurv (ic);
+      asmop *accsave = NULL;
+      bool alivea = !mc6800_regDead (A_IDX, ic);
+      bool aliveb = !mc6800_regDead (B_IDX, ic);
+      if (alivea || aliveb)
+        {
+          accsave = mc6800_allocTempAop (2);
+          if (alivea)
+            mc6800_storeRegToAop (mc6800_reg_a, accsave, 1);
+          if (aliveb)
+            mc6800_storeRegToAop (mc6800_reg_b, accsave, 0);
+        }
+
+      mc6800_setupXForAop (cond);
+      mc6800_loadRegFromAop (mc6800_reg_b, cond, 0);
+      mc6800_freeAsmop (IC_JTCOND (ic), NULL);
+
+      mc6800_emitOp ("clra", MODE_INH, "");
+      mc6800_emitOp ("aslb", MODE_INH, "");
+      mc6800_emitOp ("rola", MODE_INH, "");
+      mc6800_emitOp ("addb", MODE_IMM, "#<%05d$", labelKey2num (jtablbl->key));
+      mc6800_emitOp ("adca", MODE_IMM, "#>%05d$", labelKey2num (jtablbl->key));
+      asmop *tmpaop = mc6800_allocTempAop (2);
+      mc6800_storeRegToAop (mc6800_reg_d, tmpaop, 0);
+      mc6800_loadRegFromAop (mc6800_reg_x, tmpaop, 0);
+      mc6800_freeTempAop (tmpaop);
+
+      // Push jump address for RTS.
+      mc6800_emitOp ("ldaa", MODE_IDX, "0,x");
+      mc6800_emitOp ("ldab", MODE_IDX, "1,x");
+      pushReg (mc6800_reg_b);
+      pushReg (mc6800_reg_a);
+
+      if (accsave)
+        {
+          if (alivea)
+            mc6800_loadRegFromAop (mc6800_reg_a, accsave, 1);
+          if (aliveb)
+            mc6800_loadRegFromAop (mc6800_reg_b, accsave, 0);
+          mc6800_freeTempAop (accsave);
+        }
+      restoreX (xsave);
+      mc6800_emitOp ("rts", MODE_INH, "");
+      _G.stackPushes -= 2;
+      updateCFA ();
+    }
 
   mc6800_emitLabel (jtablbl);
-  for (jtab = setFirstItem (IC_JTLABELS (ic)); jtab; jtab = setNextItem (IC_JTLABELS (ic)))
+  for (symbol *jtab = setFirstItem (IC_JTLABELS (ic)); jtab; jtab = setNextItem (IC_JTLABELS (ic)))
     {
       if (!regalloc_dry_run)
         emitcode (".dw", "%05d$", labelKey2num (jtab->key));

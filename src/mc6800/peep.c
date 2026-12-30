@@ -229,6 +229,10 @@ scan4op (lineNode **pl, const char *what, lineNode **plCond)
       if (lineIsInst (*pl, "swi") || lineIsInst (*pl, "wai"))
         return S4O_ABORT;
 
+      // RTS from JUMPTABLE: indirect jump.
+      if (lineIsInst (*pl, "rts") && (*pl)->ic && (*pl)->ic->op == JUMPTABLE)
+        return S4O_ABORT;
+
       if (mc6800MightRead (*pl, what))
         return S4O_RD_OP;
 
