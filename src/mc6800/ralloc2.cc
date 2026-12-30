@@ -63,17 +63,6 @@ static void add_operand_conflicts_in_node(const cfg_node &n, I_t &I)
 {
 }
 
-static bool survives_in(const iCode *ic, int idx)
-{
-  const reg_info *reg = mc6800_regWithIdx(idx);
-
-  for(int k = 0; k < reg->size; k++)
-    if(bitVectBitValue(ic->rSurv, reg->bytes[k]))
-      return(true);
-
-  return(false);
-}
-
 static void assign_symbol(symbol *sym, reg_t r, int size)
 {
   if(r < 0)
@@ -181,19 +170,11 @@ static float instruction_cost(const assignment &a, unsigned short int i, const G
 
   set_surviving_regs(a, i, G, I);
 
-  if (ic->op == CALL && IS_SYMOP (IC_LEFT (ic)) &&
-      !strcmp (OP_SYMBOL (IC_LEFT (ic))->name, "__setjmp") &&
-      (survives_in (ic, A_IDX) || survives_in (ic, B_IDX)))
-    return std::numeric_limits<float>::infinity();
-
   if (ic->op == SEND && ic->prev && ic->prev->op == SEND)
     return 0.0f;
 
   if (ic->op == RECEIVE && ic->next && ic->next->op == RECEIVE)
     return 0.0f;
-
-  if(ic->op == INLINEASM && (survives_in(ic, D_IDX) || survives_in(ic, X_IDX)))
-    return(std::numeric_limits<float>::infinity());
 
   switch(ic->op)
     {
@@ -265,7 +246,7 @@ static bool assignment_hopeless(const assignment &a, unsigned short int i, const
   if (I[lastvar].size != mc6800_regWithIdx(idx)->size)
     return (true);
 
-  if (I[lastvar].survives_call && idx != A_IDX && idx != B_IDX && idx != D_IDX)
+  if (!(I[lastvar].allowed_regs & (1u << idx)))
     return (true);
   if (idx == IREG1_IDX && I[lastvar].pointer)
     return (true);
@@ -323,7 +304,7 @@ static void extra_ic_generated(iCode *ic)
 struct mc6800_con_node : con_node
 {
   bool pointer = false;
-  bool survives_call = false;
+  unsigned allowed_regs = ~0u;
 };
 
 template <class T_t, class G_t, class I_t>
@@ -346,8 +327,27 @@ static void tree_dec_ralloc(T_t &T, G_t &G, const I_t &I)
   for (unsigned int i = 0; i < boost::num_vertices(G); i++)
     {
       const iCode *ic = G[i].ic;
-      if (ic->generated || (ic->op != CALL && ic->op != PCALL))
+      if (ic->generated)
         continue;
+
+      unsigned allowed_regs;
+      if (ic->op == CALL || ic->op == PCALL)
+        {
+          allowed_regs = (1u << A_IDX) | (1u << B_IDX) | (1u << D_IDX);
+          // __setjmp returns twice.
+          if (ic->op == CALL && IS_SYMOP (IC_LEFT (ic)) &&
+              !strcmp (OP_SYMBOL (IC_LEFT (ic))->name, "__setjmp"))
+            allowed_regs = 0;
+        }
+      else if (ic->op == INLINEASM)
+        {
+          // A/B/X/CCR clobbered; IREG/SP preserved.
+          allowed_regs = ~((1u << A_IDX) | (1u << B_IDX) | (1u << D_IDX) | (1u << X_IDX));
+        }
+      else
+        {
+          continue;
+        }
 
       for (var_t v : G[i].alive)
         {
@@ -355,7 +355,7 @@ static void tree_dec_ralloc(T_t &T, G_t &G, const I_t &I)
             continue;
           if (IC_RESULT(ic) && IS_SYMOP(IC_RESULT(ic)) && OP_SYMBOL_CONST(IC_RESULT(ic))->key == I[v].v)
             continue;
-          I2[v].survives_call = true;
+          I2[v].allowed_regs &= allowed_regs;
         }
     }
 
