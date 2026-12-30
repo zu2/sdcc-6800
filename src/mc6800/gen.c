@@ -2409,10 +2409,7 @@ genIpush (iCode * ic)
   if (!regalloc_dry_run) /* Cost for saving registers is counted at CALL or PCALL */
     saveRegsForCall (ic);
 
-  /* then do the push */
   mc6800_aopOp (IC_LEFT (ic), ic, false);
-  mc6800_setupXForAop (AOP (IC_LEFT (ic)));
-
   size = AOP_SIZE (IC_LEFT (ic));
 
   if (AOP_TYPE (IC_LEFT (ic)) == AOP_REG && !IS_AOP_X (AOP (IC_LEFT (ic))))
@@ -2422,6 +2419,9 @@ genIpush (iCode * ic)
       mc6800_freeAsmop (IC_LEFT (ic), NULL);
       return;
     }
+
+  asmop *xsave = AOP_TYPE (IC_LEFT (ic)) == AOP_SOF ? saveXIfSurv (ic) : NULL;
+  mc6800_setupXForAop (AOP (IC_LEFT (ic)));
 
   acc = mc6800_chooseAcc (ic, MC6800MASK_D);
   if (!mc6800_regDead (acc->rIdx, ic))
@@ -2468,6 +2468,8 @@ genIpush (iCode * ic)
       mc6800_loadRegFromAop (acc, accsave, 0);
       mc6800_freeTempAop (accsave);
     }
+  if (xsave)
+    restoreX (xsave);
   mc6800_freeAsmop (IC_LEFT (ic), NULL);
 }
 
@@ -2534,6 +2536,10 @@ genSendPair (iCode *icb, iCode *ica)
   srcA = AOP (IC_LEFT (ica));
   wassert (srcB->size == 1 && srcA->size == 1);
 
+  asmop *xsave = NULL;
+  if (srcB->type == AOP_SOF || srcA->type == AOP_SOF)
+    xsave = saveXIfSurv (icb->next == ica ? icb : ica);
+
   if (IS_AOP_A (srcB) && IS_AOP_B (srcA))
     {
       pushReg (mc6800_reg_a);
@@ -2554,6 +2560,8 @@ genSendPair (iCode *icb, iCode *ica)
       mc6800_loadRegFromAop (mc6800_reg_a, srcA, 0);
     }
 
+  if (xsave)
+    restoreX (xsave);
   mc6800_freeAsmop (IC_LEFT (icb), NULL);
   mc6800_freeAsmop (IC_LEFT (ica), NULL);
 }
@@ -2564,14 +2572,30 @@ genSendPair (iCode *icb, iCode *ica)
 static void
 genSend (iCode *ic)
 {
-  reg_info *reg;
-
   D (emitcode (";", "genSend"));
 
   if (!regalloc_dry_run)
     saveRegsForCall (ic);
 
-  if (ic->next && ic->next->op == SEND)
+  iCode *call = ic->next;
+  if (call && call->op == SEND)
+    call = call->next;
+  wassert (call && (call->op == CALL || call->op == PCALL));
+
+  /* callee in D: D -> TEMP, SEND, TEMP -> X. */
+  asmop *calleeSave = NULL;
+  if (call->op == PCALL)
+    {
+      mc6800_aopOp (IC_LEFT (call), call, false);
+      if (IS_AOP_D (AOP (IC_LEFT (call))))
+        {
+          calleeSave = mc6800_allocTempAop (2);
+          mc6800_storeRegToAop (mc6800_reg_d, calleeSave, 0);
+        }
+      mc6800_freeAsmop (IC_LEFT (call), NULL);
+    }
+
+  if (ic->next->op == SEND)
     {
       if (ic->argreg == 1)
         genSendPair (ic, ic->next);
@@ -2580,16 +2604,27 @@ genSend (iCode *ic)
 
       if (!regalloc_dry_run)
         ic->next->generated = true;
-      return;
+    }
+  else
+    {
+      mc6800_aopOp (IC_LEFT (ic), ic, false);
+      asmop *src = AOP (IC_LEFT (ic));
+      wassert (src->size <= 2);
+      reg_info *reg = src->size == 2 ? mc6800_reg_d : mc6800_aop_pass[ic->argreg - 1]->aopu.aop_reg[0];
+
+      asmop *xsave = src->type == AOP_SOF ? saveXIfSurv (ic) : NULL;
+      mc6800_setupXForAop (src);
+      mc6800_loadRegFromAop (reg, src, 0);
+      if (xsave)
+        restoreX (xsave);
+      mc6800_freeAsmop (IC_LEFT (ic), NULL);
     }
 
-  mc6800_aopOp (IC_LEFT (ic), ic, false);
-  wassert (AOP_SIZE (IC_LEFT (ic)) <= 2);
-  reg = AOP_SIZE (IC_LEFT (ic)) == 2 ? mc6800_reg_d : mc6800_aop_pass[ic->argreg - 1]->aopu.aop_reg[0];
-
-  mc6800_setupXForAop (AOP (IC_LEFT (ic)));
-  mc6800_loadRegFromAop (reg, AOP (IC_LEFT (ic)), 0);
-  mc6800_freeAsmop (IC_LEFT (ic), NULL);
+  if (calleeSave)
+    {
+      mc6800_loadRegFromAop (mc6800_reg_x, calleeSave, 0);
+      mc6800_freeTempAop (calleeSave);
+    }
 }
 
 static unsigned
@@ -2725,12 +2760,20 @@ genCall (iCode * ic)
   else if (pcall)
     {
       mc6800_aopOp (callee, ic, false);
-      asmop *derefaop = aopDerefAop (AOP (callee), 0);
-      derefaop->size = 1;
+      if (IS_AOP_D (AOP (callee)) && ic->prev && ic->prev->op == SEND)
+        {
+          /* genSend(): X = callee. */
+          mc6800_emitOp ("jsr", MODE_IDX, "0,x");
+        }
+      else
+        {
+          asmop *derefaop = aopDerefAop (AOP (callee), 0);
+          derefaop->size = 1;
+          mc6800_setupXForAop (derefaop);
+          emitOp_o ("jsr", derefaop, 0);
+          mc6800_freeAsmop (NULL, derefaop);
+        }
       mc6800_freeAsmop (callee, NULL);
-      mc6800_setupXForAop (derefaop);
-      emitOp_o ("jsr", derefaop, 0);
-      mc6800_freeAsmop (NULL, derefaop);
     }
   else
     {

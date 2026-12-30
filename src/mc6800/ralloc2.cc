@@ -63,19 +63,6 @@ static void add_operand_conflicts_in_node(const cfg_node &n, I_t &I)
 {
 }
 
-template <class G_t>
-static int operand_reg(const operand *o, const assignment &a, unsigned short int i, const G_t &G)
-{
-  if(!o || !IS_SYMOP(o))
-    return(-1);
-
-  operand_map_t::const_iterator oi = G[i].operands.find(OP_SYMBOL_CONST(o)->key);
-  if(oi == G[i].operands.end() || a.global[oi->second] < 0)
-    return(-1);
-
-  return(place(a.global[oi->second], OP_SYMBOL_CONST(o)->nRegs));
-}
-
 static bool survives_in(const iCode *ic, int idx)
 {
   const reg_info *reg = mc6800_regWithIdx(idx);
@@ -148,9 +135,18 @@ static void assign_operands_for_cost(const assignment &a, unsigned short int i, 
   assign_operand_for_cost(IC_RIGHT(ic), a, i, G, I);
   assign_operand_for_cost(IC_RESULT(ic), a, i, G, I);
 
-  if(ic->op == SEND && (ic->builtinSEND || ic->next && ic->next->op == SEND))
+  if (ic->op == SEND && ic->next)
     {
-      assign_operands_for_cost(a, *(adjacent_vertices(i, G).first), G, I);
+      unsigned short int next = *adjacent_vertices (i, G).first;
+      wassert (G[next].ic == ic->next);
+      if (ic->builtinSEND || ic->next->op == SEND)
+        {
+          assign_operands_for_cost (a, next, G, I);
+        }
+      else if (ic->next->op == PCALL)
+        {
+          assign_operand_for_cost (IC_LEFT (ic->next), a, next, G, I);
+        }
     }
   if (ic->op == RECEIVE && ic->prev && ic->prev->op == RECEIVE)
     {
@@ -188,9 +184,6 @@ static float instruction_cost(const assignment &a, unsigned short int i, const G
   if (ic->op == CALL && IS_SYMOP (IC_LEFT (ic)) &&
       !strcmp (OP_SYMBOL (IC_LEFT (ic))->name, "__setjmp") &&
       (survives_in (ic, A_IDX) || survives_in (ic, B_IDX)))
-    return std::numeric_limits<float>::infinity();
-
-  if (ic->op == PCALL && ic->prev && ic->prev->op == SEND && operand_reg (IC_LEFT (ic), a, i, G) == D_IDX)
     return std::numeric_limits<float>::infinity();
 
   if (ic->op == SEND && ic->prev && ic->prev->op == SEND)
