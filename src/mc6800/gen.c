@@ -7802,9 +7802,6 @@ genCritical (iCode * ic)
 
   D (emitcode (";     genCritical", ""));
 
-  if (IC_RESULT (ic))
-    mc6800_aopOp (IC_RESULT (ic), ic, true);
-
   if (!mc6800_regDead (A_IDX, ic))
     {
       accsave = mc6800_allocTempAop (1);
@@ -7814,18 +7811,13 @@ genCritical (iCode * ic)
   mc6800_emitOp ("tpa", MODE_INH, "");
   mc6800_emitOp ("sei", MODE_INH, "");
 
-  if (IC_RESULT (ic))
-    mc6800_storeRegToAop (mc6800_reg_a, AOP (IC_RESULT (ic)), 0);
-  else
-    pushReg (mc6800_reg_a);
+  pushReg (mc6800_reg_a);
 
   if (accsave)
     {
       mc6800_loadRegFromAop (mc6800_reg_a, accsave, 0);
       mc6800_freeTempAop (accsave);
     }
-  if (IC_RESULT (ic))
-    mc6800_freeAsmop (IC_RESULT (ic), NULL);
 }
 
 /*-----------------------------------------------------------------*/
@@ -7844,18 +7836,8 @@ genEndCritical (iCode * ic)
       mc6800_storeRegToAop (mc6800_reg_a, accsave, 0);
     }
 
-  if (IC_RIGHT (ic))
-    {
-      mc6800_aopOp (IC_RIGHT (ic), ic, false);
-      mc6800_loadRegFromAop (mc6800_reg_a, AOP (IC_RIGHT (ic)), 0);
-      mc6800_emitOp ("tap", MODE_INH, "");
-      mc6800_freeAsmop (IC_RIGHT (ic), NULL);
-    }
-  else
-    {
-      pullReg (mc6800_reg_a);
-      mc6800_emitOp ("tap", MODE_INH, "");
-    }
+  pullReg (mc6800_reg_a);
+  mc6800_emitOp ("tap", MODE_INH, "");
 
   if (accsave)
     {
