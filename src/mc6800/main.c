@@ -408,6 +408,7 @@ hasExtBitOp (int op, sym_link *left, int right)
   switch (op)
     {
     case GETABIT:
+      return right >= 0 && (unsigned int) right < bitsForType (left);
     case GETBYTE:
     case GETWORD:
       return true;

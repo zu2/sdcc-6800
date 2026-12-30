@@ -289,7 +289,8 @@ static void extra_ic_generated(iCode *ic)
       ifx->generated = true;
       return;
     }
-  if(IS_CONDITIONAL (ic) || IS_BITWISE_OP (ic) || ic->op == GET_VALUE_AT_ADDRESS)
+  if(IS_CONDITIONAL (ic) || IS_BITWISE_OP (ic) || ic->op == GET_VALUE_AT_ADDRESS
+     || ic->op == GETABIT || ic->op == GETBYTE || ic->op == GETWORD)
     {
       iCode *ifx;
       if (ifx = ifxForOp (IC_RESULT (ic), ic))
