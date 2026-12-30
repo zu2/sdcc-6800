@@ -977,26 +977,6 @@ mc6800_storeConstToAop (int c, asmop * aop, int loffset, reg_info *acc)
 }
 
 /*--------------------------------------------------------------------------*/
-/* storeImmToAop- Store immediate value c to logical offset loffset of asmop aop.*/
-/*--------------------------------------------------------------------------*/
-static void
-storeImmToAop (char *c, asmop * aop, int loffset, reg_info *acc)
-{
-
-  switch (aop->type)
-    {
-    case AOP_REG:
-      loadRegFromImm (aop->aopu.aop_reg[loffset], c);
-      break;
-    case AOP_DUMMY:
-      break;
-    default:
-      loadRegFromImm (acc, c);
-      mc6800_storeRegToAop (acc, aop, loffset);
-    }
-}
-
-/*--------------------------------------------------------------------------*/
 /* mc6800_accopWithAop - Emit accumulator modifying instruction accop with the     */
 /*                byte at logical offset loffset of asmop aop.              */
 /*                Supports: adc, add, and, bit, cmp, eor, ora, sbc, sub     */
@@ -6754,74 +6734,89 @@ release:
 /* genAddrOf - generates code for address of                       */
 /*-----------------------------------------------------------------*/
 static void
-genAddrOf (iCode * ic)
+genAddrOf (iCode *ic)
 {
   symbol *sym = OP_SYMBOL (IC_LEFT (ic));
-  asmop *aopr;
-  int size, offset;
-  reg_info *acc;
-  int pushedaccs;
-  struct dbuf_s dbuf;
 
   D (emitcode (";     genAddrOf", ""));
 
   mc6800_aopOp (IC_RESULT (ic), ic, false);
-  aopr = AOP (IC_RESULT (ic));
+  asmop *aopr = AOP (IC_RESULT (ic));
 
-  /* if the operand is on the stack then we
-     need to get the stack offset of this
-     variable */
-  if (sym->onStack)
+  wassert (aopr->size == 2);
+  if (aopr->type == AOP_DUMMY)
     {
-      asmop *stl = newAsmop (AOP_STL);
+      mc6800_freeAsmop (IC_RESULT (ic), NULL);
+      return;
+    }
 
-      stl->aopu.aop_stk = sym->stack + (sym->stack > 0 ? _G.param_offset : 0);
-      stl->size = 2;
+  if (!sym->onStack)
+    {
+      asmop *immd = newAsmop (AOP_IMMD);
+      immd->aopu.aop_immd = sym->rname;
+      immd->size = 2;
+
       if (IS_AOP_X (aopr))
-        mc6800_loadXFromStl (ic, stl);
+        mc6800_loadRegFromAop (mc6800_reg_x, immd, 0);
       else if (IS_AOP_D (aopr))
-        mc6800_loadRegFromAop (mc6800_reg_d, stl, 0);
+        mc6800_loadRegFromAop (mc6800_reg_d, immd, 0);
+      else if ((aopr->type == AOP_DIR || aopr->type == AOP_EXT) && mc6800_reg_x->isFree)
+        {
+          mc6800_loadRegFromAop (mc6800_reg_x, immd, 0);
+          mc6800_storeRegToAop (mc6800_reg_x, aopr, 0);
+          mc6800_reg_x->isFree = true;
+        }
       else
         {
-          acc = mc6800_chooseAcc (ic, MC6800MASK_D);
-          pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
+          asmop *xsave = aopr->type == AOP_SOF ? saveXIfSurv (ic) : NULL;
+          reg_info *acc = mc6800_chooseAcc (ic, MC6800MASK_D);
+          int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
+
           mc6800_setupXForAop (aopr);
-          makeAopFromStl (aopr, stl, acc);
+          mc6800_loadRegFromAop (acc, immd, 0);
+          mc6800_storeRegToAop (acc, aopr, 0);
+          mc6800_loadRegFromAop (acc, immd, 1);
+          mc6800_storeRegToAop (acc, aopr, 1);
+
           mc6800_pullAccs (pushedaccs);
+          if (xsave)
+            restoreX (xsave);
         }
-      goto release;
+      mc6800_freeAsmop (IC_RESULT (ic), NULL);
+      return;
     }
+
+  asmop *stl = newAsmop (AOP_STL);
+  stl->aopu.aop_stk = sym->stack + (sym->stack > 0 ? _G.param_offset : 0);
+  stl->size = 2;
+  int k = mc6800_stackOffset () + stl->aopu.aop_stk;
 
   if (IS_AOP_X (aopr))
+    mc6800_loadXFromStl (ic, stl);
+  else if (IS_AOP_D (aopr))
+    mc6800_loadRegFromAop (mc6800_reg_d, stl, 0);
+  else if ((aopr->type == AOP_DIR || aopr->type == AOP_EXT) && mc6800_reg_x->isFree
+           && k >= 0 && k + !_G.xIsStackTop <= 4)
     {
-      loadRegFromImm (mc6800_reg_x, sym->rname);
-      goto release;
+      // TSX + INX <= 16 cycles.
+      loadXFromStlWithInx (stl);
+      mc6800_storeRegToAop (mc6800_reg_x, aopr, 0);
+      mc6800_reg_x->isFree = true;
+    }
+  else
+    {
+      asmop *xsave = aopr->type == AOP_SOF ? saveXIfSurv (ic) : NULL;
+      reg_info *acc = mc6800_chooseAcc (ic, MC6800MASK_D);
+      int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
+
+      mc6800_setupXForAop (aopr);
+      makeAopFromStl (aopr, stl, acc);
+
+      mc6800_pullAccs (pushedaccs);
+      if (xsave)
+        restoreX (xsave);
     }
 
-  /* object not on stack then we need the name */
-  size = AOP_SIZE (IC_RESULT (ic));
-  wassertl (size <= 2, "genAddrOf: result wider than a pointer");
-  offset = 0;
-  acc = AOP_TYPE (IC_RESULT (ic)) == AOP_REG ? NULL : mc6800_chooseAcc (ic, MC6800MASK_D);
-  pushedaccs = mc6800_pushLiveAccs (ic, acc ? acc->mask : 0);
-
-  while (size--)
-    {
-      dbuf_init (&dbuf, 64);
-      switch (offset)
-        {
-        case 0:
-          dbuf_printf (&dbuf, "#%s", sym->rname);
-          break;
-        case 1:
-          dbuf_printf (&dbuf, "#>%s", sym->rname);
-          break;
-        }
-      storeImmToAop (dbuf_detach_c_str (&dbuf), AOP (IC_RESULT (ic)), offset++, acc);
-    }
-  mc6800_pullAccs (pushedaccs);
-
-release:
   mc6800_freeAsmop (IC_RESULT (ic), NULL);
 }
 
