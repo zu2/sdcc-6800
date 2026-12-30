@@ -7866,51 +7866,54 @@ genReceive (iCode *ic)
 static void
 genDummyRead (iCode * ic)
 {
-  operand *op;
-  int size, offset;
-  int pushedaccs;
+  operand *ops[] = { IC_RIGHT (ic), IC_LEFT (ic) };
+  asmop *xsave = NULL;
 
   D (emitcode (";     genDummyRead", ""));
 
-  op = IC_RIGHT (ic);
+  // Register operands have already been read.
+  mc6800_reg_x->isFree = mc6800_regDead (X_IDX, ic);
 
-  pushedaccs = mc6800_pushLiveAccs (ic, MC6800MASK_A);
-  if (op && IS_SYMOP (op))
+  for (int i = 0; i < 2; i++)
     {
+      operand *op = ops[i];
+
+      if (!op || !IS_SYMOP (op))
+        continue;
 
       mc6800_aopOp (op, ic, false);
-      mc6800_setupXForAop (AOP (op));
+      asmop *aop = AOP (op);
+      int offset = aop->size - 1;
 
-      size = AOP_SIZE (op);
-      offset = size - 1;
-
-      while (size--)
+      if (aop->type == AOP_SOF)
         {
-          mc6800_loadRegFromAop (mc6800_reg_a, AOP (op), offset);
-          offset--;
+          if (!xsave)
+            xsave = saveXIfSurv (ic);
+          mc6800_setupXForAop (aop);
+
+          // Keep X as the stack base.
+          for (; offset >= 0; offset--)
+            emitOp_o ("bita", aop, offset);
+        }
+      else if (aop->type == AOP_DIR || aop->type == AOP_EXT)
+        {
+          if (mc6800_reg_x->isFree)
+            {
+              for (; offset > 0; offset -= 2)
+                {
+                  mc6800_loadRegFromAop (mc6800_reg_x, aop, offset - 1);
+                  mc6800_reg_x->isFree = true;
+                }
+            }
+
+          for (; offset >= 0; offset--)
+            emitOp_o ("bita", aop, offset);
         }
 
       mc6800_freeAsmop (op, NULL);
     }
-  op = IC_LEFT (ic);
-  if (op && IS_SYMOP (op))
-    {
-
-      mc6800_aopOp (op, ic, false);
-      mc6800_setupXForAop (AOP (op));
-
-      size = AOP_SIZE (op);
-      offset = size - 1;
-
-      while (size--)
-        {
-          mc6800_loadRegFromAop (mc6800_reg_a, AOP (op), offset);
-          offset--;
-        }
-
-      mc6800_freeAsmop (op, NULL);
-    }
-  mc6800_pullAccs (pushedaccs);
+  if (xsave)
+    restoreX (xsave);
 }
 
 /*-----------------------------------------------------------------*/
