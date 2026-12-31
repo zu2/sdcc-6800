@@ -143,6 +143,10 @@ void mc6800_genAssignMANY (asmop *dst, asmop *right, const iCode *ic);
 void mc6800_genAnd (iCode * ic, iCode * ifx);
 void mc6800_genOr (iCode * ic, iCode * ifx);
 void mc6800_genXor (iCode * ic, iCode * ifx);
+void mc6800_AccLsh (reg_info *reg, int shCount);
+void mc6800_AccRsh (reg_info *reg, int shCount, bool sign);
+void mc6800_genLeftShift (iCode *ic);
+void mc6800_genRightShift (iCode *ic);
 
 #endif
 

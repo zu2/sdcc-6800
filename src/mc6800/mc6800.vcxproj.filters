@@ -26,6 +26,9 @@
     <ClCompile Include="gen-and-or-xor.c">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="gen-shift.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="peep.c">
       <Filter>Source Files</Filter>
     </ClCompile>
