@@ -431,16 +431,16 @@ mc6800_rhsPriority (const asmop *aop)
     }
 }
 
-static void
-pushReg (reg_info *reg)
+void
+mc6800_pushReg (reg_info *reg)
 {
   mc6800_emitOpWithAcc ("psh", reg, MODE_INH, "");
   _G.stackPushes++;
   updateCFA ();
 }
 
-static void
-pullReg (reg_info *reg)
+void
+mc6800_pullReg (reg_info *reg)
 {
   mc6800_emitOpWithAcc ("pul", reg, MODE_INH, "");
   _G.stackPushes--;
@@ -491,12 +491,12 @@ mc6800_pushLiveAccs (const iCode *ic, int mask)
 
   if ((mask & MC6800MASK_B) && !mc6800_regDead (B_IDX, ic))
     {
-      pushReg (mc6800_reg_b);
+      mc6800_pushReg (mc6800_reg_b);
       pushedaccs |= MC6800MASK_B;
     }
   if ((mask & MC6800MASK_A) && !mc6800_regDead (A_IDX, ic))
     {
-      pushReg (mc6800_reg_a);
+      mc6800_pushReg (mc6800_reg_a);
       pushedaccs |= MC6800MASK_A;
     }
   return pushedaccs;
@@ -506,9 +506,9 @@ void
 mc6800_pullAccs (int pushedaccs)
 {
   if (pushedaccs & MC6800MASK_A)
-    pullReg (mc6800_reg_a);
+    mc6800_pullReg (mc6800_reg_a);
   if (pushedaccs & MC6800MASK_B)
-    pullReg (mc6800_reg_b);
+    mc6800_pullReg (mc6800_reg_b);
 }
 
 /*--------------------------------------------------------------------------*/
@@ -2337,9 +2337,9 @@ saveRegsForCall (iCode *ic)
     return;
 
   if (!mc6800_regDead (B_IDX, call))
-    pushReg (mc6800_reg_b);
+    mc6800_pushReg (mc6800_reg_b);
   if (!mc6800_regDead (A_IDX, call))
-    pushReg (mc6800_reg_a);
+    mc6800_pushReg (mc6800_reg_a);
 
   if (!regalloc_dry_run)
     call->regsSaved = 1;
@@ -2349,9 +2349,9 @@ static void
 restoreRegsAfterCall (const iCode *call)
 {
   if (!mc6800_regDead (A_IDX, call))
-    pullReg (mc6800_reg_a);
+    mc6800_pullReg (mc6800_reg_a);
   if (!mc6800_regDead (B_IDX, call))
-    pullReg (mc6800_reg_b);
+    mc6800_pullReg (mc6800_reg_b);
 }
 
 /*-----------------------------------------------------------------*/
@@ -2407,7 +2407,7 @@ genIpush (iCode * ic)
   if (AOP_TYPE (IC_LEFT (ic)) == AOP_REG && !IS_AOP_X (AOP (IC_LEFT (ic))))
     {
       while (size--)
-        pushReg (AOP (IC_LEFT (ic))->aopu.aop_reg[offset++]);
+        mc6800_pushReg (AOP (IC_LEFT (ic))->aopu.aop_reg[offset++]);
       mc6800_freeAsmop (IC_LEFT (ic), NULL);
       return;
     }
@@ -2427,9 +2427,9 @@ genIpush (iCode * ic)
       asmop *tmpaop = mc6800_allocTempAop (2);
       mc6800_storeRegToAop (mc6800_reg_x, tmpaop, 0);
       mc6800_loadRegFromAop (acc, tmpaop, 0);
-      pushReg (acc);
+      mc6800_pushReg (acc);
       mc6800_loadRegFromAop (acc, tmpaop, 1);
-      pushReg (acc);
+      mc6800_pushReg (acc);
       mc6800_freeTempAop (tmpaop);
     }
   else if (AOP_TYPE (IC_LEFT (ic)) == AOP_STL)
@@ -2440,10 +2440,10 @@ genIpush (iCode * ic)
       mc6800_emitOp ("sts", MODE_DIR, "*%s", tmp);
       mc6800_emitOpWithAcc ("lda", acc, MODE_DIR, "*%s+1", tmp);
       mc6800_emitOpWithAcc ("add", acc, MODE_IMM, "#%d", delta & 0xff);
-      pushReg (acc);
+      mc6800_pushReg (acc);
       mc6800_emitOpWithAcc ("lda", acc, MODE_DIR, "*%s", tmp);
       mc6800_emitOpWithAcc ("adc", acc, MODE_IMM, "#%d", (delta >> 8) & 0xff);
-      pushReg (acc);
+      mc6800_pushReg (acc);
       freeTemp (tmp);
     }
   else
@@ -2451,7 +2451,7 @@ genIpush (iCode * ic)
       while (size--)
         {
           mc6800_loadRegFromAop (acc, AOP (IC_LEFT (ic)), offset++);
-          pushReg (acc);
+          mc6800_pushReg (acc);
         }
     }
 
@@ -2501,7 +2501,7 @@ genPointerPush (iCode *ic)
     {
       mc6800_setupXForAop (derefaop);
       mc6800_loadRegFromAop (acc, derefaop, offset);
-      pushReg (acc);
+      mc6800_pushReg (acc);
     }
   mc6800_freeAsmop (NULL, derefaop);
   if (xsave)
@@ -2534,9 +2534,9 @@ genSendPair (iCode *icb, iCode *ica)
 
   if (IS_AOP_A (srcB) && IS_AOP_B (srcA))
     {
-      pushReg (mc6800_reg_a);
+      mc6800_pushReg (mc6800_reg_a);
       mc6800_emitOp ("tba", MODE_INH, "");
-      pullReg (mc6800_reg_b);
+      mc6800_pullReg (mc6800_reg_b);
     }
   else if (IS_AOP_B (srcA))
     {
@@ -2657,10 +2657,10 @@ mc6800_stlToTemp (const iCode *ic, asmop *stl)
   if (!a_free && b_free)
     acc = mc6800_reg_b;
   if (!a_free && !b_free)
-    pushReg (acc);
+    mc6800_pushReg (acc);
   makeAopFromStl (tmp, stl, acc);
   if (!a_free && !b_free)
-    pullReg (acc);
+    mc6800_pullReg (acc);
   return tmp;
 }
 
@@ -2705,18 +2705,18 @@ pushbigreturn (iCode *ic)
       mc6800_emitOp ("sts", MODE_DIR, "*%s", tmp);
       mc6800_emitOpWithAcc ("lda", acc, MODE_DIR, "*%s+1", tmp);
       mc6800_emitOpWithAcc ("add", acc, MODE_IMM, "#%d", delta & 0xff);
-      pushReg (acc);
+      mc6800_pushReg (acc);
       mc6800_emitOpWithAcc ("lda", acc, MODE_DIR, "*%s", tmp);
       mc6800_emitOpWithAcc ("adc", acc, MODE_IMM, "#%d", (delta >> 8) & 0xff);
-      pushReg (acc);
+      mc6800_pushReg (acc);
       freeTemp (tmp);
     }
   else
     {
       mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#%s", sym->rname);
-      pushReg (acc);
+      mc6800_pushReg (acc);
       mc6800_emitOpWithAcc ("lda", acc, MODE_IMM, "#>%s", sym->rname);
-      pushReg (acc);
+      mc6800_pushReg (acc);
     }
 
   if (save)
@@ -2909,7 +2909,7 @@ genFunction (iCode * ic)
           for (ofs = 0; ofs < rsymSize; ofs++)
             {
               reg_info *reg = mc6800_aop_pass[ofs + (ric->argreg - 1)]->aopu.aop_reg[0];
-              pushReg (reg);
+              mc6800_pushReg (reg);
               if (reg->rIdx == A_IDX)
                 aFree = true;
               else if (reg->rIdx == B_IDX)
@@ -2944,7 +2944,7 @@ genFunction (iCode * ic)
             || size != getSize (operandType (IC_RIGHT (aic))))
           break;
         for (int ofs = 0; ofs < size; ofs++, stackAdjust--)
-          pushReg (mc6800_aop_pass[ofs + ic->next->argreg - 1]->aopu.aop_reg[0]);
+          mc6800_pushReg (mc6800_aop_pass[ofs + ic->next->argreg - 1]->aopu.aop_reg[0]);
         aic->generated = 1;
       }
 
@@ -2966,8 +2966,8 @@ genFunction (iCode * ic)
         {
           asmop *ccslot = newAsmop (AOP_SOF);
 
-          pushReg (mc6800_reg_a);
-          pushReg (mc6800_reg_a);
+          mc6800_pushReg (mc6800_reg_a);
+          mc6800_pushReg (mc6800_reg_a);
           mc6800_emitOp ("tpa", MODE_INH, "");
           ccslot->size = 1;
           ccslot->aopu.aop_stk = -_G.stackOfs - 1;
@@ -2976,12 +2976,12 @@ genFunction (iCode * ic)
           mc6800_freeAsmop (NULL, ccslot);
           mc6800_emitOp ("sei", MODE_INH, "");
           mc6800_reg_x->aop = NULL;
-          pullReg (mc6800_reg_a);
+          mc6800_pullReg (mc6800_reg_a);
         }
       else
         {
           mc6800_emitOp ("tpa", MODE_INH, "");
-          pushReg (mc6800_reg_a);
+          mc6800_pushReg (mc6800_reg_a);
           mc6800_emitOp ("sei", MODE_INH, "");
         }
     }
@@ -3012,7 +3012,7 @@ genEndFunction (iCode * ic)
         {
           asmop *ccslot = newAsmop (AOP_SOF);
 
-          pushReg (mc6800_reg_a);
+          mc6800_pushReg (mc6800_reg_a);
           ccslot->size = 1;
           ccslot->aopu.aop_stk = -_G.stackOfs - 1;
           mc6800_setupXForAop (ccslot);
@@ -3020,12 +3020,12 @@ genEndFunction (iCode * ic)
           mc6800_freeAsmop (NULL, ccslot);
           mc6800_emitOp ("tap", MODE_INH, "");
           mc6800_reg_x->aop = NULL;
-          pullReg (mc6800_reg_a);
+          mc6800_pullReg (mc6800_reg_a);
           adjustStack (1);
         }
       else
         {
-          pullReg (mc6800_reg_a);
+          mc6800_pullReg (mc6800_reg_a);
           mc6800_emitOp ("tap", MODE_INH, "");
         }
     }
@@ -5448,31 +5448,31 @@ genLeftShiftVariable (asmop *dst, asmop *src, asmop *count, unsigned topbytemask
     }
   else if (size == 2)
     {
-      const char *tmp = allocTemp ();
+      asmop *tmp = mc6800_allocTempAop (1);
 
       // Preserve A until src is loaded.
       if (src->regmask & MC6800MASK_A)
-        pushReg (mc6800_reg_a);
+        mc6800_pushReg (mc6800_reg_a);
       mc6800_setupXForAop (count);
       mc6800_loadRegFromAop (mc6800_reg_a, count, 0);
-      mc6800_emitOp ("staa", MODE_DIR, "*%s", tmp);
+      mc6800_storeRegToAop (mc6800_reg_a, tmp, 0);
       if (src->regmask & MC6800MASK_A)
-        pullReg (mc6800_reg_a);
+        mc6800_pullReg (mc6800_reg_a);
 
       mc6800_setupXForAop (src);
       mc6800_loadRegFromAop (mc6800_reg_d, src, 0);
-      mc6800_emitOp ("tst", MODE_EXT, "%s", tmp);
+      mc6800_rmwWithAop ("tst", tmp, 0);
       mc6800_emitBranch ("beq", done);
       mc6800_emitLabel (loop);
       float loopStartCycles = mc6800_getCycles ();
       mc6800_emitOp ("aslb", MODE_INH, "");
       mc6800_emitOp ("rola", MODE_INH, "");
-      mc6800_emitOp ("dec", MODE_EXT, "%s", tmp);
+      mc6800_rmwWithAop ("dec", tmp, 0);
       mc6800_emitBranch ("bne", loop);
       mc6800_addCycles ((mc6800_getCycles () - loopStartCycles)
                        * (guessShiftCount (ic, IC_RIGHT (ic)) - 1));
       mc6800_emitLabel (done);
-      freeTemp (tmp);
+      mc6800_freeTempAop (tmp);
       if (topbytemask != 0xff)
         mc6800_emitOp ("anda", MODE_IMM, "#0x%02x", topbytemask);
       mc6800_setupXForAop (dst);
@@ -5706,31 +5706,31 @@ genRightShiftVariable (asmop *dst, asmop *src, asmop *count, bool sign, const iC
     }
   else if (size == 2)
     {
-      const char *tmp = allocTemp ();
+      asmop *tmp = mc6800_allocTempAop (1);
 
       // Preserve A until src is loaded.
       if (src->regmask & MC6800MASK_A)
-        pushReg (mc6800_reg_a);
+        mc6800_pushReg (mc6800_reg_a);
       mc6800_setupXForAop (count);
       mc6800_loadRegFromAop (mc6800_reg_a, count, 0);
-      mc6800_emitOp ("staa", MODE_DIR, "*%s", tmp);
+      mc6800_storeRegToAop (mc6800_reg_a, tmp, 0);
       if (src->regmask & MC6800MASK_A)
-        pullReg (mc6800_reg_a);
+        mc6800_pullReg (mc6800_reg_a);
 
       mc6800_setupXForAop (src);
       mc6800_loadRegFromAop (mc6800_reg_d, src, 0);
-      mc6800_emitOp ("tst", MODE_EXT, "%s", tmp);
+      mc6800_rmwWithAop ("tst", tmp, 0);
       mc6800_emitBranch ("beq", done);
       mc6800_emitLabel (loop);
       float loopStartCycles = mc6800_getCycles ();
       mc6800_emitOp (sign ? "asra" : "lsra", MODE_INH, "");
       mc6800_emitOp ("rorb", MODE_INH, "");
-      mc6800_emitOp ("dec", MODE_EXT, "%s", tmp);
+      mc6800_rmwWithAop ("dec", tmp, 0);
       mc6800_emitBranch ("bne", loop);
       mc6800_addCycles ((mc6800_getCycles () - loopStartCycles)
                        * (guessShiftCount (ic, IC_RIGHT (ic)) - 1));
       mc6800_emitLabel (done);
-      freeTemp (tmp);
+      mc6800_freeTempAop (tmp);
       mc6800_setupXForAop (dst);
       mc6800_storeRegToAop (mc6800_reg_d, dst, 0);
     }
@@ -7118,8 +7118,8 @@ loadXFromByte (asmop *right, bool signExtend, sym_link *fixType, const iCode *ic
   mc6800_reg_x->aop = NULL;
 }
 
-static void
-genAssignValue (asmop *dst, asmop *right, const iCode *ic)
+void
+mc6800_genAssignValue (asmop *dst, asmop *right, const iCode *ic)
 {
   int size = dst->size;
   asmop *xsave = NULL;
@@ -7318,8 +7318,8 @@ genAssignVolatile (asmop *dst, asmop *right, const iCode *ic)
     }
 }
 
-static void
-genAssignMANY (asmop *dst, asmop *right, const iCode *ic)
+void
+mc6800_genAssignMANY (asmop *dst, asmop *right, const iCode *ic)
 {
   asmop *xsave = NULL;
   reg_info *acc = mc6800_chooseAcc (ic, MC6800MASK_D);
@@ -7439,11 +7439,11 @@ genAssign (iCode * ic)
     goto release;
 
   if (AOP_SIZE (result) > 2)
-    genAssignMANY (AOP (result), AOP (right), ic);
+    mc6800_genAssignMANY (AOP (result), AOP (right), ic);
   else if (volatiled)
     genAssignVolatile (AOP (result), AOP (right), ic);
   else
-    genAssignValue (AOP (result), AOP (right), ic);
+    mc6800_genAssignValue (AOP (result), AOP (right), ic);
 
 release:
   mc6800_freeAsmop (right, NULL);
@@ -7560,8 +7560,8 @@ genJumpTab (iCode * ic)
       // Push jump address for RTS.
       mc6800_emitOp ("ldaa", MODE_IDX, "0,x");
       mc6800_emitOp ("ldab", MODE_IDX, "1,x");
-      pushReg (mc6800_reg_b);
-      pushReg (mc6800_reg_a);
+      mc6800_pushReg (mc6800_reg_b);
+      mc6800_pushReg (mc6800_reg_a);
 
       if (accsave)
         {
@@ -8067,9 +8067,9 @@ genReceivePair (iCode *icb, iCode *ica)
 
   if (IS_AOP_A (dstB) && IS_AOP_B (dstA))
     {
-      pushReg (mc6800_reg_a);
+      mc6800_pushReg (mc6800_reg_a);
       mc6800_emitOp ("tba", MODE_INH, "");
-      pullReg (mc6800_reg_b);
+      mc6800_pullReg (mc6800_reg_b);
     }
   else if (IS_AOP_A (dstB))
     {
@@ -8198,7 +8198,7 @@ genCritical (iCode * ic)
   mc6800_emitOp ("tpa", MODE_INH, "");
   mc6800_emitOp ("sei", MODE_INH, "");
 
-  pushReg (mc6800_reg_a);
+  mc6800_pushReg (mc6800_reg_a);
 
   if (accsave)
     {
@@ -8223,7 +8223,7 @@ genEndCritical (iCode * ic)
       mc6800_storeRegToAop (mc6800_reg_a, accsave, 0);
     }
 
-  pullReg (mc6800_reg_a);
+  mc6800_pullReg (mc6800_reg_a);
   mc6800_emitOp ("tap", MODE_INH, "");
 
   if (accsave)
