@@ -142,8 +142,20 @@ static bool stackBasedOffset (operand * opOffset);
 
 #define LSB     0
 
-static unsigned int regalloc_dry_run_cost;
+static unsigned int regalloc_dry_run_cost_bytes;
 static float regalloc_dry_run_cost_cycles;
+
+float
+mc6800_getCycles (void)
+{
+  return regalloc_dry_run_cost_cycles;
+}
+
+void
+mc6800_addCycles (float cycles)
+{
+  regalloc_dry_run_cost_cycles += cycles;
+}
 
 int
 mc6800_stackOffset (void)
@@ -171,8 +183,8 @@ mc6800_unimplemented (const char *file, int line)
 {
   if (!regalloc_dry_run)
     fatal (1, E_INTERNAL_ERROR, file, line, "Unimplemented");
-  regalloc_dry_run_cost += 1000;
-  regalloc_dry_run_cost_cycles += 1000;
+  regalloc_dry_run_cost_bytes += 1000;
+  mc6800_addCycles (1000);
 }
 
 static void
@@ -183,8 +195,8 @@ accountOpcode (const mc6800opcodedata *opcode, int mode)
   if (opcode->type != OP_NORMAL || (opcode->change & (M_X | M_S)))
     _G.xIsStackTop = false;
 
-  regalloc_dry_run_cost += opcode->mode[mode].bytes;
-  regalloc_dry_run_cost_cycles += opcode->mode[mode].cycles;
+  regalloc_dry_run_cost_bytes += opcode->mode[mode].bytes;
+  mc6800_addCycles (opcode->mode[mode].cycles);
 }
 
 static void
@@ -332,8 +344,8 @@ mc6800_emitBranch (char *branchop, symbol * tlbl)
       wassert (tlbl && tlbl != &dryRunLabel);
       emitcode (branchop, "%05d$", labelKey2num (tlbl->key));
     }
-  regalloc_dry_run_cost += opcode ? opcode->mode[mode].bytes : 3;
-  regalloc_dry_run_cost_cycles += opcode ? opcode->mode[mode].cycles : 0;
+  regalloc_dry_run_cost_bytes += opcode ? opcode->mode[mode].bytes : 3;
+  mc6800_addCycles (opcode ? opcode->mode[mode].cycles : 0);
 }
 
 /*-----------------------------------------------------------------*/
@@ -2181,9 +2193,9 @@ genUminus2 (asmop *left, asmop *result, const iCode *ic, unsigned topbytemask)
       mc6800_rmwWithAop ("com", result, 1);
       mc6800_rmwWithAop ("neg", result, 0);
       mc6800_emitBranch ("bne", done);
-      float cycles = regalloc_dry_run_cost_cycles;
+      float cycles = mc6800_getCycles ();
       mc6800_rmwWithAop ("inc", result, 1);
-      regalloc_dry_run_cost_cycles = cycles;
+      mc6800_addCycles (cycles - mc6800_getCycles ());
       mc6800_emitLabel (done);
     }
   else if (IS_AOP_D (left) || result->type == AOP_REG || xresult || mc6800_regDead (D_IDX, ic))
@@ -3315,9 +3327,9 @@ genPlusIncr2 (iCode * ic)
       mc6800_storeRegToAop (mc6800_reg_a, result, 0);
       mc6800_emitBranch ("bcc", tlbl);
     }
-  cycles = regalloc_dry_run_cost_cycles;
+  cycles = mc6800_getCycles ();
   mc6800_rmwWithAop ("inc", result, 1);
-  regalloc_dry_run_cost_cycles = cycles;
+  mc6800_addCycles (cycles - mc6800_getCycles ());
   mc6800_emitLabel (tlbl);
   mc6800_pullAccs (pushedaccs);
 
@@ -3378,14 +3390,14 @@ genPlusIncrMANY (iCode * ic)
       mc6800_storeRegToAop (mc6800_reg_a, result, 0);
       mc6800_emitBranch ("bcc", tlbl);
     }
-  cycles = regalloc_dry_run_cost_cycles;
+  cycles = mc6800_getCycles ();
   for (offset = 1; offset < size; offset++)
     {
       mc6800_rmwWithAop ("inc", result, offset);
       if (offset + 1 < size)
         mc6800_emitBranch ("bne", tlbl);
     }
-  regalloc_dry_run_cost_cycles = cycles;
+  mc6800_addCycles (cycles - mc6800_getCycles ());
   mc6800_emitLabel (tlbl);
   mc6800_pullAccs (pushedaccs);
 
@@ -3820,9 +3832,9 @@ genMinusDec2 (iCode *ic, iCode *ifx)
       mc6800_setupXForAop (result);
       mc6800_rmwWithAop ("tst", result, 0);
       mc6800_emitBranch ("bne", tlbl);
-      cycles = regalloc_dry_run_cost_cycles;
+      cycles = mc6800_getCycles ();
       mc6800_rmwWithAop ("dec", result, 1);
-      regalloc_dry_run_cost_cycles = cycles;
+      mc6800_addCycles (cycles - mc6800_getCycles ());
       mc6800_emitLabel (tlbl);
       mc6800_rmwWithAop ("dec", result, 0);
       goto release;
@@ -3835,9 +3847,9 @@ genMinusDec2 (iCode *ic, iCode *ifx)
   mc6800_accopWithAop ("sub", mc6800_reg_a, AOP (IC_RIGHT (ic)), 0);
   mc6800_storeRegToAop (mc6800_reg_a, result, 0);
   mc6800_emitBranch ("bcc", tlbl);
-  cycles = regalloc_dry_run_cost_cycles;
+  cycles = mc6800_getCycles ();
   mc6800_rmwWithAop ("dec", result, 1);
-  regalloc_dry_run_cost_cycles = cycles;
+  mc6800_addCycles (cycles - mc6800_getCycles ());
   mc6800_emitLabel (tlbl);
   mc6800_pullAccs (pushedaccs);
 
@@ -3894,7 +3906,7 @@ genMinusDecMANY (iCode * ic)
       mc6800_storeRegToAop (mc6800_reg_a, result, 0);
       mc6800_emitBranch ("bcc", tlbl[0]);
     }
-  cycles = regalloc_dry_run_cost_cycles;
+  cycles = mc6800_getCycles ();
   for (offset = 1; offset < size - 1; offset++)
     {
       mc6800_rmwWithAop ("tst", result, offset);
@@ -3906,7 +3918,7 @@ genMinusDecMANY (iCode * ic)
       mc6800_emitLabel (tlbl[offset]);
       mc6800_rmwWithAop ("dec", result, offset);
     }
-  regalloc_dry_run_cost_cycles = cycles;
+  mc6800_addCycles (cycles - mc6800_getCycles ());
   mc6800_emitLabel (tlbl[0]);
   if (icount == 1)
     mc6800_rmwWithAop ("dec", result, 0);
@@ -5352,15 +5364,13 @@ genLeftShiftLiteral (asmop *dst, asmop *src, unsigned long count, unsigned topby
 
           mc6800_loadRegFromConst (acc, count);
           mc6800_emitLabel (loop);
-          float loopStartCycles = regalloc_dry_run_cost_cycles;
+          float loopStartCycles = mc6800_getCycles ();
           mc6800_rmwWithAop ("asl", dst, 0);
           for (int offset = 1; offset < size; offset++)
             mc6800_rmwWithAop ("rol", dst, offset);
           mc6800_emitOpWithAcc ("dec", acc, MODE_INH, "");
           mc6800_emitBranch ("bne", loop);
-          if (regalloc_dry_run)
-            regalloc_dry_run_cost_cycles = loopStartCycles
-              + (regalloc_dry_run_cost_cycles - loopStartCycles) * count;
+          mc6800_addCycles ((mc6800_getCycles () - loopStartCycles) * (count - 1));
         }
       if (topbytemask != 0xff)
         {
@@ -5424,13 +5434,12 @@ genLeftShiftVariable (asmop *dst, asmop *src, asmop *count, unsigned topbytemask
       mc6800_emitOpWithAcc ("tst", countreg, MODE_INH, "");
       mc6800_emitBranch ("beq", done);
       mc6800_emitLabel (loop);
-      float loopStartCycles = regalloc_dry_run_cost_cycles;
+      float loopStartCycles = mc6800_getCycles ();
       mc6800_emitOpWithAcc ("asl", acc, MODE_INH, "");
       mc6800_emitOpWithAcc ("dec", countreg, MODE_INH, "");
       mc6800_emitBranch ("bne", loop);
-      if (regalloc_dry_run)
-        regalloc_dry_run_cost_cycles = loopStartCycles
-          + (regalloc_dry_run_cost_cycles - loopStartCycles) * guessShiftCount (ic, IC_RIGHT (ic));
+      mc6800_addCycles ((mc6800_getCycles () - loopStartCycles)
+                       * (guessShiftCount (ic, IC_RIGHT (ic)) - 1));
       mc6800_emitLabel (done);
       if (topbytemask != 0xff)
         mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", topbytemask);
@@ -5455,14 +5464,13 @@ genLeftShiftVariable (asmop *dst, asmop *src, asmop *count, unsigned topbytemask
       mc6800_emitOp ("tst", MODE_EXT, "%s", tmp);
       mc6800_emitBranch ("beq", done);
       mc6800_emitLabel (loop);
-      float loopStartCycles = regalloc_dry_run_cost_cycles;
+      float loopStartCycles = mc6800_getCycles ();
       mc6800_emitOp ("aslb", MODE_INH, "");
       mc6800_emitOp ("rola", MODE_INH, "");
       mc6800_emitOp ("dec", MODE_EXT, "%s", tmp);
       mc6800_emitBranch ("bne", loop);
-      if (regalloc_dry_run)
-        regalloc_dry_run_cost_cycles = loopStartCycles
-          + (regalloc_dry_run_cost_cycles - loopStartCycles) * guessShiftCount (ic, IC_RIGHT (ic));
+      mc6800_addCycles ((mc6800_getCycles () - loopStartCycles)
+                       * (guessShiftCount (ic, IC_RIGHT (ic)) - 1));
       mc6800_emitLabel (done);
       freeTemp (tmp);
       if (topbytemask != 0xff)
@@ -5495,15 +5503,14 @@ genLeftShiftVariable (asmop *dst, asmop *src, asmop *count, unsigned topbytemask
       mc6800_emitOpWithAcc ("tst", countreg, MODE_INH, "");
       mc6800_emitBranch ("beq", done);
       mc6800_emitLabel (loop);
-      float loopStartCycles = regalloc_dry_run_cost_cycles;
+      float loopStartCycles = mc6800_getCycles ();
       mc6800_rmwWithAop ("asl", dst, 0);
       for (int offset = 1; offset < size; offset++)
         mc6800_rmwWithAop ("rol", dst, offset);
       mc6800_emitOpWithAcc ("dec", countreg, MODE_INH, "");
       mc6800_emitBranch ("bne", loop);
-      if (regalloc_dry_run)
-        regalloc_dry_run_cost_cycles = loopStartCycles
-          + (regalloc_dry_run_cost_cycles - loopStartCycles) * guessShiftCount (ic, IC_RIGHT (ic));
+      mc6800_addCycles ((mc6800_getCycles () - loopStartCycles)
+                       * (guessShiftCount (ic, IC_RIGHT (ic)) - 1));
       mc6800_emitLabel (done);
       if (topbytemask != 0xff)
         {
@@ -5623,15 +5630,13 @@ genRightShiftLiteral (asmop *dst, asmop *src, unsigned long count, bool sign, co
 
           mc6800_loadRegFromConst (acc, count);
           mc6800_emitLabel (loop);
-          float loopStartCycles = regalloc_dry_run_cost_cycles;
+          float loopStartCycles = mc6800_getCycles ();
           mc6800_rmwWithAop (sign ? "asr" : "lsr", dst, size - 1);
           for (int offset = size - 2; offset >= 0; offset--)
             mc6800_rmwWithAop ("ror", dst, offset);
           mc6800_emitOpWithAcc ("dec", acc, MODE_INH, "");
           mc6800_emitBranch ("bne", loop);
-          if (regalloc_dry_run)
-            regalloc_dry_run_cost_cycles = loopStartCycles
-              + (regalloc_dry_run_cost_cycles - loopStartCycles) * count;
+          mc6800_addCycles ((mc6800_getCycles () - loopStartCycles) * (count - 1));
         }
       mc6800_pullAccs (pushedaccs);
     }
@@ -5689,13 +5694,12 @@ genRightShiftVariable (asmop *dst, asmop *src, asmop *count, bool sign, const iC
       mc6800_emitOpWithAcc ("tst", countreg, MODE_INH, "");
       mc6800_emitBranch ("beq", done);
       mc6800_emitLabel (loop);
-      float loopStartCycles = regalloc_dry_run_cost_cycles;
+      float loopStartCycles = mc6800_getCycles ();
       mc6800_emitOpWithAcc (sign ? "asr" : "lsr", acc, MODE_INH, "");
       mc6800_emitOpWithAcc ("dec", countreg, MODE_INH, "");
       mc6800_emitBranch ("bne", loop);
-      if (regalloc_dry_run)
-        regalloc_dry_run_cost_cycles = loopStartCycles
-          + (regalloc_dry_run_cost_cycles - loopStartCycles) * guessShiftCount (ic, IC_RIGHT (ic));
+      mc6800_addCycles ((mc6800_getCycles () - loopStartCycles)
+                       * (guessShiftCount (ic, IC_RIGHT (ic)) - 1));
       mc6800_emitLabel (done);
       mc6800_setupXForAop (dst);
       mc6800_storeRegToAop (acc, dst, 0);
@@ -5718,14 +5722,13 @@ genRightShiftVariable (asmop *dst, asmop *src, asmop *count, bool sign, const iC
       mc6800_emitOp ("tst", MODE_EXT, "%s", tmp);
       mc6800_emitBranch ("beq", done);
       mc6800_emitLabel (loop);
-      float loopStartCycles = regalloc_dry_run_cost_cycles;
+      float loopStartCycles = mc6800_getCycles ();
       mc6800_emitOp (sign ? "asra" : "lsra", MODE_INH, "");
       mc6800_emitOp ("rorb", MODE_INH, "");
       mc6800_emitOp ("dec", MODE_EXT, "%s", tmp);
       mc6800_emitBranch ("bne", loop);
-      if (regalloc_dry_run)
-        regalloc_dry_run_cost_cycles = loopStartCycles
-          + (regalloc_dry_run_cost_cycles - loopStartCycles) * guessShiftCount (ic, IC_RIGHT (ic));
+      mc6800_addCycles ((mc6800_getCycles () - loopStartCycles)
+                       * (guessShiftCount (ic, IC_RIGHT (ic)) - 1));
       mc6800_emitLabel (done);
       freeTemp (tmp);
       mc6800_setupXForAop (dst);
@@ -5756,15 +5759,14 @@ genRightShiftVariable (asmop *dst, asmop *src, asmop *count, bool sign, const iC
       mc6800_emitOpWithAcc ("tst", countreg, MODE_INH, "");
       mc6800_emitBranch ("beq", done);
       mc6800_emitLabel (loop);
-      float loopStartCycles = regalloc_dry_run_cost_cycles;
+      float loopStartCycles = mc6800_getCycles ();
       mc6800_rmwWithAop (sign ? "asr" : "lsr", dst, size - 1);
       for (int offset = size - 2; offset >= 0; offset--)
         mc6800_rmwWithAop ("ror", dst, offset);
       mc6800_emitOpWithAcc ("dec", countreg, MODE_INH, "");
       mc6800_emitBranch ("bne", loop);
-      if (regalloc_dry_run)
-        regalloc_dry_run_cost_cycles = loopStartCycles
-          + (regalloc_dry_run_cost_cycles - loopStartCycles) * guessShiftCount (ic, IC_RIGHT (ic));
+      mc6800_addCycles ((mc6800_getCycles () - loopStartCycles)
+                       * (guessShiftCount (ic, IC_RIGHT (ic)) - 1));
       mc6800_emitLabel (done);
     }
 
@@ -7496,11 +7498,8 @@ genJumpTab (iCode * ic)
           mc6800_emitBranch ("jmp", jtab);
           mc6800_emitLabel (tlbl);
         }
-      if (regalloc_dry_run)
-        {
-          /* Skipped comparisons and jumps, assuming equally likely entries. */
-          regalloc_dry_run_cost_cycles -= 6.0f * (n - 1) * (n - 1) / n;
-        }
+      /* Skipped comparisons and jumps, assuming equally likely entries. */
+      mc6800_addCycles (-6.0f * (n - 1) * (n - 1) / n);
       return;
     }
 
@@ -7583,7 +7582,7 @@ genJumpTab (iCode * ic)
     {
       if (!regalloc_dry_run)
         emitcode (".dw", "%05d$", labelKey2num (jtab->key));
-      regalloc_dry_run_cost += 2;
+      regalloc_dry_run_cost_bytes += 2;
     }
 }
 
@@ -8461,7 +8460,7 @@ float
 drymc6800iCode (iCode *ic)
 {
   regalloc_dry_run = true;
-  regalloc_dry_run_cost = 0;
+  regalloc_dry_run_cost_bytes = 0;
   regalloc_dry_run_cost_cycles = 0;
   _G.param_offset = (currFunc && IS_STRUCT (currFunc->type->next)) ? 2 : 0;
   _G.stackOfs = mc6800_stack_base;
@@ -8484,7 +8483,7 @@ drymc6800iCode (iCode *ic)
   destroy_line_list ();
   /*freeTrace (&_G.trace.aops);*/
 
-  return mc6800_codeCost (regalloc_dry_run_cost, regalloc_dry_run_cost_cycles, ic);
+  return mc6800_codeCost (regalloc_dry_run_cost_bytes, mc6800_getCycles (), ic);
 }
 
 /*-----------------------------------------------------------------*/
@@ -8563,10 +8562,11 @@ genmc6800Code (iCode *lic)
           dbuf_free (iLine);
         }
 
-      regalloc_dry_run_cost = 0;
+      regalloc_dry_run_cost_bytes = 0;
+      regalloc_dry_run_cost_cycles = 0;
       genmc6800iCode (ic, false);
       //if (options.verboseAsm)
-      //  emitcode (";", "iCode %d (key %d) total cost: %d\n", ic->seq, ic->key, (int) regalloc_dry_run_cost);
+      //  emitcode (";", "iCode %d (key %d) total cost: %d\n", ic->seq, ic->key, (int) regalloc_dry_run_cost_bytes);
     }
 
   if (options.debug)

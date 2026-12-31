@@ -97,6 +97,8 @@ int mc6800_stackOffset (void);
 int mc6800_decodePointerOffset (const operand *opOffset);
 asmop *mc6800_allocTempAop (int size);
 void mc6800_freeTempAop (asmop *aop);
+float mc6800_getCycles (void);
+void mc6800_addCycles (float cycles);
 float mc6800_codeCost (unsigned int bytes, float cycles, const iCode *ic);
 void mc6800_emitOpw_o (const char *inst, asmop *aop, int loffset);
 void mc6800_loadRegFromConst (reg_info * reg, int c);
