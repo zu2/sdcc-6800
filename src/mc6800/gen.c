@@ -5312,7 +5312,7 @@ genPointerGetValue (asmop *src, asmop *result, sym_link *type, iCode *ic)
           if (rlen < 8)
             {
               if (!offset)
-                mc6800_AccRsh (acc, SPEC_BSTR (type), false);
+                mc6800_AccLSR (acc, SPEC_BSTR (type));
               mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", 0xff >> (8 - rlen));
               if (!SPEC_USIGN (type) && !IS_BOOLEAN (type))
                 {
@@ -5505,7 +5505,7 @@ genPointerGetVolatileValue (asmop *src, asmop *result, sym_link *type, iCode *ic
       unsigned rlen = blen % 8;
 
       if (size == 1)
-        mc6800_AccRsh (acc, SPEC_BSTR (type), false);
+        mc6800_AccLSR (acc, SPEC_BSTR (type));
       mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", 0xff >> (8 - rlen));
       if (!SPEC_USIGN (type) && !IS_BOOLEAN (type))
         {
@@ -5688,7 +5688,7 @@ genPackBitsValue (asmop *dst, asmop *right, unsigned blen, unsigned bstr, iCode 
         {
           int dstoffset = blen < 8 ? 0 : dst->size - 2;
           if (blen < 8)
-            mc6800_AccLsh (acc, bstr);
+            mc6800_AccASL (acc, bstr);
           mask = (0xff >> (8 - blen % 8)) << (blen < 8 ? bstr : 0);
           mc6800_accopWithAop ("eor", acc, dst, dstoffset);
           mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", mask);
@@ -5801,7 +5801,7 @@ genPackBitsVolatile (asmop *dst, asmop *right, unsigned blen, unsigned bstr, iCo
         {
           int dstoffset = blen < 8 ? 0 : dst->size - 2;
           if (blen < 8)
-            mc6800_AccLsh (acc, bstr);
+            mc6800_AccASL (acc, bstr);
           mask = (0xff >> (8 - blen % 8)) << (blen < 8 ? bstr : 0);
           const char *tmp = allocTemp ();
           mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", mask);
