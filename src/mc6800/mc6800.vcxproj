@@ -120,6 +120,7 @@
     </ClCompile>
     <ClCompile Include="gen-and-or-xor.c" />
     <ClCompile Include="gen-shift.c" />
+    <ClCompile Include="gen-pointer.c" />
     <ClCompile Include="peep.c" />
     <ClCompile Include="ralloc.c">
       <AdditionalIncludeDirectories Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>

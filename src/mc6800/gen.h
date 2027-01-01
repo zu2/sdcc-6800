@@ -151,6 +151,8 @@ void mc6800_AccASL (reg_info *reg, int shCount);
 void mc6800_AccLSR (reg_info *reg, int shCount);
 void mc6800_genLeftShift (iCode *ic);
 void mc6800_genRightShift (iCode *ic);
+void mc6800_genPointerGet (iCode *ic, iCode *ifx);
+void mc6800_genPointerSet (iCode *ic);
 
 #endif
 
