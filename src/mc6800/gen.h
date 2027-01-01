@@ -65,6 +65,7 @@ typedef struct asmop
 asmop;
 
 void genmc6800Code (iCode *);
+void genmc6800iCode (iCode *ic, bool emitGenerated);
 void mc6800_emitDebuggerSymbol (const char *);
 
 
@@ -96,6 +97,7 @@ struct xbases
 
 extern bool mc6800_far_frame;
 int mc6800_stackOffset (void);
+bool mc6800_stackBasedOffset (operand *opOffset);
 int mc6800_decodePointerOffset (const operand *opOffset);
 asmop *mc6800_aopDerefAop (asmop *aop, int offset);
 void mc6800_makeAopFromStl (asmop *dest, asmop *stl, reg_info *acc);
@@ -153,6 +155,11 @@ void mc6800_genLeftShift (iCode *ic);
 void mc6800_genRightShift (iCode *ic);
 void mc6800_genPointerGet (iCode *ic, iCode *ifx);
 void mc6800_genPointerSet (iCode *ic);
+
+iCode *mc6800DecIfx (const iCode *ic);
+void mc6800_genPlus (iCode *ic);
+void mc6800_genMinus (iCode *ic, iCode *ifx);
+void mc6800_genUminus (iCode *ic);
 
 #endif
 

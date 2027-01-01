@@ -32,6 +32,9 @@
     <ClCompile Include="gen-pointer.c">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="gen-plus-minus.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="peep.c">
       <Filter>Source Files</Filter>
     </ClCompile>

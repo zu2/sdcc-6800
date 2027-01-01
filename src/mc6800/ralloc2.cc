@@ -29,7 +29,6 @@ extern "C"
   #include "ralloc.h"
   #include "gen.h"
   float drymc6800iCode (iCode *ic);
-  iCode *mc6800DecIfx (const iCode *ic);
   bool mc6800_assignment_optimal;
   int mc6800_stack_base;
 }
