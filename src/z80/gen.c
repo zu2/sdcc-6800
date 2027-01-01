@@ -6616,7 +6616,7 @@ adjustStack (int n, bool af_free, bool bc_free, bool de_free, bool hl_free, bool
 /** Put Acc into a register set
  */
 static void
-outAcc (operand * result)
+outAcc (operand *result)
 {
   int size = result->aop->size;
   if (size)
@@ -13527,16 +13527,30 @@ genCmpEq (iCode *ic, iCode *ifx)
           else
             {
               bool inv = aopInReg (right->aop, i, A_IDX);
-              if (started)
+              if (!started)
                 {
-                  if (!isRegDead (C_IDX, ic) || left->aop->regs[C_IDX] >= i || right->aop->regs[C_IDX] >= i)
-                    UNIMPLEMENTED;
-                  emit3 (A_LD, ASMOP_C, ASMOP_A);
+                  cheapMove (ASMOP_A, 0, inv ? right->aop : left->aop, i, true);
+                  emit3_o (A_SUB, ASMOP_A, 0, inv ? left->aop : right->aop, i);
                 }
-              cheapMove (ASMOP_A, 0, inv ? right->aop : left->aop, i, true);
-              emit3_o (A_SUB, ASMOP_A, 0, inv ? left->aop : right->aop, i);
-              if (started)
-                emit3 (A_OR, ASMOP_A, ASMOP_C);
+              else
+                {
+                  asmop *eaop = ASMOP_A;
+                  if (isRegDead (C_IDX, ic) && left->aop->regs[C_IDX] < i && right->aop->regs[C_IDX] < i)
+                    eaop = ASMOP_C;
+                  else if (isRegDead (B_IDX, ic) && left->aop->regs[B_IDX] < i && right->aop->regs[B_IDX] < i)
+                    eaop = ASMOP_B;
+                  else if (isRegDead (E_IDX, ic) && left->aop->regs[E_IDX] < i && right->aop->regs[E_IDX] < i)
+                    eaop = ASMOP_E;
+                  else if (isRegDead (D_IDX, ic) && left->aop->regs[D_IDX] < i && right->aop->regs[D_IDX] < i)
+                    eaop = ASMOP_D;
+                  else
+                    UNIMPLEMENTED;
+                  if (!aopInReg (eaop, 0, A_IDX)) // Can't be in a outside of dry run, but gate it anyway to avoid false-positive warnings on ld r,r.
+                    emit3 (A_LD, eaop, ASMOP_A);
+                  cheapMove (ASMOP_A, 0, inv ? right->aop : left->aop, i, true);
+                  emit3_o (A_SUB, ASMOP_A, 0, inv ? left->aop : right->aop, i);
+                  emit3 (A_OR, ASMOP_A, eaop);
+                }
               started = true;
             }
         }
@@ -16007,7 +16021,7 @@ end:
 
   // A zero shift count skips over the loop body, which establishes the iy
   // position of the shift operand, so the cached iy position cannot be trusted.
-  if (count_may_be_zero && shiftop->type == AOP_EXSTK && !IY_RESERVED && !IS_SM83 && !IS_TLCS870)
+  if (count_may_be_zero && (shiftop->type == AOP_EXSTK || shiftop->type == AOP_IY) && !IY_RESERVED && !IS_SM83 && !IS_TLCS870)
     spillPair (PAIR_IY);
 
   sym_link *resulttype = operandType (IC_RESULT (ic));
@@ -16522,7 +16536,7 @@ end:
 
   // A zero shift count skips over the loop body, which establishes the iy
   // position of the shift operand, so the cached iy position cannot be trusted.
-  if (count_may_be_zero && shiftop->type == AOP_EXSTK && !IY_RESERVED && !IS_SM83 && !IS_TLCS870)
+  if (count_may_be_zero && (shiftop->type == AOP_EXSTK || shiftop->type == AOP_IY) && !IY_RESERVED && !IS_SM83 && !IS_TLCS870)
     spillPair (PAIR_IY);
 
   genMove_o (result->aop, 0, shiftop, 0, result->aop->size, isRegDead (A_IDX, ic), isPairDead (PAIR_HL, ic), isPairDead (PAIR_DE, ic), true, true);
@@ -20537,22 +20551,34 @@ genBuiltInStrchr (const iCode *ic, int nParams, operand **pparams)
   if ((pair == PAIR_HL || pair == PAIR_DE && !direct_c) && !isPairDead (PAIR_HL, ic))
     {
       _push (PAIR_HL);
-      saved_HL = TRUE;
+      saved_HL = true;
     }
   if (pair == PAIR_BC && !isPairDead (PAIR_BC, ic))
     {
       _push (PAIR_BC);
-      saved_BC = TRUE;
+      saved_BC = true;
     }
   if ((pair == PAIR_DE || !direct_c) && !isPairDead (PAIR_DE, ic))
     {
       _push (PAIR_DE);
-      saved_DE = TRUE;
+      saved_DE = true;
     }
 
   if (!direct_c)
-    cheapMove (aop_c, 0, c->aop, 0, true);
-  fetchPair (pair, s->aop);
+    {
+      if (s->aop->regs[aop_c->aopu.aop_reg[0]->rIdx] < 0)
+        {
+          cheapMove (aop_c, 0, c->aop, 0, true);
+          fetchPair (pair, s->aop);
+        }
+      else
+        {
+          fetchPair (pair, s->aop);
+          cheapMove (aop_c, 0, c->aop, 0, true);
+        }
+    }
+  else
+    fetchPair (pair, s->aop);
 
   if (!isRegDead (A_IDX, ic))
     UNIMPLEMENTED;

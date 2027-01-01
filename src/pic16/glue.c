@@ -495,7 +495,22 @@ pic16_initPointer (initList * ilist, sym_link *toType)
 
     /* if address of indexed array */
     if (IS_AST_OP (expr->left) && expr->left->opval.op == '[')
-      return valForArray (expr->left);
+      {
+        value *v = valForArray (expr->left);
+        /* valForArray() builds the value from the name only; propagate
+           the base symbol so that a string literal used as
+           &("X"[0]) is recognised as a string literal by
+           pic16_printIvalPtr() and its data gets emitted. */
+        if (v)
+          {
+            ast *base = expr->left;
+            while (IS_AST_OP (base) && base->opval.op == '[')
+              base = base->left;
+            if (IS_AST_SYM_VALUE (base) && base->opval.val->sym->isstrlit)
+              v->sym = base->opval.val->sym;
+          }
+        return v;
+      }
 
     /* if address of structure element then
        case 1. a.b ; */
@@ -1224,7 +1239,7 @@ pic16_printIvalCharPtr (symbol * sym, sym_link * type, value * val, char ptype, 
 
   /* PENDING: this is _very_ mcs51 specific, including a magic
      number...
-     It's also endin specific.
+     It's also endian specific.
 
      VR - Attempting to port this function to pic16 port - 8-Jun-2004
    */
@@ -1236,7 +1251,7 @@ pic16_printIvalCharPtr (symbol * sym, sym_link * type, value * val, char ptype, 
 
   size = getSize (type);
 
-  if (val->name && strlen (val->name))
+  if (strlen (val->name))
     {
       if (size == 1)            /* This appears to be Z80 specific?? */
         {
@@ -1773,12 +1788,22 @@ void pic16_emitIDRegs (FILE *of)
 static void
 pic16emitMaps ()
 {
+  namedspacemap *nm;
+
   /* no special considerations for the following
      data, idata & bit & xdata */
   pic16emitRegularMap (data, TRUE, TRUE);
+  for (nm = namedspacemaps; nm; nm = nm->next)
+    if (nm->is_const)
+      pic16emitStaticSeg (nm->map);
+    else
+      pic16emitRegularMap (nm->map, TRUE, TRUE);
   pic16emitRegularMap (idata, TRUE, TRUE);
+  pic16emitRegularMap (d_abs, TRUE, TRUE);
+  pic16emitRegularMap (i_abs, TRUE, TRUE);
   pic16emitRegularMap (bit, TRUE, FALSE);
   pic16emitRegularMap (xdata, TRUE, TRUE);
+  pic16emitRegularMap (x_abs, TRUE, TRUE);
   pic16emitRegularMap (sfr, FALSE, FALSE);
   pic16emitRegularMap (sfrbit, FALSE, FALSE);
   pic16emitRegularMap (code, TRUE, FALSE);

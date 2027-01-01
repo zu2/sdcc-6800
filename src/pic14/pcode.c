@@ -2715,9 +2715,9 @@ pCodeOp *newpCodeOpWild(int id, pCodeWildBlock *pcwb, pCodeOp *subtype)
 static symbol *symFindWithName(memmap * map, const char *name)
 {
 	symbol *sym;
-	
+
 	for (sym = setFirstItem(map->syms); sym; sym = setNextItem (map->syms)) {
-		if (sym->rname && (strcmp(sym->rname,name)==0))
+		if (strcmp(sym->rname,name)==0)
 			return sym;
 	}
 	return 0;
@@ -2749,7 +2749,7 @@ pCodeOp *newpCodeOpBit(const char *name, int ibit, int inBitSpace)
 		if (!sym) sym = findSym(SymbolTab, NULL, name);
 		if (!sym && name && name[0] == '_') sym = findSym(SymbolTab, NULL, &name[1]);
 		if (sym) {
-			r = allocNewDirReg(sym->etype,name);
+			r = allocNewDirReg(sym->etype, name, sym->flexArrayLength);
 		}
 	}
 	if (r) {

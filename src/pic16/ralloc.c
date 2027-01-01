@@ -2,9 +2,10 @@
 
   ralloc.c - source file for register allocation. PIC16 specific
 
-                Written By -  Sandeep Dutta . sandeep.dutta@usa.net (1998)
-                Added Pic Port T.scott Dattalo scott@dattalo.com (2000)
-                Added Pic16 Port Martin Dubuc m.dubuc@rogers.com (2002)
+  Copyright (c) 1998, Sandeep Dutta . sandeep.dutta@usa.net
+  Copyright (c) 2000, Scott Dattalo scott@dattalo.com
+  Copyright (c) 2002, Martin Dubuc m.dubuc@rogers.com
+  Copyright (c) 2026, Gabriele Gorla
 
    This program is free software; you can redistribute it and/or modify it
    under the terms of the GNU General Public License as published by the
@@ -3041,13 +3042,14 @@ packRegsForAssign (iCode * ic, eBBlock * ebp)
   for (dic = ic->prev; dic; dic = dic->prev)
     {
 
-      /* if there is a function call and this is
-         a parameter & not my parameter then don't pack it */
-      if ((dic->op == CALL || dic->op == PCALL) &&
-          (OP_SYMBOL (IC_RESULT (ic))->_isparm &&
-           !OP_SYMBOL (IC_RESULT (ic))->ismyparm))
+      /* if there is a function call then don't pack it:
+         the call may write the destination (e.g. a global
+         reset by the callee), and packing would move the
+         write before the call (bug #2487).  The parameter
+         case below is subsumed by this. */
+      if (dic->op == CALL || dic->op == PCALL)
         {
-          debugLog ("  %d - \n", __LINE__);
+          debugLog ("  %d - intervening call\n", __LINE__);
           dic = NULL;
           break;
         }

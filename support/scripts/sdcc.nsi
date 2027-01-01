@@ -466,6 +466,8 @@ ${Section} "SDCC include files" SEC05
   File "${DEV_ROOT}\include\asm\rab\features.h"
   SetOutPath "$INSTDIR\include\asm\stm8"
   File "${DEV_ROOT}\include\asm\stm8\features.h"
+  SetOutPath "$INSTDIR\include\asm\tlcs90"
+  File "${DEV_ROOT}\include\asm\tlcs90\features.h"
   SetOutPath "$INSTDIR\include\asm\f8"
   File "${DEV_ROOT}\include\asm\f8\features.h"
 
@@ -484,6 +486,9 @@ ${Section} "SDCC include files" SEC05
   SetOutPath "$INSTDIR\include\pic16"
   File "${DEV_ROOT}\include\pic16\*.h"
   File "${DEV_ROOT}\include\pic16\*.txt"
+  File "${DEV_ROOT}\include\pic16\*.inc"
+  SetOutPath "$INSTDIR\include\rab"
+  File "${DEV_ROOT}\include\rab\*.h"
   SetOutPath "$INSTDIR\include\z180"
   File "${DEV_ROOT}\include\z180\*.h"
 
@@ -637,230 +642,14 @@ ${SectionEnd}
 
 ${Section} "SDCC library sources" SEC28
   SectionIn 1
-  SetOutPath "$INSTDIR\lib\src\ds390\examples"
-  File "${DEV_ROOT}\lib\src\ds390\examples\MOVED"
-
-  SetOutPath "$INSTDIR\lib\src\ds390"
-  File "${DEV_ROOT}\lib\src\ds390\*.c"
-#  File "${DEV_ROOT}\lib\src\ds390\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\ds400"
-  File "${DEV_ROOT}\lib\src\ds400\*.c"
-#  File "${DEV_ROOT}\lib\src\ds400\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\sm83"
-  File "${DEV_ROOT}\lib\src\sm83\*.s"
-#  File "${DEV_ROOT}\lib\src\sm83\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\z80"
-  File "${DEV_ROOT}\lib\src\z80\*.s"
-#  File "${DEV_ROOT}\lib\src\z80\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\z80n"
-  File "${DEV_ROOT}\lib\src\z80n\*.s"
-#  File "${DEV_ROOT}\lib\src\z80n\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\z180"
-  File "${DEV_ROOT}\lib\src\z180\*.s"
-#  File "${DEV_ROOT}\lib\src\z180\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\r2k-small"
-  File "${DEV_ROOT}\lib\src\r2k-small\*.s"
-#  File "${DEV_ROOT}\lib\src\z180\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\r3ka-small"
-  File "${DEV_ROOT}\lib\src\r3ka-small\*.s"
-#  File "${DEV_ROOT}\lib\src\r3ka\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\r4k-small"
-  File "${DEV_ROOT}\lib\src\r4k-small\*.s"
-#  File "${DEV_ROOT}\lib\src\r4k\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\r5k-small"
-  File "${DEV_ROOT}\lib\src\r5k-small\*.s"
-#  File "${DEV_ROOT}\lib\src\r5k\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\r6k-small"
-  File "${DEV_ROOT}\lib\src\r6k-small\*.s"
-#  File "${DEV_ROOT}\lib\src\r6k\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\hc08"
-  File "${DEV_ROOT}\lib\src\hc08\*.c"
-#  File "${DEV_ROOT}\lib\src\hc08\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\s08"
-  File "${DEV_ROOT}\lib\src\s08\*.c"
-#  File "${DEV_ROOT}\lib\src\s08\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\stm8-medium"
-#  File "${DEV_ROOT}\lib\src\stm8-medium\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\tlcs90"
-  File "${DEV_ROOT}\lib\src\tlcs90\*.s"
-#  File "${DEV_ROOT}\lib\src\tlcs90\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\mos6502"
-  File "${DEV_ROOT}\lib\src\mos6502\*.s"
-#  File "${DEV_ROOT}\lib\src\mos6502\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\mcs51-common"
-  File "${DEV_ROOT}\lib\src\mcs51-common\*.s"
-#  File "${DEV_ROOT}\lib\src\mcs51-common\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\mcs51-small"
-#  File "${DEV_ROOT}\lib\src\mcs51-small\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\mcs51-medium"
-#  File "${DEV_ROOT}\lib\src\mcs51-medium\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\mcs51-large"
-#  File "${DEV_ROOT}\lib\src\mcs51-large\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\mcs51-huge"
-#  File "${DEV_ROOT}\lib\src\mcs51-huge\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic14"
-#  File "${DEV_ROOT}\lib\src\pic14\configure"
-#  File "${DEV_ROOT}\lib\src\pic14\configure.in"
-#  File "${DEV_ROOT}\lib\src\pic14\GPL"
-#  File "${DEV_ROOT}\lib\src\pic14\LGPL"
-#  File "${DEV_ROOT}\lib\src\pic14\Makefile"
-#  File "${DEV_ROOT}\lib\src\pic14\Makefile.common"
-#  File "${DEV_ROOT}\lib\src\pic14\Makefile.common.in"
-#  File "${DEV_ROOT}\lib\src\pic14\Makefile.rules"
-#  File "${DEV_ROOT}\lib\src\pic14\Makefile.subdir"
-#  File "${DEV_ROOT}\lib\src\pic14\NEWS"
-#  File "${DEV_ROOT}\lib\src\pic14\README"
-  File "${DEV_ROOT}\lib\src\pic14\TEMPLATE.c"
-  File "${DEV_ROOT}\lib\src\pic14\TEMPLATE.S"
-
-  SetOutPath "$INSTDIR\lib\src\pic14\libsdcc\regular"
-  File "${DEV_ROOT}\lib\src\pic14\libsdcc\regular\*.c"
-  File "${DEV_ROOT}\lib\src\pic14\libsdcc\regular\*.S"
-  File "${DEV_ROOT}\lib\src\pic14\libsdcc\regular\*.inc"
-#  File "${DEV_ROOT}\lib\src\pic14\libsdcc\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic14\libsdcc\enhanced"
-  File "${DEV_ROOT}\lib\src\pic14\libsdcc\enhanced\*.S"
-  File "${DEV_ROOT}\lib\src\pic14\libsdcc\enhanced\*.inc"
-#  File "${DEV_ROOT}\lib\src\pic14\libsdcc\Makefile"
+  SetOutPath "$INSTDIR\lib\src"
+  File /r "${DEV_ROOT}\lib\src\*"
 
   SetOutPath "$INSTDIR\non-free\lib\src\pic14\libdev"
   File "${DEV_ROOT}\non-free\lib\src\pic14\libdev\*.c"
-#  File "${DEV_ROOT}\non-free\lib\src\pic14\libdev\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic14\libm"
-#  File "${DEV_ROOT}\lib\src\pic14\libm\*.c"
-
-  SetOutPath "$INSTDIR\lib\src\pic16"
-#  File "${DEV_ROOT}\lib\src\pic16\configure"
-#  File "${DEV_ROOT}\lib\src\pic16\configure.in"
-#  File "${DEV_ROOT}\lib\src\pic16\COPYING"
-#  File "${DEV_ROOT}\lib\src\pic16\Makefile"
-#  File "${DEV_ROOT}\lib\src\pic16\Makefile.common"
-#  File "${DEV_ROOT}\lib\src\pic16\Makefile.common.in"
-#  File "${DEV_ROOT}\lib\src\pic16\Makefile.rules"
-#  File "${DEV_ROOT}\lib\src\pic16\Makefile.subdir"
-#  File "${DEV_ROOT}\lib\src\pic16\pics.all"
-#  File "${DEV_ROOT}\lib\src\pic16\pics.build"
-#  File "${DEV_ROOT}\lib\src\pic16\README"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\debug"
-#  File "${DEV_ROOT}\lib\src\pic16\debug\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\debug\gstack"
-#  File "${DEV_ROOT}\lib\src\pic16\debug\gstack\Makefile"
-  File "${DEV_ROOT}\lib\src\pic16\debug\gstack\*.c"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\libc"
-#  File "${DEV_ROOT}\lib\src\pic16\libc\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\libc\ctype"
-  File "${DEV_ROOT}\lib\src\pic16\libc\ctype\*.c"
-#  File "${DEV_ROOT}\lib\src\pic16\libc\ctype\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\libc\delay"
-  File "${DEV_ROOT}\lib\src\pic16\libc\delay\*.S"
-#  File "${DEV_ROOT}\lib\src\pic16\libc\delay\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\libc\stdio"
-  File "${DEV_ROOT}\lib\src\pic16\libc\stdio\*.c"
-#  File "${DEV_ROOT}\lib\src\pic16\libc\stdio\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\libc\stdlib"
-  File "${DEV_ROOT}\lib\src\pic16\libc\stdlib\*.c"
-  File "${DEV_ROOT}\lib\src\pic16\libc\stdlib\*.S"
-#  File "${DEV_ROOT}\lib\src\pic16\libc\stdlib\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\libc\string"
-  File "${DEV_ROOT}\lib\src\pic16\libc\string\*.c"
-#  File "${DEV_ROOT}\lib\src\pic16\libc\string\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\libc\utils"
-  File "${DEV_ROOT}\lib\src\pic16\libc\utils\*.S"
-#  File "${DEV_ROOT}\lib\src\pic16\libc\utils\Makefile"
 
   SetOutPath "$INSTDIR\non-free\lib\src\pic16\libdev"
   File "${DEV_ROOT}\non-free\lib\src\pic16\libdev\*.c"
-#  File "${DEV_ROOT}\non-free\lib\src\pic16\libdev\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\libio"
-  File "${DEV_ROOT}\lib\src\pic16\libio\*.ignore"
-#  File "${DEV_ROOT}\lib\src\pic16\libio\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\libio\adc"
-  File "${DEV_ROOT}\lib\src\pic16\libio\adc\*.c"
-#  File "${DEV_ROOT}\lib\src\pic16\libio\adc\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\libio\i2c"
-  File "${DEV_ROOT}\lib\src\pic16\libio\i2c\*.c"
-#  File "${DEV_ROOT}\lib\src\pic16\libio\i2c\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\libio\usart"
-  File "${DEV_ROOT}\lib\src\pic16\libio\usart\*.c"
-#  File "${DEV_ROOT}\lib\src\pic16\libio\usart\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\libm"
-#  File "${DEV_ROOT}\lib\src\pic16\libm\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\libsdcc"
-#  File "${DEV_ROOT}\lib\src\pic16\libsdcc\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\libsdcc\char"
-  File "${DEV_ROOT}\lib\src\pic16\libsdcc\char\*.c"
-#  File "${DEV_ROOT}\lib\src\pic16\libsdcc\char\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\libsdcc\fixed16x16"
-  File "${DEV_ROOT}\lib\src\pic16\libsdcc\fixed16x16\*.c"
-  File "${DEV_ROOT}\lib\src\pic16\libsdcc\fixed16x16\*.S"
-#  File "${DEV_ROOT}\lib\src\pic16\libsdcc\fixed16x16\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\libsdcc\gptr"
-  File "${DEV_ROOT}\lib\src\pic16\libsdcc\gptr\*.c"
-#  File "${DEV_ROOT}\lib\src\pic16\libsdcc\gptr\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\libsdcc\int"
-  File "${DEV_ROOT}\lib\src\pic16\libsdcc\int\*.c"
-#  File "${DEV_ROOT}\lib\src\pic16\libsdcc\int\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\libsdcc\long"
-  File "${DEV_ROOT}\lib\src\pic16\libsdcc\long\*.c"
-#  File "${DEV_ROOT}\lib\src\pic16\libsdcc\long\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\libsdcc\lregs"
-  File "${DEV_ROOT}\lib\src\pic16\libsdcc\lregs\*.c"
-#  File "${DEV_ROOT}\lib\src\pic16\libsdcc\lregs\Makefile"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\libsdcc\stack"
-  File "${DEV_ROOT}\lib\src\pic16\libsdcc\stack\*.S"
-
-  SetOutPath "$INSTDIR\lib\src\pic16\startup"
-  File "${DEV_ROOT}\lib\src\pic16\startup\*.c"
-#  File "${DEV_ROOT}\lib\src\pic16\startup\Makefile"
-#  File "${DEV_ROOT}\lib\src\pic16\startup\README"
-
-  SetOutPath "$INSTDIR\lib\src"
-  File "${DEV_ROOT}\lib\src\*.c"
 ${SectionEnd}
 
 ${Section} "SDCC STM8 large model library" SEC29
@@ -959,6 +748,12 @@ ${Section} "SDCC HuC6280 library" SEC44
   File "${DEV_ROOT}\lib\huc6280\*.*"
 ${SectionEnd}
 
+${Section} "SDCC WDC 65C02 stack-auto library" SEC45
+  SectionIn 1 2
+  SetOutPath "$INSTDIR\lib\mos65c02-stack-auto"
+  File "${DEV_ROOT}\lib\mos65c02-stack-auto\*.*"
+${SectionEnd}
+
 ;--------------------------------
 ;Descriptions
 
@@ -1007,6 +802,7 @@ LangString DESC_SEC41 ${LANG_ENGLISH} "SDCC S08 stack-auto library"
 LangString DESC_SEC42 ${LANG_ENGLISH} "SDCC f8 library"
 LangString DESC_SEC43 ${LANG_ENGLISH} "SDCC f8l library"
 LangString DESC_SEC44 ${LANG_ENGLISH} "SDCC HuC6280 library"
+LangString DESC_SEC45 ${LANG_ENGLISH} "SDCC WDC 65C02 stack-auto library"
 
 ;Assign language strings to sections
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
@@ -1037,11 +833,9 @@ LangString DESC_SEC44 ${LANG_ENGLISH} "SDCC HuC6280 library"
   !insertmacro MUI_DESCRIPTION_TEXT ${SEC26} $(DESC_SEC26)
   !insertmacro MUI_DESCRIPTION_TEXT ${SEC24} $(DESC_SEC24)
   !insertmacro MUI_DESCRIPTION_TEXT ${SEC25} $(DESC_SEC25)
-  !insertmacro MUI_DESCRIPTION_TEXT ${SEC16} $(DESC_SEC26)
-  !insertmacro MUI_DESCRIPTION_TEXT ${SEC17} $(DESC_SEC27)
-  !insertmacro MUI_DESCRIPTION_TEXT ${SEC18} $(DESC_SEC28)
-  !insertmacro MUI_DESCRIPTION_TEXT ${SEC19} $(DESC_SEC29)
-  !insertmacro MUI_DESCRIPTION_TEXT ${SEC20} $(DESC_SEC30)
+  !insertmacro MUI_DESCRIPTION_TEXT ${SEC28} $(DESC_SEC28)
+  !insertmacro MUI_DESCRIPTION_TEXT ${SEC29} $(DESC_SEC29)
+  !insertmacro MUI_DESCRIPTION_TEXT ${SEC30} $(DESC_SEC30)
   !insertmacro MUI_DESCRIPTION_TEXT ${SEC31} $(DESC_SEC31)
   !insertmacro MUI_DESCRIPTION_TEXT ${SEC32} $(DESC_SEC32)
   !insertmacro MUI_DESCRIPTION_TEXT ${SEC33} $(DESC_SEC33)
@@ -1056,6 +850,7 @@ LangString DESC_SEC44 ${LANG_ENGLISH} "SDCC HuC6280 library"
   !insertmacro MUI_DESCRIPTION_TEXT ${SEC42} $(DESC_SEC42)
   !insertmacro MUI_DESCRIPTION_TEXT ${SEC43} $(DESC_SEC43)
   !insertmacro MUI_DESCRIPTION_TEXT ${SEC44} $(DESC_SEC44)
+  !insertmacro MUI_DESCRIPTION_TEXT ${SEC45} $(DESC_SEC45)
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 ;--------------------------------
 
@@ -1132,121 +927,6 @@ ${Section} Uninstall SECUNINSTALL
   Delete "$SMPROGRAMS\$MUI_STARTMENUPAGE_VARIABLE\SDCC on the Web.url"
 
   RMDir "$SMPROGRAMS\$MUI_STARTMENUPAGE_VARIABLE"
-
-  Delete "$INSTDIR\lib\src\mcs51-huge\Makefile"
-
-  Delete "$INSTDIR\lib\src\mcs51-large\Makefile"
-
-  Delete "$INSTDIR\lib\src\mcs51-medium\Makefile"
-
-  Delete "$INSTDIR\lib\src\mcs51-small\Makefile"
-
-  Delete "$INSTDIR\lib\src\mcs51-common\*.s"
-  Delete "$INSTDIR\lib\src\mcs51-common\Makefile"
-  Delete "$INSTDIR\lib\src\mcs51-common\README"
-
-  Delete "$INSTDIR\lib\src\hc08\*.c"
-  Delete "$INSTDIR\lib\src\hc08\hc08.lib"
-  Delete "$INSTDIR\lib\src\hc08\Makefile"
-
-  Delete "$INSTDIR\lib\src\s08\*.c"
-  Delete "$INSTDIR\lib\src\s08\s08.lib"
-  Delete "$INSTDIR\lib\src\s08\Makefile"
-
-  Delete "$INSTDIR\lib\src\stm8-medium\stm8.lib"
-  Delete "$INSTDIR\lib\src\stm8-medium\Makefile"
-
-  Delete "$INSTDIR\lib\src\stm8-large\stm8.lib"
-  Delete "$INSTDIR\lib\src\stm8-large\Makefile"
-
-  Delete "$INSTDIR\lib\src\z80\*.s"
-  Delete "$INSTDIR\lib\src\z80\z80.lib"
-  Delete "$INSTDIR\lib\src\z80\README"
-  Delete "$INSTDIR\lib\src\z80\Makefile"
-
-  Delete "$INSTDIR\lib\src\z180\*.s"
-  Delete "$INSTDIR\lib\src\z180\z80.lib"
-  Delete "$INSTDIR\lib\src\z180\README"
-  Delete "$INSTDIR\lib\src\z180\Makefile"
-
-  Delete "$INSTDIR\lib\src\sm83\*.s"
-  Delete "$INSTDIR\lib\src\sm83\sm83.lib"
-  Delete "$INSTDIR\lib\src\sm83\README"
-  Delete "$INSTDIR\lib\src\sm83\Makefile"
-
-  Delete "$INSTDIR\lib\src\r2k-small\*.s"
-
-  Delete "$INSTDIR\lib\src\r2ka-small\*.s"
-
-  Delete "$INSTDIR\lib\src\r3ka-small\*.s"
-
-  Delete "$INSTDIR\lib\src\r4k-small\*.s"
-
-  Delete "$INSTDIR\lib\src\r5k-small\*.s"
-  
-  Delete "$INSTDIR\lib\src\r6k-small\*.s"
-
-  Delete "$INSTDIR\lib\src\ez80\*.s"
-  Delete "$INSTDIR\lib\src\ez80\ez80.lib"
-  Delete "$INSTDIR\lib\src\ez80\README"
-  Delete "$INSTDIR\lib\src\ez80\Makefile"
-
-  Delete "$INSTDIR\lib\src\ds390\*.c"
-  Delete "$INSTDIR\lib\src\ds390\libds390.lib"
-  Delete "$INSTDIR\lib\src\ds390\Makefile.dep"
-  Delete "$INSTDIR\lib\src\ds390\Makefile"
-  Delete "$INSTDIR\lib\src\ds390\examples\MOVED"
-
-  Delete "$INSTDIR\lib\src\ds400\*.c"
-  Delete "$INSTDIR\lib\src\ds400\libds400.lib"
-  Delete "$INSTDIR\lib\src\ds400\Makefile.dep"
-  Delete "$INSTDIR\lib\src\ds400\Makefile"
-
-  Delete "$INSTDIR\lib\src\pdk13\pdk13.lib"
-  Delete "$INSTDIR\lib\src\pdk13\Makefile"
-
-  Delete "$INSTDIR\lib\src\pdk14\pdk14.lib"
-  Delete "$INSTDIR\lib\src\pdk14\Makefile"
-
-  Delete "$INSTDIR\lib\src\pdk15\pdk15.lib"
-  Delete "$INSTDIR\lib\src\pdk15\Makefile"
-
-  Delete "$INSTDIR\lib\src\pdk15-stack-auto\pdk15.lib"
-  Delete "$INSTDIR\lib\src\pdk15-stack-auto\Makefile"
-
-  Delete "$INSTDIR\lib\src\tlcs90\*.s"
-  Delete "$INSTDIR\lib\src\tlcs90\tlcs90.lib"
-  Delete "$INSTDIR\lib\src\tlcs90\README"
-  Delete "$INSTDIR\lib\src\tlcs90\Makefile"
-
-  Delete "$INSTDIR\lib\src\mos6502\*.s"
-  Delete "$INSTDIR\lib\src\mos6502\mos6502.lib"
-  Delete "$INSTDIR\lib\src\mos6502\Makefile"
-
-  Delete "$INSTDIR\lib\src\z80n\*.s"
-  Delete "$INSTDIR\lib\src\z80n\z80n.lib"
-  Delete "$INSTDIR\lib\src\z80n\README"
-  Delete "$INSTDIR\lib\src\z80n\Makefile"
-
-  Delete "$INSTDIR\lib\src\r800n\*.s"
-  Delete "$INSTDIR\lib\src\r800\r800.lib"
-  Delete "$INSTDIR\lib\src\r800\README"
-  Delete "$INSTDIR\lib\src\r800\Makefile"
-
-  Delete "$INSTDIR\lib\src\mos65c02\*.s"
-  Delete "$INSTDIR\lib\src\mos65c02\mos65c02.lib"
-  Delete "$INSTDIR\lib\src\mos65c02\Makefile"
-
-  Delete "$INSTDIR\lib\src\s08-stack-auto\pdk15.lib"
-  Delete "$INSTDIR\lib\src\s08-stack-auto\Makefile"
-
-  Delete "$INSTDIR\lib\src\f8\f8.lib"
-  Delete "$INSTDIR\lib\src\f8\Makefile"
-
-  Delete "$INSTDIR\lib\src\f8l\f8l.lib"
-  Delete "$INSTDIR\lib\src\f8l\Makefile"
-
-  Delete "$INSTDIR\lib\src\*.c"
 
   Delete "$INSTDIR\lib\pic14\*.lib"
 
@@ -1344,6 +1024,9 @@ ${Section} Uninstall SECUNINSTALL
   Delete "$INSTDIR\lib\huc6280\*.rel"
   Delete "$INSTDIR\lib\huc6280\*.lib"
 
+  Delete "$INSTDIR\lib\mos65c02-stack-auto\*.rel"
+  Delete "$INSTDIR\lib\mos65c02-stack-auto\*.lib"
+
   Delete "$INSTDIR\include\asm\z80\*.h"
   Delete "$INSTDIR\include\asm\rab\*.h"
   Delete "$INSTDIR\include\asm\pic16\*.h"
@@ -1352,6 +1035,7 @@ ${Section} Uninstall SECUNINSTALL
   Delete "$INSTDIR\include\asm\sm83\*.h"
   Delete "$INSTDIR\include\asm\ds390\*.h"
   Delete "$INSTDIR\include\asm\stm8\*.h"
+  Delete "$INSTDIR\include\asm\tlcs90\*.h"
   Delete "$INSTDIR\include\asm\default\*.h"
   Delete "$INSTDIR\include\z180\*.h"
   Delete "$INSTDIR\include\pic14\*.h"
@@ -1361,6 +1045,8 @@ ${Section} Uninstall SECUNINSTALL
   Delete "$INSTDIR\include\pic16\*.h"
   Delete "$INSTDIR\non-free\include\pic16\*.h"
   Delete "$INSTDIR\include\pic16\*.txt"
+  Delete "$INSTDIR\include\pic16\*.inc"
+  Delete "$INSTDIR\include\rab\*.h"
   Delete "$INSTDIR\include\mcs51\*.h"
   Delete "$INSTDIR\include\hc08\*.h"
   Delete "$INSTDIR\include\ds400\*.h"
@@ -1435,47 +1121,9 @@ ${Section} Uninstall SECUNINSTALL
   Delete "$INSTDIR\sdcc.ico"
   Delete "$INSTDIR\uninstall.exe"
 
-  RMDir /r "$INSTDIR\lib\src\pic14"
+  RMDir /r "$INSTDIR\lib\src"
   RMDir /r "$INSTDIR\non-free\lib\src\pic14"
-  RMDir /r "$INSTDIR\lib\src\pic16"
   RMDir /r "$INSTDIR\non-free\lib\src\pic16"
-  RMDir "$INSTDIR\lib\src\mcs51-small"
-  RMDir "$INSTDIR\lib\src\mcs51-medium"
-  RMDir "$INSTDIR\lib\src\mcs51-large"
-  RMDir "$INSTDIR\lib\src\mcs51-huge"
-  RMDir "$INSTDIR\lib\src\mcs51"
-  RMDir "$INSTDIR\lib\src\z80"
-  RMDir "$INSTDIR\lib\src\z180"
-  RMDir "$INSTDIR\lib\src\sm83"
-  RMDir "$INSTDIR\lib\src\r2k-small"
-  RMDir "$INSTDIR\lib\src\r2ka-small"
-  RMDir "$INSTDIR\lib\src\r3ka-small"
-  RMDir "$INSTDIR\lib\src\r4k-small"
-  RMDir "$INSTDIR\lib\src\r5k-small"
-  RMDir "$INSTDIR\lib\src\r6k-small"
-  RMDir "$INSTDIR\lib\src\ez80"
-  RMDir "$INSTDIR\lib\src\ds390\examples"
-  RMDir "$INSTDIR\lib\src\ds390"
-  RMDir "$INSTDIR\lib\src\ds400"
-  RMDir "$INSTDIR\lib\src\hc08"
-  RMDir "$INSTDIR\lib\src\s08"
-  RMDir "$INSTDIR\lib\src\stm8-medium"
-  RMDir "$INSTDIR\lib\src\stm8-large"
-  RMDir "$INSTDIR\lib\src\pdk13"
-  RMDir "$INSTDIR\lib\src\pdk14"
-  RMDir "$INSTDIR\lib\src\pdk15"
-  RMDir "$INSTDIR\lib\src\pdk15-stack-auto"
-  RMDir "$INSTDIR\lib\src\tlcs90"
-  RMDir "$INSTDIR\lib\src\mos6502"
-  RMDir "$INSTDIR\lib\src\mos6502-stack-auto"
-  RMDir "$INSTDIR\lib\src\z80n"
-  RMDir "$INSTDIR\lib\src\r800"
-  RMDir "$INSTDIR\lib\src\mos65c02"
-  RMDir "$INSTDIR\lib\src\s08-stack-auto"
-  RMDir "$INSTDIR\lib\src\f8"
-  RMDir "$INSTDIR\lib\src\f8l"
-  RMDir "$INSTDIR\lib\src\huc6280"
-  RMDir "$INSTDIR\lib\src"
   RMDir "$INSTDIR\non-free\lib\src"
 
   RMDir "$INSTDIR\lib\pic14"
@@ -1518,6 +1166,7 @@ ${Section} Uninstall SECUNINSTALL
   RMDir "$INSTDIR\lib\f8"
   RMDir "$INSTDIR\lib\f8l"
   RMDir "$INSTDIR\lib\huc6280"
+  RMDir "$INSTDIR\lib\mos65c02-stack-auto"
   RMDir "$INSTDIR\lib"
   RMDir "$INSTDIR\non-free\lib"
 
@@ -1531,6 +1180,7 @@ ${Section} Uninstall SECUNINSTALL
   RMDir "$INSTDIR\include\asm\sm83"
   RMDir "$INSTDIR\include\asm\ds390"
   RMDir "$INSTDIR\include\asm\stm8"
+  RMDir "$INSTDIR\include\asm\tlcs90"
   RMDir "$INSTDIR\include\asm\f8"
   RMDir "$INSTDIR\include\asm\default"
   RMDir "$INSTDIR\include\asm"
@@ -1538,6 +1188,7 @@ ${Section} Uninstall SECUNINSTALL
   RMDir "$INSTDIR\include\pic14"
   RMDir "$INSTDIR\non-free\include\pic14"
   RMDir "$INSTDIR\include\pic16"
+  RMDir "$INSTDIR\include\rab"
   RMDir "$INSTDIR\non-free\include\pic16"
   RMDir "$INSTDIR\include\mcs51"
   RMDir "$INSTDIR\include\hc08"
