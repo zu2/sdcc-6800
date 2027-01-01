@@ -78,6 +78,8 @@ extern bool mc6800_assignment_optimal;
 #define IS_AOP_D(x) ((x)->regmask == MC6800MASK_D)
 #define IS_AOP_WITH_A(x) (((x)->regmask & MC6800MASK_A) != 0)
 #define IS_AOP_WITH_B(x) (((x)->regmask & MC6800MASK_B) != 0)
+#define IS_AOP_INDEXED(x) ((x)->type == AOP_SOF || (x)->type == AOP_XPTR)
+#define IS_AOP_XPTR_IN_X(x) ((x)->type == AOP_XPTR && (x)->aopu.aop_xptr.ptr->type == AOP_REG && IS_AOP_X ((x)->aopu.aop_xptr.ptr))
 
 #define AOP(op) op->aop
 #define AOP_TYPE(op) AOP(op)->type
@@ -95,6 +97,8 @@ struct xbases
 extern bool mc6800_far_frame;
 int mc6800_stackOffset (void);
 int mc6800_decodePointerOffset (const operand *opOffset);
+asmop *mc6800_aopDerefAop (asmop *aop, int offset);
+void mc6800_makeAopFromStl (asmop *dest, asmop *stl, reg_info *acc);
 asmop *mc6800_allocTempAop (int size);
 void mc6800_freeTempAop (asmop *aop);
 float mc6800_getCycles (void);

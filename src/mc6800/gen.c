@@ -137,8 +137,6 @@ mc6800_freeTempAop (asmop *aop)
 static const char *aopGet (asmop * aop, int loffset);
 static bool stackBasedOffset (operand * opOffset);
 #define ISR_SAVE_SIZE 30  /* ___SDCC_mc6800_regs_start to ___SDCC_mc6800_regs_end */
-#define IS_AOP_INDEXED(x) ((x)->type == AOP_SOF || (x)->type == AOP_XPTR)
-#define IS_AOP_XPTR_IN_X(x) ((x)->type == AOP_XPTR && (x)->aopu.aop_xptr.ptr->type == AOP_REG && IS_AOP_X ((x)->aopu.aop_xptr.ptr))
 
 #define LSB     0
 
@@ -1130,8 +1128,8 @@ newAsmop (short type)
 
 
 
-static void
-makeAopFromStl (asmop *dest, asmop *stl, reg_info *acc)
+void
+mc6800_makeAopFromStl (asmop *dest, asmop *stl, reg_info *acc)
 {
   asmop *tmpaop = mc6800_allocTempAop (2);
   int delta = 1 + _G.stackOfs + stl->aopu.aop_stk + _G.stackPushes;
@@ -1860,11 +1858,10 @@ mc6800_freeAsmop (operand *op, asmop *aaop)
 
 
 /*-----------------------------------------------------------------*/
-/* aopDerefAop - treating the aop parameter as a pointer, return   */
-/*               an asmop for the object it references             */
+/* mc6800_aopDerefAop - return an asmop for the referenced object  */
 /*-----------------------------------------------------------------*/
-static asmop *
-aopDerefAop (asmop * aop, int offset)
+asmop *
+mc6800_aopDerefAop (asmop * aop, int offset)
 {
   int adr;
   asmop *newaop = NULL;
@@ -2494,7 +2491,7 @@ genPointerPush (iCode *ic)
   asmop *xsave = saveXIfSurv (ic);
 
   int size = getSize (operandType (IC_LEFT (ic))->next);
-  asmop *derefaop = aopDerefAop (left->aop, 0);
+  asmop *derefaop = mc6800_aopDerefAop (left->aop, 0);
 
   derefaop->size = size;
   for (int offset = 0; offset < size; offset++)
@@ -2658,7 +2655,7 @@ mc6800_stlToTemp (const iCode *ic, asmop *stl)
     acc = mc6800_reg_b;
   if (!a_free && !b_free)
     mc6800_pushReg (acc);
-  makeAopFromStl (tmp, stl, acc);
+  mc6800_makeAopFromStl (tmp, stl, acc);
   if (!a_free && !b_free)
     mc6800_pullReg (acc);
   return tmp;
@@ -2759,7 +2756,7 @@ genCall (iCode * ic)
         }
       else
         {
-          asmop *derefaop = aopDerefAop (AOP (callee), 0);
+          asmop *derefaop = mc6800_aopDerefAop (AOP (callee), 0);
           derefaop->size = 1;
           mc6800_setupXForAop (derefaop);
           emitOp_o ("jsr", derefaop, 0);
@@ -5814,7 +5811,7 @@ genPointerGetIfx (iCode *ic, iCode *ifx)
   int size = getSize (type);
 
   mc6800_aopOp (left, ic, false);
-  asmop *src = aopDerefAop (AOP (left), mc6800_decodePointerOffset (right));
+  asmop *src = mc6800_aopDerefAop (AOP (left), mc6800_decodePointerOffset (right));
   src->size = size;
   mc6800_freeAsmop (left, NULL);
 
@@ -5853,7 +5850,7 @@ genPointerGetValue (iCode *ic)
 
   mc6800_aopOp (left, ic, false);
   mc6800_aopOp (result, ic, true);
-  asmop *src = aopDerefAop (AOP (left), mc6800_decodePointerOffset (right));
+  asmop *src = mc6800_aopDerefAop (AOP (left), mc6800_decodePointerOffset (right));
   src->size = size;
   mc6800_freeAsmop (left, NULL);
 
@@ -6354,7 +6351,7 @@ genPointerSetBits (iCode *ic)
   mc6800_aopOp (result, ic, false);
   mc6800_aopOp (right, ic, false);
 
-  asmop *dst = aopDerefAop (AOP (result), mc6800_decodePointerOffset (left));
+  asmop *dst = mc6800_aopDerefAop (AOP (result), mc6800_decodePointerOffset (left));
   dst->size = getSize (type);
   mc6800_freeAsmop (result, NULL);
 
@@ -6441,13 +6438,13 @@ genPointerSetVolatileBits1 (asmop *dst, asmop *right, unsigned blen, unsigned bs
       mc6800_AccASL (acc, bstr);
       unsigned char mask = (0xff >> (8 - blen)) << bstr;
       // One read of volatile dst.
-      const char *tmp = allocTemp ();
+      asmop *tmp = mc6800_allocTempAop (1);
       mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", mask);
-      mc6800_emitOpWithAcc ("sta", acc, MODE_DIR, "*%s", tmp);
+      mc6800_storeRegToAop (acc, tmp, 0);
       mc6800_loadRegFromAop (acc, dst, 0);
       mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", (~mask) & 0xff);
-      mc6800_emitOpWithAcc ("ora", acc, MODE_DIR, "*%s", tmp);
-      freeTemp (tmp);
+      mc6800_accopWithAop ("ora", acc, tmp, 0);
+      mc6800_freeTempAop (tmp);
       mc6800_storeRegToAop (acc, dst, 0);
       mc6800_pullAccs (pushedaccs);
       if (xsave)
@@ -6472,13 +6469,13 @@ genPointerSetVolatileBits1 (asmop *dst, asmop *right, unsigned blen, unsigned bs
           mc6800_AccASL (acc, bstr);
           unsigned char mask = (0xff >> (8 - blen)) << bstr;
           // One read of volatile dst.
-          const char *tmp = allocTemp ();
+          asmop *tmp = mc6800_allocTempAop (1);
           mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", mask);
-          mc6800_emitOpWithAcc ("sta", acc, MODE_DIR, "*%s", tmp);
+          mc6800_storeRegToAop (acc, tmp, 0);
           mc6800_loadRegFromAop (acc, dst, 0);
           mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", (~mask) & 0xff);
-          mc6800_emitOpWithAcc ("ora", acc, MODE_DIR, "*%s", tmp);
-          freeTemp (tmp);
+          mc6800_accopWithAop ("ora", acc, tmp, 0);
+          mc6800_freeTempAop (tmp);
         }
       mc6800_storeRegToAop (acc, dst, 0);
       mc6800_pullAccs (pushedaccs);
@@ -6540,13 +6537,13 @@ genPointerSetVolatileBits1 (asmop *dst, asmop *right, unsigned blen, unsigned bs
       mc6800_AccASL (acc, bstr);
       unsigned char mask = (0xff >> (8 - blen)) << bstr;
       // One read of volatile dst.
-      const char *tmp = allocTemp ();
+      asmop *tmp = mc6800_allocTempAop (1);
       mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", mask);
-      mc6800_emitOpWithAcc ("sta", acc, MODE_DIR, "*%s", tmp);
+      mc6800_storeRegToAop (acc, tmp, 0);
       mc6800_loadRegFromAop (acc, dst, 0);
       mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", (~mask) & 0xff);
-      mc6800_emitOpWithAcc ("ora", acc, MODE_DIR, "*%s", tmp);
-      freeTemp (tmp);
+      mc6800_accopWithAop ("ora", acc, tmp, 0);
+      mc6800_freeTempAop (tmp);
     }
   mc6800_storeRegToAop (acc, dst, 0);
   mc6800_pullAccs (pushedaccs);
@@ -6626,13 +6623,13 @@ genPointerSetVolatileBits2 (asmop *dst, asmop *right, unsigned blen, iCode *ic)
       reg_info *acc = mc6800_reg_a;
       unsigned char mask = 0xff >> (16 - blen);
       // One read of volatile dst.
-      const char *tmp = allocTemp ();
+      asmop *tmp = mc6800_allocTempAop (1);
       mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", mask);
-      mc6800_emitOpWithAcc ("sta", acc, MODE_DIR, "*%s", tmp);
+      mc6800_storeRegToAop (acc, tmp, 0);
       mc6800_loadRegFromAop (acc, dst, 0);
       mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", (~mask) & 0xff);
-      mc6800_emitOpWithAcc ("ora", acc, MODE_DIR, "*%s", tmp);
-      freeTemp (tmp);
+      mc6800_accopWithAop ("ora", acc, tmp, 0);
+      mc6800_freeTempAop (tmp);
       mc6800_storeRegToAop (acc, dst, 0);
       mc6800_pullAccs (pushedaccs);
       if (xsave)
@@ -6657,13 +6654,13 @@ genPointerSetVolatileBits2 (asmop *dst, asmop *right, unsigned blen, iCode *ic)
         {
           unsigned char mask = 0xff >> (16 - blen);
           // One read of volatile dst.
-          const char *tmp = allocTemp ();
+          asmop *tmp = mc6800_allocTempAop (1);
           mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", mask);
-          mc6800_emitOpWithAcc ("sta", acc, MODE_DIR, "*%s", tmp);
+          mc6800_storeRegToAop (acc, tmp, 0);
           mc6800_loadRegFromAop (acc, dst, 0);
           mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", (~mask) & 0xff);
-          mc6800_emitOpWithAcc ("ora", acc, MODE_DIR, "*%s", tmp);
-          freeTemp (tmp);
+          mc6800_accopWithAop ("ora", acc, tmp, 0);
+          mc6800_freeTempAop (tmp);
         }
       mc6800_storeRegToAop (acc, dst, 0);
       mc6800_pullAccs (pushedaccs);
@@ -6725,13 +6722,13 @@ genPointerSetVolatileBits2 (asmop *dst, asmop *right, unsigned blen, iCode *ic)
     {
       unsigned char mask = 0xff >> (16 - blen);
       // One read of volatile dst.
-      const char *tmp = allocTemp ();
+      asmop *tmp = mc6800_allocTempAop (1);
       mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", mask);
-      mc6800_emitOpWithAcc ("sta", acc, MODE_DIR, "*%s", tmp);
+      mc6800_storeRegToAop (acc, tmp, 0);
       mc6800_loadRegFromAop (acc, dst, 0);
       mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", (~mask) & 0xff);
-      mc6800_emitOpWithAcc ("ora", acc, MODE_DIR, "*%s", tmp);
-      freeTemp (tmp);
+      mc6800_accopWithAop ("ora", acc, tmp, 0);
+      mc6800_freeTempAop (tmp);
     }
   mc6800_storeRegToAop (acc, dst, 0);
   mc6800_pullAccs (pushedaccs);
@@ -6815,13 +6812,13 @@ genPointerSetVolatileBitsMANY (asmop *dst, asmop *right, unsigned blen, iCode *i
       mc6800_loadRegFromAop (acc, right, bytes);
       mc6800_switchXToAop (&xbases, dst);
       // One read of volatile dst.
-      const char *tmp = allocTemp ();
+      asmop *tmp = mc6800_allocTempAop (1);
       mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", mask);
-      mc6800_emitOpWithAcc ("sta", acc, MODE_DIR, "*%s", tmp);
+      mc6800_storeRegToAop (acc, tmp, 0);
       mc6800_loadRegFromAop (acc, dst, dst->size - bytes - 1);
       mc6800_emitOpWithAcc ("and", acc, MODE_IMM, "#0x%02x", (~mask) & 0xff);
-      mc6800_emitOpWithAcc ("ora", acc, MODE_DIR, "*%s", tmp);
-      freeTemp (tmp);
+      mc6800_accopWithAop ("ora", acc, tmp, 0);
+      mc6800_freeTempAop (tmp);
       mc6800_storeRegToAop (acc, dst, dst->size - bytes - 1);
     }
 
@@ -6852,7 +6849,7 @@ genPointerSetVolatileBits (iCode *ic)
   mc6800_aopOp (result, ic, false);
   mc6800_aopOp (right, ic, false);
 
-  asmop *dst = aopDerefAop (AOP (result), mc6800_decodePointerOffset (left));
+  asmop *dst = mc6800_aopDerefAop (AOP (result), mc6800_decodePointerOffset (left));
   dst->size = getSize (type);
   mc6800_freeAsmop (result, NULL);
 
@@ -6902,7 +6899,7 @@ genPointerSetValue1 (asmop *dst, asmop *right, const iCode *ic)
       if (mc6800_aopIsLitVal (right, 0, 1, 0))
         {
           mc6800_setupXForAop (dst);
-          emitOp_o ("clr", dst, 0);
+          mc6800_rmwWithAop ("clr", dst, 0);
           if (xsave)
             {
               restoreX (xsave);
@@ -6969,8 +6966,8 @@ genPointerSetValue2 (asmop *dst, asmop *right, const iCode *ic)
       if (mc6800_aopIsLitVal (right, 0, 2, 0))
         {
           mc6800_setupXForAop (dst);
-          emitOp_o ("clr", dst, 1);
-          emitOp_o ("clr", dst, 0);
+          mc6800_rmwWithAop ("clr", dst, 1);
+          mc6800_rmwWithAop ("clr", dst, 0);
           if (xsave)
             {
               restoreX (xsave);
@@ -6984,7 +6981,7 @@ genPointerSetValue2 (asmop *dst, asmop *right, const iCode *ic)
       int low = byteOfVal (right->aopu.aop_lit, 0);
       if (!high)
         {
-          emitOp_o ("clr", dst, 1);
+          mc6800_rmwWithAop ("clr", dst, 1);
         }
       else
         {
@@ -6992,7 +6989,7 @@ genPointerSetValue2 (asmop *dst, asmop *right, const iCode *ic)
         }
       if (!low)
         {
-          emitOp_o ("clr", dst, 0);
+          mc6800_rmwWithAop ("clr", dst, 0);
         }
       else if (low == high)
         {
@@ -7077,7 +7074,7 @@ genPointerSetValue2 (asmop *dst, asmop *right, const iCode *ic)
       reg_info *acc = mc6800_chooseAcc (ic, MC6800MASK_A | MC6800MASK_B);
       int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
       mc6800_setupXForAop (dst);
-      makeAopFromStl (dst, right, acc);
+      mc6800_makeAopFromStl (dst, right, acc);
       mc6800_pullAccs (pushedaccs);
       if (xsave)
         {
@@ -7198,7 +7195,7 @@ genPointerSetValueMANY (asmop *dst, asmop *right, const iCode *ic)
           mc6800_setupXForAop (dst);
           for (int offset = dst->size - 1; offset >= 0; offset--)
             {
-              emitOp_o ("clr", dst, offset);
+              mc6800_rmwWithAop ("clr", dst, offset);
             }
           if (xsave)
             {
@@ -7215,7 +7212,7 @@ genPointerSetValueMANY (asmop *dst, asmop *right, const iCode *ic)
           int c = byteOfVal (right->aopu.aop_lit, offset);
           if (!c)
             {
-              emitOp_o ("clr", dst, offset);
+              mc6800_rmwWithAop ("clr", dst, offset);
             }
           else
             {
@@ -7309,7 +7306,7 @@ genPointerSetValue (iCode *ic)
   mc6800_aopOp (result, ic, false);
   mc6800_aopOp (right, ic, false);
 
-  asmop *dst = aopDerefAop (AOP (result), mc6800_decodePointerOffset (left));
+  asmop *dst = mc6800_aopDerefAop (AOP (result), mc6800_decodePointerOffset (left));
   dst->size = AOP_SIZE (right);
   mc6800_freeAsmop (result, NULL);
 
@@ -7655,7 +7652,7 @@ genPointerSetVolatileValue (iCode *ic)
   mc6800_aopOp (result, ic, false);
   mc6800_aopOp (right, ic, false);
 
-  asmop *dst = aopDerefAop (AOP (result), mc6800_decodePointerOffset (left));
+  asmop *dst = mc6800_aopDerefAop (AOP (result), mc6800_decodePointerOffset (left));
   dst->size = AOP_SIZE (right);
   mc6800_freeAsmop (result, NULL);
 
@@ -7912,7 +7909,7 @@ genAddrOf (iCode *ic)
       int pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
 
       mc6800_setupXForAop (aopr);
-      makeAopFromStl (aopr, stl, acc);
+      mc6800_makeAopFromStl (aopr, stl, acc);
 
       mc6800_pullAccs (pushedaccs);
       if (xsave)
@@ -7988,7 +7985,7 @@ mc6800_genAssignValue (asmop *dst, asmop *right, const iCode *ic)
     {
       pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
       mc6800_setupXForAop (dst);
-      makeAopFromStl (dst, right, acc);
+      mc6800_makeAopFromStl (dst, right, acc);
     }
   else if (size == 2 && (dst->type == AOP_DIR || dst->type == AOP_EXT)
            && mc6800_reg_x->isFree)
@@ -8736,7 +8733,7 @@ genCastWiden (asmop *result, asmop *right, bool signExtend, sym_link *fixType, c
     {
       pushedaccs = mc6800_pushLiveAccs (ic, acc->mask);
       mc6800_setupXForAop (result);
-      makeAopFromStl (result, right, acc);
+      mc6800_makeAopFromStl (result, right, acc);
     }
   else if (IS_AOP_X (right))
     {
